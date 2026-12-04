@@ -440,34 +440,53 @@
     view?.renderer.pinScroll?.(false)
   }
 
-  /**
-   * Where the end of a dragged selection should go: the pointer, but never into the
-   * page's top or bottom margin. Below the last line the browser reads "past the
-   * text" and selects on to the end of the column, so the pointer is held to the
-   * text area (in window coordinates).
-   */
-  function selectionPoint() {
-    const r = view?.renderer.getBoundingClientRect()
-    if (!r) return pointer
-    const m = parseFloat(marginValues(settings.margins).margin) + 2
-    return { x: pointer.x, y: Math.min(r.bottom - m, Math.max(r.top + m, pointer.y)) }
+  /** The box of the character at a caret position, or null if it isn't on a text line. */
+  function caretBox(doc: Document, at: Range): DOMRect | null {
+    const n = at.startContainer
+    if (n.nodeType !== Node.TEXT_NODE) return null
+    const len = n.nodeValue?.length ?? 0
+    const o = at.startOffset
+    const r = doc.createRange()
+    if (o < len) {
+      r.setStart(n, o)
+      r.setEnd(n, o + 1)
+    } else if (len) {
+      r.setStart(n, o - 1)
+      r.setEnd(n, o)
+    } else return null
+    return r.getClientRects()[0] ?? null
   }
 
-  /** Stretch the selection to the pointer when the browser would overshoot (pointer in a margin). */
+  /**
+   * The text position a dragged selection should end at. Normally that is just
+   * the pointer. Over blank space (below the last line of a column, above the
+   * first) the browser answers "the end of the column" and selects everything up
+   * to it, so then the probe walks back toward the text until it lands on a line
+   * the point is really on. `exact` says whether the pointer itself was on text.
+   */
+  function textPosition(doc: Document): { at: Range; exact: boolean } | null {
+    const frame = doc.defaultView?.frameElement?.getBoundingClientRect()
+    const x = pointer.x - (frame?.left ?? 0)
+    const y = pointer.y - (frame?.top ?? 0)
+    const r = view?.renderer.getBoundingClientRect()
+    const step = r && pointer.y < r.top + r.height / 2 ? 8 : -8 // toward the text
+    for (let i = 0; i <= 20; i++) {
+      const py = y + i * step
+      const at = doc.caretRangeFromPoint(x, py)
+      const box = at && caretBox(doc, at)
+      if (at && box && py >= box.top - 1 && py <= box.bottom + 1) return { at, exact: i === 0 }
+    }
+    return null
+  }
+
+  /** Called as the pointer moves during a drag: fix the selection if the browser overshot. */
   function keepSelectionOnText() {
     const d = drag
     if (!d || d.turning || settings.layout === 'scroll') return
     const sel = d.doc.getSelection()
     if (!sel || sel.isCollapsed) return
-    const to = selectionPoint()
-    if (to.y === pointer.y) return // on the text: the browser handles it
-    extendTo(d.doc, sel, to)
-  }
-
-  function extendTo(doc: Document, sel: Selection, to: { x: number; y: number }) {
-    const frame = doc.defaultView?.frameElement?.getBoundingClientRect()
-    const at = doc.caretRangeFromPoint(to.x - (frame?.left ?? 0), to.y - (frame?.top ?? 0))
-    if (at) sel.extend(at.startContainer, at.startOffset)
+    const found = textPosition(d.doc)
+    if (found && !found.exact) sel.extend(found.at.startContainer, found.at.startOffset)
   }
 
   /** Which way the pointer is pushing, if it is at an edge: 1 forward, -1 back, 0 neither. */
@@ -489,6 +508,9 @@
     if (!d || !v || d.turning || settings.layout === 'scroll') return
     const sel = d.doc.getSelection()
     if (!sel || sel.isCollapsed) return
+    // The browser also refreshes the selection on its own timer while the
+    // pointer is held still, so keep correcting it, not just on movement.
+    keepSelectionOnText()
     const dir = edgeDirection()
     const r = v.renderer
     // Only within the chapter: turning past its last page would leave the selection behind.
@@ -510,7 +532,8 @@
     }
     // The page moved under a still pointer, so the browser won't move the end
     // of the selection by itself: put it where the pointer now is.
-    if (drag === d) extendTo(d.doc, sel, selectionPoint())
+    const found = drag === d ? textPosition(d.doc) : null
+    if (found) sel.extend(found.at.startContainer, found.at.startOffset)
   }
 
   /** Pointer position in window coordinates, whether it came from the page or its iframe. */
