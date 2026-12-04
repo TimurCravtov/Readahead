@@ -792,7 +792,11 @@
         const v = view
         if (!v) return
         if (v.isFixedLayout) {
-          pageTarget = null
+          cancelAnimationFrame(gliding)
+          gliding = 0
+          preview = null
+          v.style.transform = ''
+          host.style.overflow = ''
           pageZoom = null
           v.renderer.setAttribute('zoom', 'fit-page')
         } else {
@@ -842,13 +846,16 @@
   }
 
 
-  // Fixed pages glide to the new scale instead of jumping: each gesture moves a
-  // target, and every frame closes part of the distance to it. A frame only
-  // resizes the page in CSS (the sharp redraw comes once it stops), so it is cheap.
-  let pageTarget: number | null = null
-  let pageAt: ZoomPoint = { x: 0, y: 0 }
+  // Fixed pages zoom in two phases. While the gesture goes on, the page is only
+  // scaled as a picture (a CSS transform around the pointer, which the GPU does
+  // without any layout) and glides towards the target, each frame covering part
+  // of the distance. Once the gesture has stopped and the glide has settled, the
+  // page is resized for real in one go (and pdf.js redraws it sharp), in the same
+  // frame the transform is removed, so nothing visibly jumps.
+  let preview: { base: number; k: number; target: number; at: ZoomPoint; idleAt: number } | null = null
   let gliding = 0
   const GLIDE = 0.3 // share of the remaining distance covered per frame (~150 ms to settle)
+  const SETTLE_MS = 140 // quiet time after the last gesture event before the real resize
 
   /** The scale the page is shown at (pdf.js records it on the page). */
   function shownZoom(v: FoliateView): number {
@@ -860,21 +867,33 @@
   function zoomPageSmoothly(steps: number, at: ZoomPoint) {
     const v = view
     if (!v) return
-    pageTarget = Math.min(6, Math.max(0.3, (pageTarget ?? shownZoom(v)) * ZOOM_STEP ** steps))
-    pageAt = at
+    // The point stays where the gesture started, so the picture and the real resize agree.
+    preview ??= { base: shownZoom(v), k: 1, target: 1, at, idleAt: 0 }
+    const p = preview
+    p.target = Math.min(6, Math.max(0.3, p.base * p.target * ZOOM_STEP ** steps)) / p.base
+    p.idleAt = performance.now() + SETTLE_MS
     gliding ||= requestAnimationFrame(glide)
   }
 
   function glide() {
     gliding = 0
     const v = view
-    if (!v?.isFixedLayout || pageTarget == null) return
-    const now = shownZoom(v)
-    const ratio = pageTarget / now
-    const done = Math.abs(ratio - 1) < 0.002
-    setPageZoom(v, done ? pageTarget : now * ratio ** GLIDE, pageAt)
-    if (done) pageTarget = null
-    else gliding = requestAnimationFrame(glide)
+    const p = preview
+    if (!v?.isFixedLayout || !p) return
+    const ratio = p.target / p.k
+    p.k = Math.abs(ratio - 1) < 0.002 ? p.target : p.k * ratio ** GLIDE
+    if (p.k === p.target && performance.now() >= p.idleAt) {
+      preview = null
+      host.style.overflow = ''
+      v.style.transform = ''
+      setPageZoom(v, p.base * p.k, p.at)
+      return
+    }
+    const box = host.getBoundingClientRect()
+    host.style.overflow = 'hidden' // the enlarged picture must not cover the controls
+    v.style.transformOrigin = `${p.at.x - box.left}px ${p.at.y - box.top}px`
+    v.style.transform = `scale(${p.k})`
+    gliding = requestAnimationFrame(glide)
   }
 
   /** On-screen box of the page being shown. */
