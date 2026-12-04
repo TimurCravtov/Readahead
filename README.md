@@ -17,4 +17,4 @@ Or put them in a `.env` at the project root (git-ignored): the client ID on the 
 
 ## Website
 
-A short feature overview is in [`docs/web`](docs/web/index.html), a static page you can publish with GitHub Pages (Settings, Pages, deploy from the `docs` folder).
+A short feature overview is in [`website`](website/index.html): a static page (plain HTML and CSS, no build step) that can be hosted anywhere. Open `website/index.html` to preview it.
