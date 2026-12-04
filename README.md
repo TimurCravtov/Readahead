@@ -13,4 +13,4 @@ Signing in to Google needs an OAuth client of type "Desktop app" with the Drive 
 READAHEAD_GOOGLE_CLIENT_ID=... READAHEAD_GOOGLE_CLIENT_SECRET=... npm run tauri build
 ```
 
-(For a desktop app Google does not treat the secret as confidential.) Builds without them still work: the app asks for your own client under "Advanced".
+Or put them in a `.env` at the project root (git-ignored): the client ID on the first line and the secret on the second, or as `KEY=value` lines. (For a desktop app Google does not treat the secret as confidential.) Builds without them still work: the app asks for your own client under "Advanced".
