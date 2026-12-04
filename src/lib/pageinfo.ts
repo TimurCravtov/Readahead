@@ -19,8 +19,18 @@ interface Section {
   linear?: string
 }
 
-/** Fallback before anything is measured: foliate's own location size. */
-const DEFAULT_BYTES_PER_SCREEN = 1500
+/**
+ * Guess used until a real chapter has been measured. A screen holds roughly
+ * 3000 characters of text, and the HTML file is a bit bigger than its text.
+ */
+const DEFAULT_BYTES_PER_SCREEN = 3000
+
+/**
+ * Only chapters at least this long calibrate the bytes-per-screen ratio.
+ * Cover pages, title pages and the like are mostly markup or images, and
+ * a one-screen chapter says almost nothing about how much text fits a screen.
+ */
+const MIN_SCREENS_TO_CALIBRATE = 3
 
 export class ScreenPages {
   #measured = new Map<number, number>()
@@ -39,12 +49,20 @@ export class ScreenPages {
     if (screens > 0) this.#measured.set(spine, screens)
   }
 
+  /** True once the bytes-per-screen ratio comes from real chapters, not a guess. */
+  get calibrated() {
+    for (const [spine, screens] of this.#measured) {
+      if (screens >= MIN_SCREENS_TO_CALIBRATE && (this.#sections[spine]?.size ?? 0) > 0) return true
+    }
+    return false
+  }
+
   #map() {
     let measuredBytes = 0
     let measuredScreens = 0
     for (const [spine, screens] of this.#measured) {
       const s = this.#sections[spine]
-      if (!s || s.linear === 'no') continue
+      if (!s || s.linear === 'no' || screens < MIN_SCREENS_TO_CALIBRATE) continue
       measuredBytes += s.size ?? 0
       // The last screen of a chapter is on average half full.
       measuredScreens += screens - 0.5
@@ -80,7 +98,7 @@ export class ScreenPages {
     const fixedTotal = Math.max(total, current + 1)
     // A short last chapter can share the final screen: the end reads N / N.
     if (atEnd) current = fixedTotal - 1
-    return { current, total: fixedTotal }
+    return { current, total: fixedTotal, estimated: !this.calibrated }
   }
 }
 
@@ -113,7 +131,8 @@ export function pageInfoFrom(
 /** "12 / 340" style label; `current` is zero-based. */
 export function formatPage(info: PageInfo | null): string {
   if (!info || info.total <= 0 || info.current < 0) return ''
-  return `${info.current + 1} / ${info.total}`
+  // "~" marks a total that is still a guess (nothing substantial measured yet).
+  return `${info.current + 1} / ${info.estimated ? '~' : ''}${info.total}`
 }
 
 /** Percent read, one decimal mid-book on long books, 100 on the last page. */

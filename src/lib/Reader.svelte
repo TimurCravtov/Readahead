@@ -31,11 +31,57 @@
     pending = null
   }
 
+  let lastDetail: FoliateRelocate | null = null
+  let settleToken = 0
+
+  function update(detail: FoliateRelocate) {
+    const v = view
+    if (!v) return
+    page = pageInfoFrom(detail, v.isFixedLayout, v.renderer, screens)
+    chapter = detail.tocItem?.label ?? ''
+    queueSave({
+      location: detail.cfi,
+      progress: page && page.total > 0 ? (page.current + 1) / page.total : detail.fraction,
+      page: page ? page.current + 1 : null,
+      totalPages: page?.total ?? null,
+    })
+  }
+
+  /**
+   * Foliate resizes the page area after fonts and images load, and does not
+   * fire another relocate when it does. So a count read at relocate time can
+   * be too early. Show it right away, then re-read until the page count has
+   * stopped changing (about 300 ms), so only settled counts stay recorded.
+   */
+  function settle(detail: FoliateRelocate) {
+    lastDetail = detail
+    const token = ++settleToken
+    let last = -1
+    let steady = 0
+    let tries = 0
+    const tick = () => {
+      if (token !== settleToken || !view) return
+      const pages = view.renderer.pages ?? 0
+      steady = pages === last ? steady + 1 : 0
+      last = pages
+      update(detail)
+      if (steady < 3 && ++tries < 30) setTimeout(tick, 100)
+    }
+    tick()
+  }
+
+  function onResize() {
+    // Screen counts depend on the layout: remeasure everything.
+    screens?.reset()
+    if (lastDetail) settle(lastDetail)
+  }
+
   onMount(() => {
     const offTheme = onThemeChange(() => view?.renderer.setStyles?.(bookCSS()))
     open().catch((e) => (error = String(e)))
     return () => {
       offTheme()
+      settleToken++
       flush()
       view?.close()
       view?.remove()
@@ -52,14 +98,13 @@
       const detail = (e as CustomEvent<FoliateRelocate>).detail
       // Readest also skips late relocates that carry no location.
       if (!detail.location && !v.isFixedLayout) return
-      page = pageInfoFrom(detail, v.isFixedLayout, v.renderer, screens)
-      chapter = detail.tocItem?.label ?? ''
-      queueSave({
-        location: detail.cfi,
-        progress: page && page.total > 0 ? (page.current + 1) / page.total : detail.fraction,
-        page: page ? page.current + 1 : null,
-        totalPages: page?.total ?? null,
-      })
+      settle(detail)
+    })
+    // Keys pressed while the book itself has focus (after a click or a text
+    // selection) go to the iframe, not the window, so forward them.
+    v.addEventListener('load', (e) => {
+      const { doc } = (e as CustomEvent<{ doc: Document }>).detail
+      doc.addEventListener('keydown', onKey)
     })
     await v.open(file)
     v.renderer.setStyles?.(bookCSS())
@@ -68,15 +113,20 @@
   }
 
   function onKey(e: KeyboardEvent) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return
     if (e.key === 'Escape') return onBack()
     if (!view) return
-    if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') view.goRight()
-    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') view.goLeft()
+    if (e.key === 'ArrowRight' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey)) {
+      e.preventDefault()
+      view.goRight()
+    } else if (e.key === 'ArrowLeft' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) {
+      e.preventDefault()
+      view.goLeft()
+    }
   }
 </script>
 
-<!-- Screen counts depend on the layout; remeasure after a resize. -->
-<svelte:window onkeydown={onKey} onresize={() => screens?.reset()} />
+<svelte:window onkeydown={onKey} onresize={onResize} />
 
 <TitleBar title={book.title}>
   {#snippet actions()}

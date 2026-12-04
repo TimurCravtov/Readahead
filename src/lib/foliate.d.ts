@@ -5,6 +5,8 @@ export interface PageInfo {
   current: number
   next?: number
   total: number
+  /** True while the total is still a guess, not measured. */
+  estimated?: boolean
 }
 
 export interface FoliateRelocate {
