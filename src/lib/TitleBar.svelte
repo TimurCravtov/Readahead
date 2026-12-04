@@ -4,7 +4,7 @@
   import Icon from './Icon.svelte'
   import logo from '../assets/logo.png'
 
-  let { title = '', actions }: { title?: string; actions?: Snippet } = $props()
+  let { title = '', leading, actions }: { title?: string; leading?: Snippet; actions?: Snippet } = $props()
 
   // Only Windows runs undecorated (src-tauri/tauri.windows.conf.json);
   // macOS and Linux keep their native title bars.
@@ -25,6 +25,7 @@
 
 {#if custom}
   <div class="titlebar" class:maximized data-tauri-drag-region>
+    {#if leading}<div class="leading">{@render leading()}</div>{/if}
     <img class="logo" src={logo} alt="" data-tauri-drag-region />
     <span class="app" data-tauri-drag-region>Readahead</span>
     {#if title}<span class="sep" data-tauri-drag-region>·</span>{/if}
@@ -44,6 +45,7 @@
   </div>
 {:else}
   <div class="toolbar">
+    {#if leading}<div class="leading">{@render leading()}</div>{/if}
     <span class="title">{title}</span>
     <div class="actions">{@render actions?.()}</div>
   </div>
@@ -66,7 +68,8 @@
   .app { font-weight: 600; font-size: 0.85rem; }
   .sep, .title { color: var(--muted); font-size: 0.85rem; }
   .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .actions { display: flex; gap: 0.25rem; }
+  .actions, .leading { display: flex; gap: 0.25rem; }
+  .leading { margin-left: -0.25rem; }
 
   .controls { display: flex; align-self: stretch; gap: 2px; padding: 4px; }
   .controls button {

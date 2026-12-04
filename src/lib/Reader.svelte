@@ -406,7 +406,13 @@
   }}
 />
 
-<TitleBar title={book.title}>
+<TitleBar title={book.author ? `${book.author} - ${book.title}` : book.title}>
+  {#snippet leading()}
+    <button class="ghost" onclick={onBack} title="Back to library (Esc)">
+      <Icon name="back" />
+      <span>Library</span>
+    </button>
+  {/snippet}
   {#snippet actions()}
     {#if canGoBack || canGoForward}
       <button class="ghost nav" disabled={!canGoBack} onclick={() => view?.history.back()} title="Go back (Alt+Left)" aria-label="Go back">
@@ -416,10 +422,6 @@
         <Icon name="redo" />
       </button>
     {/if}
-    <button class="ghost" onclick={onBack} title="Back to library (Esc)">
-      <Icon name="back" />
-      <span>Library</span>
-    </button>
   {/snippet}
 </TitleBar>
 <div
