@@ -415,6 +415,76 @@
     armHide()
   }
 
+  // Selecting text across pages. Dragging a selection to an edge used to let the
+  // browser autoscroll, which left the page half-turned. Instead the browser's
+  // scrolling is held off, and while the pointer rests at the right or left edge
+  // (or the bottom or top, in the last or first column) the reader turns a whole
+  // page by itself and stretches the selection to the pointer, repeating while
+  // it stays there. A chapter is one document, so a selection ends at the
+  // chapter's last page.
+  let drag: { doc: Document; since: number; turning: boolean; timer: ReturnType<typeof setInterval> } | null = null
+  const EDGE = 36 // px from an edge that counts as "at the edge"
+  const DWELL = 450 // ms before the first turn
+  const REPEAT = 750 // ms between further turns
+
+  function startDrag(doc: Document) {
+    endDrag()
+    view?.renderer.pinScroll?.(true)
+    drag = { doc, since: 0, turning: false, timer: setInterval(dragTick, 80) }
+  }
+
+  function endDrag() {
+    if (!drag) return
+    clearInterval(drag.timer)
+    drag = null
+    view?.renderer.pinScroll?.(false)
+  }
+
+  /** Which way the pointer is pushing, if it is at an edge: 1 forward, -1 back, 0 neither. */
+  function edgeDirection(): 1 | -1 | 0 {
+    const r = view?.renderer.getBoundingClientRect()
+    if (!r) return 0
+    const { x, y } = pointer
+    const columns = settings.layout === 'double' ? 2 : 1
+    const inLast = columns === 1 || x > r.left + r.width / 2
+    const inFirst = columns === 1 || x < r.left + r.width / 2
+    if (x > r.right - EDGE || (y > r.bottom - EDGE && inLast)) return 1
+    if (x < r.left + EDGE || (y < r.top + EDGE && inFirst)) return -1
+    return 0
+  }
+
+  async function dragTick() {
+    const d = drag
+    const v = view
+    if (!d || !v || d.turning || settings.layout === 'scroll') return
+    const sel = d.doc.getSelection()
+    if (!sel || sel.isCollapsed) return
+    const dir = edgeDirection()
+    const r = v.renderer
+    // Only within the chapter: turning past its last page would leave the selection behind.
+    const canTurn = dir > 0 ? (r.page ?? 0) < (r.pages ?? 1) - 1 : dir < 0 ? (r.page ?? 0) > 0 : false
+    if (!dir || !canTurn) {
+      d.since = 0
+      return
+    }
+    const now = Date.now()
+    if (!d.since) d.since = now
+    if (now - d.since < DWELL) return
+    d.turning = true
+    try {
+      await (dir > 0 ? v.next() : v.prev())
+    } finally {
+      r.pinScroll?.(true) // the turn released it; hold the new page
+      d.since = Date.now() + (REPEAT - DWELL)
+      d.turning = false
+    }
+    // The page moved under a still pointer, so the browser won't move the end
+    // of the selection by itself: put it where the pointer now is.
+    const frame = d.doc.defaultView?.frameElement?.getBoundingClientRect()
+    const at = d.doc.caretRangeFromPoint(pointer.x - (frame?.left ?? 0), pointer.y - (frame?.top ?? 0))
+    if (at && drag === d) sel.extend(at.startContainer, at.startOffset)
+  }
+
   /** Pointer position in window coordinates, whether it came from the page or its iframe. */
   function onPoint(x: number, y: number) {
     const r = stage.getBoundingClientRect()
@@ -664,17 +734,15 @@
       const { doc, index } = (e as CustomEvent<{ doc: Document; index: number }>).detail
       doc.addEventListener('keydown', onKey)
       doc.addEventListener('keydown', (ev) => ev.key === 'F11' && toggleFullscreen())
-      // Dragging a selection to the edge must not flip the page: hold it still
-      // until the button is released.
+      // Selecting across pages: see startDrag.
       doc.addEventListener('mousedown', (ev) => {
-        if (ev.button === 0) v.renderer.pinScroll?.(true)
+        if (ev.button === 0) startDrag(doc)
       })
-      const unpin = () => v.renderer.pinScroll?.(false)
-      doc.addEventListener('dragend', unpin)
-      doc.addEventListener('blur', unpin)
+      doc.addEventListener('dragend', endDrag)
+      doc.addEventListener('blur', endDrag)
       // Offer to highlight when a selection is finished with the mouse or the keyboard.
       doc.addEventListener('mouseup', (ev) => {
-        unpin()
+        endDrag()
         const at = { x: toWindow(ev)[0], y: toWindow(ev)[1] }
         pointer = at
         setTimeout(() => offerHighlight(doc, index, at), 0)
@@ -781,8 +849,11 @@
 <svelte:window
   onkeydown={onKey}
   onresize={onResize}
+  onmousemove={(e) => {
+    if (drag) pointer = { x: e.clientX, y: e.clientY } // the drag has left the book's frame
+  }}
   onmouseup={(e) => {
-    view?.renderer.pinScroll?.(false) // a selection drag that ended outside the book
+    endDrag() // a selection drag that ended outside the book
     if (e.button === 3 || e.button === 4) {
       e.preventDefault()
       if (e.button === 3) view?.history.back()
