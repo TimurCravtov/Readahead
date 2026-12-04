@@ -6,6 +6,8 @@ export interface SyncStatus {
   gdriveClientId: string | null
   /** This build has a Google client of its own, so signing in needs no setup. */
   gdriveBuiltin: boolean
+  /** Books deleted from this device only, which syncing skips. */
+  excluded: number
   lastSync: number | null
 }
 
@@ -83,6 +85,22 @@ export const connectGoogleDrive = (clientId?: string, clientSecret?: string) =>
 
 /** Stop waiting for the browser during a Google sign-in. */
 export const cancelSignIn = () => invoke('sync_cancel_sign_in')
+
+/** Let syncing download the books that were deleted from this device only. */
+export const restoreExcluded = () =>
+  guarded(async () => {
+    await invoke('sync_restore_excluded')
+    await loadSyncStatus()
+  }).then(() => (sync.error ? undefined : syncNow()))
+
+/** "just now", "5 min ago", "3 h ago", or a date. */
+export function ago(t: number, now = Date.now()) {
+  const s = Math.max(0, Math.round((now - t) / 1000))
+  if (s < 60) return 'just now'
+  if (s < 3600) return `${Math.round(s / 60)} min ago`
+  if (s < 86400) return `${Math.round(s / 3600)} h ago`
+  return new Date(t).toLocaleDateString()
+}
 
 export const disconnectSync = () =>
   guarded(async () => {

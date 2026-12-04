@@ -64,6 +64,10 @@ CREATE TABLE IF NOT EXISTS tombstones (
     deleted_at INTEGER NOT NULL,
     PRIMARY KEY (book_id, kind, cfi)
 );
+-- Books deleted from this device only: syncing must not download them again.
+CREATE TABLE IF NOT EXISTS excluded (
+    book_id TEXT PRIMARY KEY
+);
 -- Small key/value settings (sync provider, last sync time, device id).
 CREATE TABLE IF NOT EXISTS meta (
     key   TEXT PRIMARY KEY,
@@ -95,6 +99,10 @@ pub struct Book {
     progress: f64,
     page: Option<i64>,
     total_pages: Option<i64>,
+    /// Whether this device keeps the book in sync (false: it stays on this device only).
+    sync_enabled: bool,
+    /// When the book was last confirmed to be in the sync store; none if not yet.
+    synced_at: Option<i64>,
 }
 
 /// A highlighted passage. `cfi` is foliate's address of the selected range.
@@ -178,6 +186,11 @@ impl Library {
         add_column(&db, "bookmarks", "name", "TEXT NOT NULL DEFAULT ''");
         // When an annotation last changed, so a sync can tell which copy is newer.
         add_column(&db, "highlights", "updated_at", "INTEGER NOT NULL DEFAULT 0");
+        // Per book: whether this device syncs it, when it was last confirmed in step with the
+        // store (null: not yet), and when syncing was last switched on (it counts as re-added).
+        add_column(&db, "books", "sync_enabled", "INTEGER NOT NULL DEFAULT 1");
+        add_column(&db, "books", "synced_at", "INTEGER");
+        add_column(&db, "books", "sync_since", "INTEGER");
         add_column(&db, "bookmarks", "updated_at", "INTEGER NOT NULL DEFAULT 0");
         Ok(Self { db: Mutex::new(db), root })
     }
@@ -200,6 +213,8 @@ impl Library {
             progress: row.get("progress")?,
             page: row.get("page")?,
             total_pages: row.get("total_pages")?,
+            sync_enabled: row.get::<_, i64>("sync_enabled")? != 0,
+            synced_at: row.get("synced_at")?,
         })
     }
 
@@ -252,6 +267,7 @@ pub async fn import_book(lib: State<'_, Library>, path: String) -> Result<Import
     .map_err(err)?;
     // Imported again after being removed: it is wanted after all.
     db.execute("DELETE FROM tombstones WHERE book_id = ?1 AND kind = 'book'", [&id]).map_err(err)?;
+    db.execute("DELETE FROM excluded WHERE book_id = ?1", [&id]).map_err(err)?;
     let book = lib.get(&db, &id).map_err(err)?.ok_or("Import failed")?;
     Ok(ImportResult { book, is_new: true })
 }
@@ -520,14 +536,44 @@ pub async fn delete_bookmark(lib: State<'_, Library>, book_id: String, cfi: Stri
 }
 
 #[tauri::command]
-pub async fn remove_book(lib: State<'_, Library>, id: String) -> Result<(), String> {
-    lib.remove(&id)
+pub async fn remove_book(lib: State<'_, Library>, id: String, everywhere: bool) -> Result<(), String> {
+    lib.remove(&id, if everywhere { Removal::Everywhere } else { Removal::ThisDevice })
+}
+
+/// Why a book is being deleted, which decides what syncing does about it.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Removal {
+    /// The user deleted it: syncing removes it from every device and the store.
+    Everywhere,
+    /// The user deleted it from this device only: it stays elsewhere, and syncing
+    /// must not download it here again.
+    ThisDevice,
+    /// Another device removed it and syncing follows: no trace is left, so the
+    /// book can come back here if it is added again.
+    Follow,
+}
+
+/// Keep a book in sync (or stop: it then stays on this device only). Nothing in the
+/// store or on other devices is touched either way.
+#[tauri::command]
+pub async fn set_book_sync(lib: State<'_, Library>, id: String, enabled: bool) -> Result<(), String> {
+    let db = lib.db.lock().map_err(err)?;
+    if enabled {
+        // It counts as added now, so a removal made elsewhere meanwhile doesn't take it away.
+        db.execute(
+            "UPDATE books SET sync_enabled = 1, synced_at = NULL, sync_since = ?2 WHERE id = ?1",
+            params![id, now()],
+        )
+    } else {
+        db.execute("UPDATE books SET sync_enabled = 0 WHERE id = ?1", [&id])
+    }
+    .map_err(err)?;
+    Ok(())
 }
 
 impl Library {
-    /// Delete a book with its files and notes. A tombstone remembers the removal
-    /// so that syncing removes it from the other devices too.
-    pub(crate) fn remove(&self, id: &str) -> Result<(), String> {
+    /// Delete a book with its files and notes; `why` says what syncing should make of it.
+    pub(crate) fn remove(&self, id: &str, why: Removal) -> Result<(), String> {
         let format = self.format_of(id)?;
         let cover: Option<String> = {
             let db = self.db.lock().map_err(err)?;
@@ -540,10 +586,14 @@ impl Library {
             db.execute("DELETE FROM bookmarks WHERE book_id = ?1", [id]).map_err(err)?;
             db.execute("DELETE FROM tombstones WHERE book_id = ?1", [id]).map_err(err)?;
             db.execute("DELETE FROM books WHERE id = ?1", [id]).map_err(err)?;
-            db.execute(
-                "INSERT INTO tombstones (book_id, kind, cfi, deleted_at) VALUES (?1, 'book', '', ?2)",
-                params![id, now()],
-            )
+            match why {
+                Removal::Everywhere => db.execute(
+                    "INSERT INTO tombstones (book_id, kind, cfi, deleted_at) VALUES (?1, 'book', '', ?2)",
+                    params![id, now()],
+                ),
+                Removal::ThisDevice => db.execute("INSERT OR IGNORE INTO excluded (book_id) VALUES (?1)", [id]),
+                Removal::Follow => Ok(0),
+            }
             .map_err(err)?;
             cover
         };

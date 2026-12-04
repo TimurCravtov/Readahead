@@ -48,6 +48,7 @@ pub fn run() {
             library::save_cover,
             library::save_progress,
             library::remove_book,
+            library::set_book_sync,
             library::list_highlights,
             library::save_highlight,
             library::delete_highlight,
@@ -61,6 +62,7 @@ pub fn run() {
             sync::sync_connect_gdrive,
             sync::sync_disconnect,
             sync::sync_cancel_sign_in,
+            sync::sync_restore_excluded,
             sync::sync_now,
         ])
         .run(tauri::generate_context!())

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import Icon from './Icon.svelte'
-  import { sync, syncNow } from './sync.svelte'
+  import { sync, syncNow, ago } from './sync.svelte'
 
   // Shown in the title bar while Google Drive is the sync target: one glance says
   // whether everything is up to date, and a click syncs now.
@@ -13,21 +13,13 @@
 
   const phase = $derived(sync.busy ? 'busy' : sync.error ? 'error' : 'ok')
 
-  function ago(t: number) {
-    const s = Math.max(0, Math.round((now - t) / 1000))
-    if (s < 60) return 'just now'
-    if (s < 3600) return `${Math.round(s / 60)} min ago`
-    if (s < 86400) return `${Math.round(s / 3600)} h ago`
-    return new Date(t).toLocaleDateString()
-  }
-
   const label = $derived(
     phase === 'busy'
       ? 'Syncing with Google Drive…'
       : phase === 'error'
         ? `Sync problem: ${sync.error}. Click to try again.`
         : sync.status?.lastSync
-          ? `Google Drive: synced ${ago(sync.status.lastSync)}${sync.summary ? ` (${sync.summary})` : ''}. Click to sync now.`
+          ? `Google Drive: synced ${ago(sync.status.lastSync, now)}${sync.summary ? ` (${sync.summary})` : ''}. Click to sync now.`
           : 'Google Drive: not synced yet. Click to sync now.',
   )
 </script>

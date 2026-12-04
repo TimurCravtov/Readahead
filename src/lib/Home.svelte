@@ -6,6 +6,7 @@
     listBooks,
     importBook,
     removeBook,
+    setBookSync,
     coverUrl,
     SUPPORTED_EXTENSIONS,
     type Book,
@@ -15,7 +16,7 @@
   import Icon from './Icon.svelte'
   import SettingsPanel from './SettingsPanel.svelte'
   import SyncStatus from './SyncStatus.svelte'
-  import { sync, autoSync, syncNow } from './sync.svelte'
+  import { sync, autoSync, syncNow, loadSyncStatus } from './sync.svelte'
 
   let { onOpen }: { onOpen: (b: Book) => void } = $props()
 
@@ -122,23 +123,36 @@
     if (picked?.length) await importPaths(picked)
   }
 
-  async function remove(book: Book) {
-    const synced = !!sync.status?.provider
+  /** Whether a sync service is set up: books then have a sync status and sync actions. */
+  const syncOn = $derived(!!sync.status?.provider)
+
+  async function remove(book: Book, everywhere: boolean) {
+    const synced = syncOn && book.syncEnabled
     const ok = await ask(
-      synced
-        ? `Remove “${book.title}” from your library on all your devices? It is also deleted from sync, along with its reading progress, highlights and bookmarks.`
-        : `Remove “${book.title}” from your library? Reading progress will be lost.`,
+      everywhere
+        ? `Delete “${book.title}” everywhere? It is removed from all your devices and from sync, along with its reading progress, highlights and bookmarks.`
+        : synced
+          ? `Remove “${book.title}” from this device only? It stays in sync and on your other devices, and won't be downloaded here again unless you restore it in Settings → Sync.`
+          : `Remove “${book.title}” from your library? Reading progress will be lost.`,
       {
-        title: synced ? 'Remove book everywhere' : 'Remove book',
+        title: everywhere ? 'Delete everywhere' : 'Remove book',
         kind: 'warning',
-        okLabel: synced ? 'Remove everywhere' : 'Remove',
+        okLabel: everywhere ? 'Delete everywhere' : 'Remove',
       },
     )
     if (!ok) return
-    await removeBook(book.id)
+    await removeBook(book.id, everywhere)
     await refresh()
-    say(`Removed “${book.title}”`)
-    if (synced) syncNow() // send the removal out now rather than at the next sync
+    if (synced && !everywhere) loadSyncStatus() // the "deleted here only" count changed
+    say(everywhere ? `Deleted “${book.title}” everywhere` : `Removed “${book.title}”`)
+    if (everywhere && syncOn) syncNow() // send the removal out now rather than at the next sync
+  }
+
+  async function setSync(book: Book, enabled: boolean) {
+    await setBookSync(book.id, enabled)
+    await refresh()
+    say(enabled ? `“${book.title}” will sync` : `“${book.title}” stays on this device only`)
+    if (enabled) syncNow() // upload it now
   }
 
   // A sync may have brought in books, progress or notes from other devices: show them.
@@ -281,7 +295,7 @@
     {#if shown.length}
       <div class="books {layout}">
         {#each shown as book (book.id)}
-          <BookCard {book} {layout} {onOpen} onRemove={remove} />
+          <BookCard {book} {layout} {syncOn} {onOpen} onRemove={remove} onSync={setSync} />
         {/each}
         <!-- An empty cover to add the next book. -->
         {#if !query}

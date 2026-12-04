@@ -1,6 +1,16 @@
 <script lang="ts">
   import { open } from '@tauri-apps/plugin-dialog'
-  import { sync, syncNow, connectFolder, connectGoogleDrive, cancelSignIn, disconnectSync, loadSyncStatus } from './sync.svelte'
+  import {
+    sync,
+    syncNow,
+    connectFolder,
+    connectGoogleDrive,
+    cancelSignIn,
+    disconnectSync,
+    loadSyncStatus,
+    restoreExcluded,
+    ago,
+  } from './sync.svelte'
   import { onMount } from 'svelte'
 
   let choosing = $state<'own' | null>(null)
@@ -15,14 +25,6 @@
 
   const st = $derived(sync.status)
   const label = $derived(st?.provider === 'gdrive' ? 'Google Drive' : st?.provider === 'folder' ? 'Folder' : '')
-
-  function ago(t: number) {
-    const s = Math.max(0, Math.round((Date.now() - t) / 1000))
-    if (s < 60) return 'just now'
-    if (s < 3600) return `${Math.round(s / 60)} min ago`
-    if (s < 86400) return `${Math.round(s / 3600)} h ago`
-    return new Date(t).toLocaleDateString()
-  }
 
   async function pickFolder() {
     const dir = await open({ directory: true, title: 'Choose a folder to sync through' })
@@ -51,6 +53,13 @@
       {st.lastSync ? `Synced ${ago(st.lastSync)}` : 'Not synced yet'}{sync.summary ? ` · ${sync.summary}` : ''}. Your books,
       reading position, highlights and bookmarks follow you between devices; a book removed here is removed everywhere.
     </p>
+    <p class="note">Right-click a book to sync it or keep it on this device only.</p>
+    {#if st.excluded}
+      <p class="note">
+        {st.excluded} {st.excluded === 1 ? 'book was' : 'books were'} removed from this device only.
+        <button class="link inline" onclick={restoreExcluded} disabled={sync.busy}>Download {st.excluded === 1 ? 'it' : 'them'} again</button>
+      </p>
+    {/if}
     <div class="actions">
       <button class="primary" onclick={syncNow} disabled={sync.busy}>{sync.busy ? 'Syncing…' : 'Sync now'}</button>
       <button onclick={disconnectSync} disabled={sync.busy}>Disconnect</button>
@@ -112,6 +121,7 @@
   button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
   button:disabled { opacity: 0.5; cursor: default; }
   button.primary { border-color: var(--accent); color: var(--accent); }
+  button.link.inline { padding: 0; font-size: inherit; }
   button.link { border: none; padding: 0.5rem 0 0; color: var(--muted); font-size: 0.74rem; text-decoration: underline; }
   button.link:hover:not(:disabled) { color: var(--accent); }
   input {

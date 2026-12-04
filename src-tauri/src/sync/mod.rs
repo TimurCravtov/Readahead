@@ -14,7 +14,7 @@ mod folder;
 mod gdrive;
 pub mod state;
 
-use crate::library::{err, now, Library};
+use crate::library::{err, now, Library, Removal};
 use async_trait::async_trait;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
@@ -126,7 +126,10 @@ fn provider(lib: &Library) -> Result<Box<dyn Provider>, String> {
 fn read_local(db: &Connection) -> Result<SyncState, String> {
     let mut books = BTreeMap::new();
     let mut stmt = db
-        .prepare("SELECT id, title, author, format, location, progress, page, total_pages, last_read_at, added_at FROM books")
+        .prepare(
+            "SELECT id, title, author, format, location, progress, page, total_pages, last_read_at,
+                    COALESCE(sync_since, added_at) FROM books WHERE sync_enabled = 1",
+        )
         .map_err(err)?;
     let rows = stmt
         .query_map([], |r| {
@@ -237,12 +240,13 @@ fn apply(db: &mut Connection, local: &SyncState, merged: &SyncState) -> Result<u
         if book.is_removed() || local.books.get(id) == Some(book) {
             continue;
         }
-        let known: bool = tx
-            .query_row("SELECT 1 FROM books WHERE id = ?1", [id], |_| Ok(true))
+        // Only books this device has and keeps in sync.
+        let enabled = tx
+            .query_row("SELECT sync_enabled FROM books WHERE id = ?1", [id], |r| r.get::<_, i64>(0))
             .optional()
             .map_err(err)?
-            .is_some();
-        if !known {
+            .is_some_and(|e| e != 0);
+        if !enabled {
             continue;
         }
         changed += 1;
@@ -307,12 +311,14 @@ fn book_blob(id: &str, format: &str) -> String {
 struct LocalBook {
     format: String,
     cover: Option<String>,
+    /// Kept in sync (otherwise it stays on this device and sync leaves it alone).
+    enabled: bool,
 }
 
 fn local_books(db: &Connection) -> Result<BTreeMap<String, LocalBook>, String> {
-    let mut q = db.prepare("SELECT id, format, cover FROM books").map_err(err)?;
+    let mut q = db.prepare("SELECT id, format, cover, sync_enabled FROM books").map_err(err)?;
     let rows = q
-        .query_map([], |r| Ok((r.get::<_, String>(0)?, LocalBook { format: r.get(1)?, cover: r.get(2)? })))
+        .query_map([], |r| Ok((r.get::<_, String>(0)?, LocalBook { format: r.get(1)?, cover: r.get(2)?, enabled: r.get::<_, i64>(3)? != 0 })))
         .map_err(err)?
         .collect::<Result<_, _>>()
         .map_err(err);
@@ -342,8 +348,9 @@ async fn download_book(
     }
     let db = lib.db.lock().map_err(err)?;
     db.execute(
-        "INSERT OR IGNORE INTO books (id, title, author, format, cover, added_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-        params![id, if book.title.is_empty() { "Untitled" } else { &book.title }, book.author, book.format, cover, book.added_at.max(1)],
+        "INSERT OR IGNORE INTO books (id, title, author, format, cover, added_at, synced_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        params![id, if book.title.is_empty() { "Untitled" } else { &book.title }, book.author, book.format, cover, book.added_at.max(1), now()],
     )
     .map_err(err)?;
     db.execute("DELETE FROM tombstones WHERE book_id = ?1 AND kind = 'book'", [id]).map_err(err)?;
@@ -369,13 +376,15 @@ async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncReport, Strin
     let mut report = SyncReport { at, ..Default::default() };
     let mut problems: Vec<String> = vec![];
 
-    // Books another device added that this one lacks.
-    let have = {
+    // Books another device added that this one lacks (and that weren't deleted from here on purpose).
+    let (have, excluded) = {
         let db = lib.db.lock().map_err(err)?;
-        local_books(&db)?
+        let mut q = db.prepare("SELECT book_id FROM excluded").map_err(err)?;
+        let excluded = q.query_map([], |r| r.get::<_, String>(0)).map_err(err)?.collect::<Result<Vec<_>, _>>().map_err(err)?;
+        (local_books(&db)?, excluded)
     };
     for (id, book) in &merged.books {
-        if book.is_removed() || have.contains_key(id) || book.format.is_empty() {
+        if book.is_removed() || have.contains_key(id) || excluded.contains(id) || book.format.is_empty() {
             continue;
         }
         if !blobs.contains(&book_blob(id, &book.format)) {
@@ -387,10 +396,10 @@ async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncReport, Strin
         }
     }
 
-    // Books another device removed.
+    // Books another device removed (unless this one keeps that book to itself).
     for (id, book) in &merged.books {
-        if book.is_removed() && have.contains_key(id) {
-            match lib.remove(id) {
+        if book.is_removed() && have.get(id).is_some_and(|b| b.enabled) {
+            match lib.remove(id, Removal::Follow) {
                 Ok(()) => report.books_removed += 1,
                 Err(e) => problems.push(e),
             }
@@ -412,18 +421,26 @@ async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncReport, Strin
 
     // This device's books that aren't stored yet, and stored files of removed books.
     for (id, b) in &have {
-        if merged.books.get(id).is_some_and(BookState::is_removed) {
+        if !b.enabled || merged.books.get(id).is_some_and(BookState::is_removed) {
             continue;
         }
         let name = book_blob(id, &b.format);
-        if !blobs.contains(&name) {
+        let mut stored = blobs.contains(&name);
+        if !stored {
             match std::fs::read(lib.book_file(id, &b.format)) {
                 Ok(bytes) => match provider.write_blob(&name, bytes).await {
-                    Ok(()) => report.books_uploaded += 1,
+                    Ok(()) => {
+                        report.books_uploaded += 1;
+                        stored = true;
+                    }
                     Err(e) => problems.push(e),
                 },
                 Err(e) => problems.push(format!("Could not read {name}: {e}")),
             }
+        }
+        if stored {
+            let db = lib.db.lock().map_err(err)?;
+            db.execute("UPDATE books SET synced_at = ?2 WHERE id = ?1", params![id, now()]).map_err(err)?;
         }
         if let Some(cover) = &b.cover {
             let name = format!("cover-{cover}");
@@ -464,6 +481,8 @@ pub struct SyncStatus {
     gdrive_client_id: Option<String>,
     /// Whether this build has a Google client of its own, so signing in needs no setup.
     gdrive_builtin: bool,
+    /// Books deleted from this device only, which syncing therefore skips.
+    excluded: i64,
     last_sync: Option<i64>,
 }
 
@@ -475,6 +494,7 @@ pub async fn sync_status(lib: State<'_, Library>) -> Result<SyncStatus, String> 
         folder: meta_get(&db, "sync.folder"),
         gdrive_client_id: meta_get(&db, "sync.gdrive.client_id"),
         gdrive_builtin: builtin_client().is_some(),
+        excluded: db.query_row("SELECT COUNT(*) FROM excluded", [], |r| r.get(0)).unwrap_or(0),
         last_sync: meta_get(&db, "sync.last").and_then(|s| s.parse().ok()),
     })
 }
@@ -521,6 +541,14 @@ pub async fn sync_connect_gdrive(
     meta_set(&db, "sync.provider", Some("gdrive"))?;
     meta_set(&db, "sync.gdrive.client_id", own.as_ref().map(|(id, _)| id.as_str()))?;
     meta_set(&db, "sync.last", None)
+}
+
+/// Let syncing download the books that were deleted from this device only.
+#[tauri::command]
+pub async fn sync_restore_excluded(lib: State<'_, Library>) -> Result<(), String> {
+    let db = lib.db.lock().map_err(err)?;
+    db.execute("DELETE FROM excluded", []).map_err(err)?;
+    Ok(())
 }
 
 /// Stop waiting for the browser during a Google sign-in.
@@ -690,7 +718,7 @@ mod tests {
         assert_eq!(std::fs::read_to_string(b.book_file("novel", "epub")).unwrap(), "contents of novel");
 
         // Removed on B: gone from A and from the cloud after both sync.
-        b.remove("novel").unwrap();
+        b.remove("novel", Removal::Everywhere).unwrap();
         block_on(async {
             run(&b, &cloud).await.unwrap();
             let r = run(&a, &cloud).await.unwrap();
@@ -700,6 +728,100 @@ mod tests {
         assert!(cloud.1.lock().unwrap().is_empty());
 
         // Added again on A: it comes back to B.
+        add_book(&a, "novel");
+        a.db.lock().unwrap().execute("UPDATE books SET added_at = ?1", [now() + 10]).unwrap();
+        a.db.lock().unwrap().execute("DELETE FROM tombstones WHERE kind = 'book'", []).unwrap();
+        block_on(async {
+            run(&a, &cloud).await.unwrap();
+            run(&b, &cloud).await.unwrap();
+        });
+        assert_eq!(book_ids(&b), ["novel"]);
+    }
+
+    fn set_enabled(lib: &Library, id: &str, on: bool) {
+        lib.db.lock().unwrap().execute("UPDATE books SET sync_enabled = ?2 WHERE id = ?1", params![id, on]).unwrap();
+    }
+
+    fn synced_at(lib: &Library, id: &str) -> Option<i64> {
+        lib.db.lock().unwrap().query_row("SELECT synced_at FROM books WHERE id = ?1", [id], |r| r.get(0)).unwrap()
+    }
+
+    #[test]
+    fn a_book_that_is_not_synced_stays_on_this_device() {
+        let (a, b, cloud) = (device("local-a"), device("local-b"), Memory::default());
+        add_book(&a, "private");
+        set_enabled(&a, "private", false);
+        block_on(async {
+            run(&a, &cloud).await.unwrap();
+            run(&b, &cloud).await.unwrap();
+        });
+        assert!(cloud.1.lock().unwrap().is_empty(), "nothing is uploaded");
+        assert!(book_ids(&b).is_empty());
+        assert_eq!(synced_at(&a, "private"), None);
+
+        // Switching it on uploads it and marks it synced.
+        set_enabled(&a, "private", true);
+        block_on(run(&a, &cloud)).unwrap();
+        assert!(synced_at(&a, "private").is_some());
+        assert_eq!(cloud.1.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_book_removed_elsewhere_is_kept_when_it_is_not_synced_here() {
+        let (a, b, cloud) = (device("keep-a"), device("keep-b"), Memory::default());
+        add_book(&a, "novel");
+        block_on(async {
+            run(&a, &cloud).await.unwrap();
+            run(&b, &cloud).await.unwrap();
+        });
+        set_enabled(&b, "novel", false);
+        a.remove("novel", Removal::Everywhere).unwrap();
+        block_on(async {
+            run(&a, &cloud).await.unwrap();
+            run(&b, &cloud).await.unwrap();
+        });
+        assert_eq!(book_ids(&b), ["novel"]);
+    }
+
+    #[test]
+    fn deleting_a_book_only_here_leaves_it_elsewhere_and_it_is_not_downloaded_again() {
+        let (a, b, cloud) = (device("here-a"), device("here-b"), Memory::default());
+        add_book(&a, "novel");
+        block_on(async {
+            run(&a, &cloud).await.unwrap();
+            run(&b, &cloud).await.unwrap();
+        });
+        b.remove("novel", Removal::ThisDevice).unwrap();
+        block_on(async {
+            run(&b, &cloud).await.unwrap();
+            run(&a, &cloud).await.unwrap();
+        });
+        assert!(book_ids(&b).is_empty(), "not downloaded again");
+        assert_eq!(book_ids(&a), ["novel"], "still on the other device");
+        assert_eq!(cloud.1.lock().unwrap().len(), 1, "still in the store");
+
+        // Restoring lets the next sync bring it back.
+        b.db.lock().unwrap().execute("DELETE FROM excluded", []).unwrap();
+        block_on(run(&b, &cloud)).unwrap();
+        assert_eq!(book_ids(&b), ["novel"]);
+    }
+
+    #[test]
+    fn a_book_removed_elsewhere_can_come_back_when_it_is_added_again() {
+        let (a, b, cloud) = (device("back-a"), device("back-b"), Memory::default());
+        add_book(&a, "novel");
+        block_on(async {
+            run(&a, &cloud).await.unwrap();
+            run(&b, &cloud).await.unwrap();
+        });
+        a.remove("novel", Removal::Everywhere).unwrap();
+        block_on(async {
+            run(&a, &cloud).await.unwrap();
+            run(&b, &cloud).await.unwrap();
+        });
+        assert!(book_ids(&b).is_empty());
+
+        // Added again on A, later: B must take it, having only followed the removal.
         add_book(&a, "novel");
         a.db.lock().unwrap().execute("UPDATE books SET added_at = ?1", [now() + 10]).unwrap();
         a.db.lock().unwrap().execute("DELETE FROM tombstones WHERE kind = 'book'", []).unwrap();

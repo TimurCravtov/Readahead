@@ -17,13 +17,21 @@ export interface Book {
   progress: number
   page: number | null
   totalPages: number | null
+  /** This device keeps the book in sync (false: it stays on this device only). */
+  syncEnabled: boolean
+  /** When the book was last confirmed to be in the sync store; null if not yet. */
+  syncedAt: number | null
 }
 
 export const SUPPORTED_EXTENSIONS = ['epub', 'mobi', 'azw3', 'azw', 'fb2', 'fbz', 'cbz', 'pdf', 'txt', 'md', 'markdown']
 
 export const listBooks = () => invoke<Book[]>('list_books')
 
-export const removeBook = (id: string) => invoke<void>('remove_book', { id })
+/** `everywhere`: also remove it from your other devices and from sync; otherwise only from this one. */
+export const removeBook = (id: string, everywhere: boolean) => invoke<void>('remove_book', { id, everywhere })
+
+/** Keep a book in sync, or keep it on this device only. */
+export const setBookSync = (id: string, enabled: boolean) => invoke<void>('set_book_sync', { id, enabled })
 
 async function readBookBytes(book: Book): Promise<ArrayBuffer> {
   return invoke<ArrayBuffer>('read_library_book', { id: book.id })
