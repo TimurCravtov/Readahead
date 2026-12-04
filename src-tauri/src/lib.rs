@@ -1,6 +1,7 @@
 mod library;
 
 use tauri::Manager;
+use tauri_plugin_window_state::StateFlags;
 
 /// The app used to be called Readiohead (data dir `dev.readiohead.app`).
 /// If the library is only in the old folder, move it to the new one.
@@ -23,6 +24,15 @@ fn migrate_old_data(root: &std::path::Path) {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        // Remember size, position (and so the monitor), maximized and full screen.
+        // Decorations are left out: the window is frameless on Windows by config.
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(
+                    StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED | StateFlags::FULLSCREEN,
+                )
+                .build(),
+        )
         .setup(|app| {
             let root = app.path().app_data_dir()?;
             migrate_old_data(&root);

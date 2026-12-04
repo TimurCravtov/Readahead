@@ -3,6 +3,7 @@
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import Icon from './Icon.svelte'
   import logo from '../assets/logo.png'
+  import { fullscreen, toggleFullscreen } from './fullscreen.svelte'
 
   let { title = '', leading, actions }: { title?: string; leading?: Snippet; actions?: Snippet } = $props()
 
@@ -23,6 +24,9 @@
   })
 </script>
 
+<!-- Full screen hides the bar; it slides back in when the pointer touches the top edge. -->
+{#if fullscreen.on}<div class="edge"></div>{/if}
+<div class="shell" class:fs={fullscreen.on}>
 {#if custom}
   <div class="titlebar" class:maximized data-tauri-drag-region>
     {#if leading}<div class="leading">{@render leading()}</div>{/if}
@@ -31,6 +35,9 @@
     {#if !title}<span class="app" data-tauri-drag-region>Readahead</span>{/if}
     <span class="title" data-tauri-drag-region>{title}</span>
     <div class="actions">{@render actions?.()}</div>
+    <button class="ghost nav" onclick={toggleFullscreen} title={fullscreen.on ? 'Exit full screen (F11)' : 'Full screen (F11)'} aria-label="Full screen">
+      <Icon name={fullscreen.on ? 'exitFullscreen' : 'fullscreen'} />
+    </button>
     <div class="controls">
       <button aria-label="Minimize" onclick={() => win.minimize()}>
         <Icon name="minimize" />
@@ -48,10 +55,22 @@
     {#if leading}<div class="leading">{@render leading()}</div>{/if}
     <span class="title">{title}</span>
     <div class="actions">{@render actions?.()}</div>
+    <button class="ghost nav" onclick={toggleFullscreen} title={fullscreen.on ? 'Exit full screen (F11)' : 'Full screen (F11)'} aria-label="Full screen">
+      <Icon name={fullscreen.on ? 'exitFullscreen' : 'fullscreen'} />
+    </button>
   </div>
 {/if}
+</div>
 
 <style>
+  .shell { flex-shrink: 0; }
+  .shell.fs {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 60; background: var(--bg);
+    transform: translateY(-100%); transition: transform 160ms ease;
+  }
+  .edge { position: fixed; top: 0; left: 0; right: 0; height: 6px; z-index: 61; }
+  .edge:hover + .shell.fs, .shell.fs:hover, .shell.fs:focus-within { transform: none; }
+  :global(.ghost.nav) { width: 30px; padding: 0; justify-content: center; }
   .titlebar,
   .toolbar {
     display: flex;
