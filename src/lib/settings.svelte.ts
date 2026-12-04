@@ -3,6 +3,7 @@
 export type ThemeName = 'system' | 'light' | 'dark' | 'sepia'
 export type FontName = 'book' | 'serif' | 'sans' | 'mono'
 export type LayoutName = 'scroll' | 'single' | 'double'
+export type AlignName = 'book' | 'left' | 'justify'
 
 export interface ReaderSettings {
   theme: ThemeName
@@ -12,10 +13,29 @@ export interface ReaderSettings {
   layout: LayoutName
   /** Page margins, from MARGIN_MIN (almost none) to MARGIN_MAX (large). Named `margins` so values saved on the old 0-6 scale are ignored. */
   margins: number
+  // Text spacing. null means "Book": leave the book's own styling alone.
+  /** Space between lines, as a multiple of the font size. */
+  lineHeight: number | null
+  /** Space after each paragraph, in em. */
+  paragraphSpacing: number | null
+  /** First-line indent of each paragraph, in em. */
+  indent: number | null
+  align: AlignName
 }
 
 export const FONT_SIZE_MIN = 12
 export const FONT_SIZE_MAX = 36
+/** Ranges of the text spacing sliders; `start` is where the thumb sits while the value is "Book". */
+export const LINE_HEIGHT = { min: 1, max: 2.5, step: 0.05, start: 1.5 }
+export const PARAGRAPH_SPACING = { min: 0, max: 2.5, step: 0.1, start: 0.8 }
+export const INDENT = { min: 0, max: 4, step: 0.25, start: 1.5 }
+
+export const ALIGNS: { id: AlignName; label: string }[] = [
+  { id: 'book', label: 'Book' },
+  { id: 'left', label: 'Left' },
+  { id: 'justify', label: 'Justify' },
+]
+
 export const MARGIN_MIN = 0
 export const MARGIN_MAX = 10
 /** foliate's own defaults (7%, 48px, 720px) sit at this step. */
@@ -72,7 +92,12 @@ export const LAYOUTS: { id: LayoutName; label: string }[] = [
 
 const KEY = 'readahead.settings'
 
-const defaults: ReaderSettings = { theme: 'system', font: 'book', fontSize: 18, layout: 'double', margins: MARGIN_DEFAULT }
+const defaults: ReaderSettings = { theme: 'system', font: 'book', fontSize: 18, layout: 'double', margins: MARGIN_DEFAULT,
+  lineHeight: null,
+  paragraphSpacing: null,
+  indent: null,
+  align: 'book',
+}
 
 function load(): ReaderSettings {
   try {
@@ -83,6 +108,10 @@ function load(): ReaderSettings {
     if (LAYOUTS.some((l) => l.id === saved.layout)) s.layout = saved.layout!
     if (typeof saved.fontSize === 'number') s.fontSize = clampSize(saved.fontSize)
     if (typeof saved.margins === 'number') s.margins = clampMargin(saved.margins)
+    if (ALIGNS.some((a) => a.id === saved.align)) s.align = saved.align!
+    s.lineHeight = clampOrNull(saved.lineHeight, LINE_HEIGHT)
+    s.paragraphSpacing = clampOrNull(saved.paragraphSpacing, PARAGRAPH_SPACING)
+    s.indent = clampOrNull(saved.indent, INDENT)
     return s
   } catch {
     return { ...defaults }
@@ -90,6 +119,8 @@ function load(): ReaderSettings {
 }
 
 const clampSize = (n: number) => Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, Math.round(n)))
+const clampOrNull = (n: unknown, r: { min: number; max: number }) =>
+  typeof n === 'number' && Number.isFinite(n) ? Math.min(r.max, Math.max(r.min, n)) : null
 const clampMargin = (n: number) => Math.min(MARGIN_MAX, Math.max(MARGIN_MIN, Math.round(n)))
 
 export const settings = $state<ReaderSettings>(load())

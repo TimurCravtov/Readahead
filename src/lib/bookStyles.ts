@@ -1,5 +1,7 @@
 import { FONTS, type ReaderSettings } from './settings.svelte'
 
+type TextSettings = Partial<Pick<ReaderSettings, 'lineHeight' | 'paragraphSpacing' | 'indent' | 'align'>>
+
 /** True if a #rrggbb color is dark (perceived brightness below half). */
 function isDark(hex: string): boolean {
   const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex)
@@ -18,7 +20,7 @@ function isDark(hex: string): boolean {
  * own colors.
  */
 export function bookCSS(
-  s: Pick<ReaderSettings, 'font' | 'fontSize'>,
+  s: Pick<ReaderSettings, 'font' | 'fontSize'> & TextSettings,
   /** `note`: styling for the footnote panel's own view. */
   opts: { note?: boolean } = {},
 ): string {
@@ -31,6 +33,21 @@ export function bookCSS(
   // EPUBs keep footnote text in <aside> elements that the reader is expected
   // to hide from the page; the footnote panel shows them instead. (@namespace
   // has to come first in a stylesheet.)
+  // Text spacing. A null setting means "Book": leave the book's own styling alone.
+  // The footnote panel keeps the book's spacing so notes stay compact.
+  const text = opts.note
+    ? ''
+    : [
+        s.lineHeight != null && `body, body *:not(img):not(svg) { line-height: ${s.lineHeight} !important; }`,
+        s.paragraphSpacing != null &&
+          `body p { margin-top: 0 !important; margin-bottom: ${s.paragraphSpacing}em !important; }`,
+        s.indent != null && `body p { text-indent: ${s.indent}em !important; }`,
+        s.align && s.align !== 'book' &&
+          `body p, body li, body blockquote, body dd { text-align: ${s.align} !important; }`,
+      ]
+        .filter(Boolean)
+        .join(' ')
+
   const hideNotes = opts.note
     ? ''
     : `@namespace epub "http://www.idpf.org/2007/ops";
@@ -49,6 +66,7 @@ export function bookCSS(
       color: ${fg} !important;
     }
     body { font-size: 1rem !important; }
+    ${text}
     ${
       stack
         ? `/* Keep code in its own font; everything else uses the chosen one. */

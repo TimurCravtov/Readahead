@@ -7,6 +7,10 @@
     LAYOUTS,
     FONT_SIZE_MIN,
     FONT_SIZE_MAX,
+    ALIGNS,
+    LINE_HEIGHT,
+    PARAGRAPH_SPACING,
+    INDENT,
     MARGIN_MIN,
     MARGIN_MAX,
     type LayoutName,
@@ -22,6 +26,32 @@
     double: 'layoutDouble',
   }
 </script>
+
+<!-- A slider whose null value means "Book" (leave the book's own spacing alone). -->
+{#snippet slider(
+  label: string,
+  value: number | null,
+  r: { min: number; max: number; step: number; start: number },
+  fmt: (n: number) => string,
+  set: (v: number | null) => void,
+)}
+  <div class="row">
+    <div class="row-head">
+      <span>{label}</span>
+      <span class="val">{value === null ? 'Book' : fmt(value)}</span>
+      <button class="reset" disabled={value === null} onclick={() => set(null)} aria-label="Reset {label}">Reset</button>
+    </div>
+    <input
+      type="range"
+      min={r.min}
+      max={r.max}
+      step={r.step}
+      value={value ?? r.start}
+      aria-label={label}
+      oninput={(e) => set(+e.currentTarget.value)}
+    />
+  </div>
+{/snippet}
 
 <div class="panel" role="dialog" aria-label="Appearance">
   <section>
@@ -120,6 +150,28 @@
         <span>Large</span>
       </div>
     </section>
+
+    <section>
+      <h3>Text</h3>
+      {@render slider('Line spacing', settings.lineHeight, LINE_HEIGHT, (n) => n.toFixed(2), (v) => updateSettings({ lineHeight: v }))}
+      {@render slider('Paragraph spacing', settings.paragraphSpacing, PARAGRAPH_SPACING, (n) => `${n.toFixed(1)} em`, (v) => updateSettings({ paragraphSpacing: v }))}
+      {@render slider('First-line indent', settings.indent, INDENT, (n) => `${n} em`, (v) => updateSettings({ indent: v }))}
+      <div class="row">
+        <div class="row-head"><span>Alignment</span></div>
+        <div class="aligns">
+          {#each ALIGNS as a}
+            <button
+              class="align"
+              class:active={settings.align === a.id}
+              onclick={() => updateSettings({ align: a.id })}
+              aria-pressed={settings.align === a.id}
+            >
+              {a.label}
+            </button>
+          {/each}
+        </div>
+      </div>
+    </section>
   {/if}
 </div>
 
@@ -162,6 +214,20 @@
 
   .margins { display: flex; align-items: center; gap: 0.6rem; color: var(--muted); font-size: 0.75rem; }
   .margins input { flex: 1; min-width: 0; accent-color: var(--accent); }
+
+  .row { display: flex; flex-direction: column; gap: 0.25rem; margin-bottom: 0.7rem; }
+  .row:last-child { margin-bottom: 0; }
+  .row-head { display: flex; align-items: center; gap: 0.5rem; }
+  .row-head > span:first-child { flex: 1; }
+  .val { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .reset { padding: 0.1rem 0.4rem; border-radius: 6px; font-size: 0.72rem; color: var(--muted); }
+  .reset:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--accent); }
+  .reset:disabled { visibility: hidden; }
+  .row input[type='range'] { width: 100%; accent-color: var(--accent); }
+  .aligns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.3rem; }
+  .align { padding: 0.4rem 0; border-radius: 8px; font-size: 0.8rem; background: color-mix(in srgb, var(--fg) 5%, transparent); }
+  .align:hover { color: var(--accent); }
+  .align.active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 
   .layouts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; }
   .layout {

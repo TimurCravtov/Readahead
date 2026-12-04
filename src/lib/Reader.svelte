@@ -280,6 +280,10 @@
       fontSize: settings.fontSize,
       layout: settings.layout,
       margins: settings.margins,
+      lineHeight: settings.lineHeight,
+      paragraphSpacing: settings.paragraphSpacing,
+      indent: settings.indent,
+      align: settings.align,
     }
     untrack(() => {
       applySettings(s)
