@@ -30,6 +30,7 @@ export interface ReaderSettings {
 
 export const FONT_SIZE_MIN = 12
 export const FONT_SIZE_MAX = 36
+export const DEFAULT_FONT_SIZE = 18
 /** Ranges of the text spacing sliders; `start` is where the thumb sits while the value is "Book". */
 export const LINE_HEIGHT = { min: 1, max: 2.5, step: 0.05, start: 1.5 }
 export const PARAGRAPH_SPACING = { min: 0, max: 2.5, step: 0.1, start: 0.8 }
@@ -97,7 +98,7 @@ export const LAYOUTS: { id: LayoutName; label: string }[] = [
 
 const KEY = 'readahead.settings'
 
-const defaults: ReaderSettings = { theme: 'system', font: 'book', fontSize: 18, layout: 'double', margins: MARGIN_DEFAULT,
+const defaults: ReaderSettings = { theme: 'system', font: 'book', fontSize: DEFAULT_FONT_SIZE, layout: 'double', margins: MARGIN_DEFAULT,
   lineHeight: null,
   paragraphSpacing: null,
   indent: null,

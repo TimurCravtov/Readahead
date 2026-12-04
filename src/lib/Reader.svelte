@@ -14,6 +14,7 @@
   import SettingsPanel from './SettingsPanel.svelte'
   import HighlightToolbar from './HighlightToolbar.svelte'
   import StatusClock from './StatusClock.svelte'
+  import { attachZoom } from './zoomGestures'
   import TocPanel from './TocPanel.svelte'
   import AnnotationsPanel, { type PanelTab, type SearchGroup } from './AnnotationsPanel.svelte'
   import { deleteBookmark, listBookmarks, renameBookmark, saveBookmark, type Bookmark } from './bookmarks'
@@ -28,7 +29,7 @@
     type HighlightStyle,
   } from './highlights'
   import { exitFullscreen, fullscreen, toggleFullscreen } from './fullscreen.svelte'
-  import { settings, updateSettings, marginValues, type ReaderSettings } from './settings.svelte'
+  import { settings, updateSettings, marginValues, DEFAULT_FONT_SIZE, type ReaderSettings } from './settings.svelte'
 
   let { book, onBack }: { book: Book; onBack: () => void } = $props()
 
@@ -748,10 +749,37 @@
     })
   })
 
+  // Zoom: Ctrl + wheel, trackpad pinch, touch pinch and Ctrl + / - / 0. Text
+  // books change the font size; fixed pages (PDF, comics) change the page scale.
+  let pageZoom: number | null = null // null: fit the page
+  const ZOOM_STEP = 1.12
+
+  function zoomSteps(steps: number) {
+    const r = view?.renderer
+    if (!r) return
+    if (view?.isFixedLayout) {
+      pageZoom = Math.min(5, Math.max(0.3, (pageZoom ?? 1) * ZOOM_STEP ** steps))
+      r.setAttribute('zoom', String(pageZoom))
+    } else {
+      updateSettings({ fontSize: settings.fontSize + steps })
+    }
+  }
+
+  function resetZoom() {
+    if (view?.isFixedLayout) {
+      pageZoom = null
+      view.renderer.setAttribute('zoom', 'fit-page')
+    } else {
+      updateSettings({ fontSize: DEFAULT_FONT_SIZE })
+    }
+  }
+
   onMount(() => {
+    const offZoom = attachZoom(window, zoomSteps)
     const offTheme = onThemeChange(() => view?.renderer.setStyles?.(bookCSS(settings)))
     open().catch((e) => (error = String(e)))
     return () => {
+      offZoom()
       offTheme()
       settleToken++
       closeNote()
@@ -824,6 +852,7 @@
     v.addEventListener('load', (e) => {
       const { doc, index } = (e as CustomEvent<{ doc: Document; index: number }>).detail
       doc.addEventListener('keydown', onKey)
+      attachZoom(doc, zoomSteps) // events inside the book's frame don't reach the window
       doc.addEventListener('keydown', (ev) => ev.key === 'F11' && toggleFullscreen())
       // Selecting across pages: see startDrag.
       doc.addEventListener('mousedown', (ev) => {
@@ -910,6 +939,14 @@
     if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'f') {
       e.preventDefault()
       drawer = 'search'
+      return
+    }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+      if (e.key === '=' || e.key === '+') zoomSteps(1)
+      else if (e.key === '-') zoomSteps(-1)
+      else if (e.key === '0') resetZoom()
+      else return
+      e.preventDefault()
       return
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return
