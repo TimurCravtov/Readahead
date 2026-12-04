@@ -36,8 +36,11 @@ export interface FoliateView extends HTMLElement {
     toc?: TocItem[] | null
   }
   isFixedLayout: boolean
+  /** The latest reported location (set when the book relocates). */
+  lastLocation?: { cfi?: string } | null
   /** Where you have jumped from: links, footnotes and other jumps are recorded; page turns are not. */
   history: {
+    pushState(state: string | number | { fraction: number }): void
     back(): void
     forward(): void
     readonly canGoBack: boolean

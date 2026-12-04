@@ -653,7 +653,16 @@
       return
     }
     const where = screens?.locate(target)
-    if (where) await v.renderer.goTo({ index: where.index, anchor: where.fraction })
+    if (!where) return
+    const from = v.lastLocation?.cfi
+    await v.renderer.goTo({ index: where.index, anchor: where.fraction })
+    // Unlike goTo(), the renderer doesn't record the jump, so Back could not return from it.
+    // The history entry for where you were is already kept up to date by page turns; add the new place.
+    for (let i = 0; i < 10; i++) {
+      const cfi = v.lastLocation?.cfi
+      if (cfi && cfi !== from) return v.history.pushState(cfi)
+      await sleep(30) // the relocate that reports the new place can land a moment after the jump
+    }
   }
 
   let lastDetail: FoliateRelocate | null = null
@@ -1305,6 +1314,14 @@
   >
     <div class="labels">
       <span class="chapter">{chapter}</span>
+      <div class="hist">
+        <button disabled={!canGoBack} onclick={() => view?.history.back()} title="Go back to where you were (Alt+Left)" aria-label="Go back">
+          <Icon name="undo" size={16} />
+        </button>
+        <button disabled={!canGoForward} onclick={() => view?.history.forward()} title="Go forward (Alt+Right)" aria-label="Go forward">
+          <Icon name="redo" size={16} />
+        </button>
+      </div>
       <div class="track-slot">
         <ProgressBar
           value={position}
@@ -1393,6 +1410,13 @@
   .controls.visible { opacity: 1; transform: none; pointer-events: auto; }
   .labels { display: flex; align-items: center; gap: 0.75rem; height: 30px; font-size: 0.78rem; color: var(--muted); }
   .labels .chapter { flex: 0 1 28%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hist { display: flex; gap: 2px; margin-right: -0.25rem; }
+  .hist button {
+    display: grid; place-items: center; width: 26px; height: 24px; padding: 0;
+    border: none; border-radius: 8px; color: var(--fg);
+  }
+  .hist button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+  .hist button:disabled { opacity: 0.3; cursor: default; }
   .track-slot { flex: 1; min-width: 80px; }
   .labels .num { white-space: nowrap; font-variant-numeric: tabular-nums; }
   .aa {
