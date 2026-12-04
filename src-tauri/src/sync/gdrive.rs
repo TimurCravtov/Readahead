@@ -18,7 +18,10 @@ use rand::{distr::Alphanumeric, Rng};
 use reqwest::{Client, Url};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
-use std::time::Duration;
+use std::{
+    sync::atomic::{AtomicBool, Ordering},
+    time::{Duration, Instant},
+};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::TcpListener,
@@ -30,7 +33,16 @@ const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
 const FILES_URL: &str = "https://www.googleapis.com/drive/v3/files";
 const UPLOAD_URL: &str = "https://www.googleapis.com/upload/drive/v3/files";
 const SCOPE: &str = "https://www.googleapis.com/auth/drive.appdata";
-const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(300);
+/// How long to wait for the browser. When Google refuses the sign-in on its own
+/// page (an app in testing, say) it never comes back here, so the wait must end.
+const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(120);
+
+/// Set by the Cancel button to stop waiting for the browser.
+static CANCEL: AtomicBool = AtomicBool::new(false);
+
+pub fn cancel_sign_in() {
+    CANCEL.store(true, Ordering::SeqCst);
+}
 
 #[derive(Deserialize)]
 struct TokenResponse {
@@ -91,11 +103,10 @@ pub async fn authorize(client_id: &str, client_secret: &str) -> Result<String, S
         ],
     )
     .map_err(err)?;
+    CANCEL.store(false, Ordering::SeqCst);
     open::that(url.as_str()).map_err(|e| format!("Could not open the browser: {e}"))?;
 
-    let code = timeout(SIGN_IN_TIMEOUT, wait_for_code(&listener, &state))
-        .await
-        .map_err(|_| "Signing in took too long. Try again.".to_string())??;
+    let code = wait_for_code(&listener, &state).await?;
 
     let res = http()
         .post(TOKEN_URL)
@@ -121,8 +132,21 @@ pub async fn authorize(client_id: &str, client_secret: &str) -> Result<String, S
 
 /// Serve the browser's redirect and return the authorisation code from it.
 async fn wait_for_code(listener: &TcpListener, state: &str) -> Result<String, String> {
+    let deadline = Instant::now() + SIGN_IN_TIMEOUT;
     loop {
-        let (mut socket, _) = listener.accept().await.map_err(err)?;
+        // Wake every half second to notice a cancel or the deadline.
+        let accepted = timeout(Duration::from_millis(500), listener.accept()).await;
+        if CANCEL.swap(false, Ordering::SeqCst) {
+            return Err("Sign-in cancelled.".into());
+        }
+        if Instant::now() >= deadline {
+            return Err(
+                "Google did not send the browser back. If it showed an error (for example that the app is                  being tested), fix that in Google Cloud and try again."
+                    .into(),
+            );
+        }
+        let Ok(accepted) = accepted else { continue };
+        let (mut socket, _) = accepted.map_err(err)?;
         let mut buf = vec![0u8; 8192];
         let n = socket.read(&mut buf).await.map_err(err)?;
         let request = String::from_utf8_lossy(&buf[..n]);

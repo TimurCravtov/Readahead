@@ -376,6 +376,12 @@ pub async fn sync_connect_gdrive(
     meta_set(&db, "sync.last", None)
 }
 
+/// Stop waiting for the browser during a Google sign-in.
+#[tauri::command]
+pub fn sync_cancel_sign_in() {
+    gdrive::cancel_sign_in();
+}
+
 /// Stop syncing. The data already on this device and in the cloud is left alone.
 #[tauri::command]
 pub async fn sync_disconnect(lib: State<'_, Library>) -> Result<(), String> {

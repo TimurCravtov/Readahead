@@ -1,11 +1,13 @@
 <script lang="ts">
   import { open } from '@tauri-apps/plugin-dialog'
-  import { sync, syncNow, connectFolder, connectGoogleDrive, disconnectSync, loadSyncStatus } from './sync.svelte'
+  import { sync, syncNow, connectFolder, connectGoogleDrive, cancelSignIn, disconnectSync, loadSyncStatus } from './sync.svelte'
   import { onMount } from 'svelte'
 
   let choosing = $state<'own' | null>(null)
   let clientId = $state('')
   let clientSecret = $state('')
+  /** Waiting for Google in the browser. */
+  let signingIn = $state(false)
 
   onMount(() => {
     loadSyncStatus().catch(() => {})
@@ -31,7 +33,9 @@
   }
 
   async function connectDrive(own: boolean) {
+    signingIn = true
     await connectGoogleDrive(own ? clientId : undefined, own ? clientSecret : undefined)
+    signingIn = false
     if (!sync.error) {
       choosing = null
       clientSecret = ''
@@ -60,7 +64,11 @@
       <button class="primary" onclick={() => connectDrive(true)} disabled={sync.busy || !clientId.trim() || !clientSecret.trim()}>
         {sync.busy ? 'Waiting for the browser…' : 'Sign in with Google'}
       </button>
-      <button onclick={() => (choosing = null)} disabled={sync.busy}>Back</button>
+      {#if signingIn}
+        <button onclick={cancelSignIn}>Cancel</button>
+      {:else}
+        <button onclick={() => (choosing = null)} disabled={sync.busy}>Back</button>
+      {/if}
     </div>
   {:else}
     <p class="note">Keep reading position, highlights and bookmarks in step across your devices.</p>
@@ -72,9 +80,16 @@
       {:else}
         <button onclick={() => (choosing = 'own')}>Google Drive</button>
       {/if}
-      <button onclick={pickFolder} disabled={sync.busy}>Folder…</button>
+      {#if signingIn}
+        <button onclick={cancelSignIn}>Cancel</button>
+      {:else}
+        <button onclick={pickFolder} disabled={sync.busy}>Folder…</button>
+      {/if}
     </div>
-    {#if st?.gdriveBuiltin}
+    {#if signingIn}
+      <p class="note wait">Finish signing in in your browser. If Google shows an error there instead, cancel here.</p>
+    {/if}
+    {#if st?.gdriveBuiltin && !signingIn}
       <button class="link" onclick={() => (choosing = 'own')} disabled={sync.busy}>Advanced: use my own Google client</button>
     {/if}
   {/if}
@@ -101,5 +116,6 @@
     border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent); background: transparent; color: var(--fg); font: inherit; font-size: 0.8rem;
   }
   input:focus { outline: none; border-color: var(--accent); }
+  .wait { margin: 0.5rem 0 0; }
   .error { color: var(--accent); font-size: 0.78rem; margin: 0.5rem 0 0; }
 </style>

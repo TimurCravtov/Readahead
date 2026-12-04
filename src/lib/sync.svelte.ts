@@ -63,6 +63,9 @@ export const connectGoogleDrive = (clientId?: string, clientSecret?: string) =>
     await loadSyncStatus()
   }).then(() => (sync.error ? undefined : syncNow()))
 
+/** Stop waiting for the browser during a Google sign-in. */
+export const cancelSignIn = () => invoke('sync_cancel_sign_in')
+
 export const disconnectSync = () =>
   guarded(async () => {
     await invoke('sync_disconnect')
