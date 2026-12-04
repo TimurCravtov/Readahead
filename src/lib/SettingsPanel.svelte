@@ -18,7 +18,7 @@
   import Icon, { type IconName } from './Icon.svelte'
 
   /** Fixed-layout books (comics) have no text to reflow, so only the theme applies. */
-  let { fixedLayout = false }: { fixedLayout?: boolean } = $props()
+  let { fixedLayout = false, placement = 'above' }: { fixedLayout?: boolean; placement?: 'above' | 'below' } = $props()
 
   const layoutIcon: Record<LayoutName, IconName> = {
     scroll: 'layoutScroll',
@@ -53,7 +53,8 @@
   </div>
 {/snippet}
 
-<div class="panel" role="dialog" aria-label="Appearance">
+<div class="panel" class:below={placement === 'below'} role="dialog" aria-label="Appearance">
+  {#if placement === 'below'}<p class="note">These apply to every book you read.</p>{/if}
   <section>
     <h3>Theme</h3>
     <div class="themes">
@@ -200,6 +201,8 @@
     box-shadow: 0 14px 40px rgb(0 0 0 / 0.22);
     color: var(--fg); font-size: 0.85rem; text-align: left;
   }
+  .panel.below { bottom: auto; top: 0; max-height: calc(100vh - 100px); }
+  .note { margin: 0; color: var(--muted); font-size: 0.78rem; }
   h3 { margin: 0 0 0.5rem; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
   button { border: 1px solid transparent; }
 

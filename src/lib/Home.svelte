@@ -13,6 +13,7 @@
   import TitleBar from './TitleBar.svelte'
   import BookCard from './BookCard.svelte'
   import Icon from './Icon.svelte'
+  import SettingsPanel from './SettingsPanel.svelte'
 
   let { onOpen }: { onOpen: (b: Book) => void } = $props()
 
@@ -28,6 +29,7 @@
     (localStorage.getItem('rh.layout') as 'grid' | 'list') || 'grid',
   )
   let dragging = $state(false)
+  let settingsOpen = $state(false)
   let importing = $state(0)
   let toast = $state('')
   let toastTimer: ReturnType<typeof setTimeout> | undefined
@@ -160,8 +162,33 @@
     <button class="add-outline" onclick={pickFiles} title="Add books" aria-label="Add books">
       <Icon name="plus" size={18} />
     </button>
+    <button
+      class="ghost nav"
+      class:on={settingsOpen}
+      aria-pressed={settingsOpen}
+      aria-label="Settings"
+      title="Settings"
+      onclick={(e) => {
+        e.stopPropagation()
+        settingsOpen = !settingsOpen
+      }}
+    >
+      <Icon name="sliders" />
+    </button>
   {/snippet}
 </TitleBar>
+
+<svelte:window
+  onclick={() => (settingsOpen = false)}
+  onkeydown={(e) => e.key === 'Escape' && (settingsOpen = false)}
+/>
+
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+{#if settingsOpen}
+  <div class="settings-pop" onclick={(e) => e.stopPropagation()}>
+    <SettingsPanel placement="below" />
+  </div>
+{/if}
 
 <div class="home">
   {#if loaded && books.length === 0}
@@ -266,6 +293,9 @@
 
 <style>
   .home { flex: 1; min-height: 0; overflow-y: auto; padding: 1.5rem 2rem 3rem; }
+
+  .settings-pop { position: fixed; top: 44px; right: 0; width: 0; height: 0; z-index: 50; }
+  :global(.ghost.nav.on) { color: var(--accent); }
 
   /* An outlined + : fills with the accent on hover. */
   .add-outline {
