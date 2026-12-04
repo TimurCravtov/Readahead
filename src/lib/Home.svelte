@@ -6,6 +6,7 @@
     listBooks,
     importBook,
     removeBook,
+    isContentUri,
     setBookSync,
     coverUrl,
     SUPPORTED_EXTENSIONS,
@@ -89,8 +90,9 @@
   }
 
   async function importPaths(paths: string[]) {
-    const files = paths.filter((p) =>
-      SUPPORTED_EXTENSIONS.includes(p.split('.').pop()?.toLowerCase() ?? ''),
+    // Android's picker gives content:// links with no file name to judge by; Rust checks those by content.
+    const files = paths.filter(
+      (p) => isContentUri(p) || SUPPORTED_EXTENSIONS.includes(p.split('.').pop()?.toLowerCase() ?? ''),
     )
     if (!files.length) return say('No supported books in that selection')
     importing = files.length
@@ -116,9 +118,11 @@
   }
 
   async function pickFiles() {
+    // On Android the extension filter turns into a MIME filter that hides most formats, so it is left off there.
+    const android = /Android/i.test(navigator.userAgent)
     const picked = await open({
       multiple: true,
-      filters: [{ name: 'Books', extensions: SUPPORTED_EXTENSIONS }],
+      filters: android ? undefined : [{ name: 'Books', extensions: SUPPORTED_EXTENSIONS }],
     })
     if (picked?.length) await importPaths(picked)
   }

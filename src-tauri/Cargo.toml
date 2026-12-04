@@ -14,8 +14,6 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 async-trait = "0.1"
 base64 = "0.22"
-keyring = { version = "3", features = ["windows-native", "apple-native", "sync-secret-service"] }
-open = "5"
 rand = "0.9"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 rusqlite = { version = "0.43.0", features = ["bundled"] }
@@ -24,8 +22,15 @@ serde_json = "1"
 sha2 = "0.11.3"
 tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-dialog = "2"
-tauri-plugin-window-state = "2"
+tauri-plugin-fs = "2"
+tauri-plugin-opener = "2"
 tokio = { version = "1", features = ["net", "io-util", "time", "rt"] }
+
+# Not available on phones: the window's remembered state, and the system credential store
+# (on Android the Google sign-in is kept in the app's private database instead).
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+keyring = { version = "3", features = ["windows-native", "apple-native", "sync-secret-service"] }
+tauri-plugin-window-state = "2"
 
 # Small, fast release binaries.
 [profile.release]

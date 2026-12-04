@@ -27,6 +27,7 @@ use tauri::State;
 
 /// The file every provider stores.
 pub const FILE_NAME: &str = "readahead-sync.json";
+#[cfg(desktop)]
 const KEYRING_SERVICE: &str = "dev.readahead.app";
 
 /// Somewhere to keep the sync document and the book files ("blobs", named like
@@ -68,22 +69,45 @@ fn meta_set(db: &Connection, key: &str, value: Option<&str>) -> Result<(), Strin
     .map_err(err)
 }
 
-/// Secrets (the Google refresh token and client secret) go to the OS credential store, not the database.
-fn secret(name: &str) -> Result<keyring::Entry, String> {
-    keyring::Entry::new(KEYRING_SERVICE, name).map_err(err)
+/// Secrets (the Google refresh token and client secret) go to the OS credential store on a
+/// computer. Phones have no such store the app can reach, so there they are kept in the
+/// app's private database (which other apps cannot read).
+#[cfg(desktop)]
+fn secret_get(_lib: &Library, name: &str) -> Option<String> {
+    keyring::Entry::new(KEYRING_SERVICE, name).ok()?.get_password().ok()
 }
 
-fn secret_get(name: &str) -> Option<String> {
-    secret(name).ok()?.get_password().ok()
+#[cfg(desktop)]
+fn secret_set(_lib: &Library, name: &str, value: &str) -> Result<(), String> {
+    keyring::Entry::new(KEYRING_SERVICE, name)
+        .map_err(err)?
+        .set_password(value)
+        .map_err(|e| format!("Could not save to the system credential store: {e}"))
 }
 
-fn secret_set(name: &str, value: &str) -> Result<(), String> {
-    secret(name)?.set_password(value).map_err(|e| format!("Could not save to the system credential store: {e}"))
-}
-
-fn secret_clear(name: &str) {
-    if let Ok(entry) = secret(name) {
+#[cfg(desktop)]
+fn secret_clear(_lib: &Library, name: &str) {
+    if let Ok(entry) = keyring::Entry::new(KEYRING_SERVICE, name) {
         let _ = entry.delete_credential();
+    }
+}
+
+#[cfg(mobile)]
+fn secret_get(lib: &Library, name: &str) -> Option<String> {
+    let db = lib.db.lock().ok()?;
+    meta_get(&db, &format!("secret.{name}"))
+}
+
+#[cfg(mobile)]
+fn secret_set(lib: &Library, name: &str, value: &str) -> Result<(), String> {
+    let db = lib.db.lock().map_err(err)?;
+    meta_set(&db, &format!("secret.{name}"), Some(value))
+}
+
+#[cfg(mobile)]
+fn secret_clear(lib: &Library, name: &str) {
+    if let Ok(db) = lib.db.lock() {
+        let _ = meta_set(&db, &format!("secret.{name}"), None);
     }
 }
 
@@ -110,10 +134,10 @@ fn provider(lib: &Library) -> Result<Box<dyn Provider>, String> {
         Some("gdrive") => {
             // A client of the user's own (set under Advanced) takes precedence over the built-in one.
             let (id, secret) = match client_id {
-                Some(id) => (id, secret_get(CLIENT_SECRET).ok_or("Google Drive is not connected")?),
+                Some(id) => (id, secret_get(lib, CLIENT_SECRET).ok_or("Google Drive is not connected")?),
                 None => builtin_client().ok_or("Google Drive is not set up")?,
             };
-            let token = secret_get(REFRESH_TOKEN).ok_or("Google Drive is not connected")?;
+            let token = secret_get(lib, REFRESH_TOKEN).ok_or("Google Drive is not connected")?;
             Ok(Box::new(gdrive::Drive::new(id, secret, token)))
         }
         _ => Err("Sync is not set up".into()),
@@ -515,6 +539,7 @@ pub async fn sync_use_folder(lib: State<'_, Library>, path: String) -> Result<()
 /// given, the one built into the app is used.
 #[tauri::command]
 pub async fn sync_connect_gdrive(
+    app: tauri::AppHandle,
     lib: State<'_, Library>,
     client_id: Option<String>,
     client_secret: Option<String>,
@@ -530,12 +555,12 @@ pub async fn sync_connect_gdrive(
         None => builtin_client()
             .ok_or("This build has no Google client built in. Use your own client under Advanced.")?,
     };
-    let refresh = gdrive::authorize(&id, &secret).await?;
-    secret_set(REFRESH_TOKEN, &refresh)?;
+    let refresh = gdrive::authorize(&app, &id, &secret).await?;
+    secret_set(&lib, REFRESH_TOKEN, &refresh)?;
     if own.is_some() {
-        secret_set(CLIENT_SECRET, &secret)?;
+        secret_set(&lib, CLIENT_SECRET, &secret)?;
     } else {
-        secret_clear(CLIENT_SECRET);
+        secret_clear(&lib, CLIENT_SECRET);
     }
     let db = lib.db.lock().map_err(err)?;
     meta_set(&db, "sync.provider", Some("gdrive"))?;
@@ -560,8 +585,8 @@ pub fn sync_cancel_sign_in() {
 /// Stop syncing. The data already on this device and in the cloud is left alone.
 #[tauri::command]
 pub async fn sync_disconnect(lib: State<'_, Library>) -> Result<(), String> {
-    secret_clear(REFRESH_TOKEN);
-    secret_clear(CLIENT_SECRET);
+    secret_clear(&lib, REFRESH_TOKEN);
+    secret_clear(&lib, CLIENT_SECRET);
     let db = lib.db.lock().map_err(err)?;
     for key in ["sync.provider", "sync.folder", "sync.gdrive.client_id", "sync.last"] {
         meta_set(&db, key, None)?;

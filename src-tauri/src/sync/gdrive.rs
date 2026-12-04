@@ -28,6 +28,7 @@ use std::{
     },
     time::{Duration, Instant},
 };
+use tauri_plugin_opener::OpenerExt;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::TcpListener,
@@ -87,7 +88,7 @@ async fn failure(what: &str, res: reqwest::Response) -> String {
 }
 
 /// Run the browser sign-in and return a refresh token.
-pub async fn authorize(client_id: &str, client_secret: &str) -> Result<String, String> {
+pub async fn authorize(app: &tauri::AppHandle, client_id: &str, client_secret: &str) -> Result<String, String> {
     let verifier = random(64);
     let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
     let state = random(24);
@@ -112,7 +113,9 @@ pub async fn authorize(client_id: &str, client_secret: &str) -> Result<String, S
     )
     .map_err(err)?;
     CANCEL.store(false, Ordering::SeqCst);
-    open::that(url.as_str()).map_err(|e| format!("Could not open the browser: {e}"))?;
+    app.opener()
+        .open_url(url.as_str(), None::<&str>)
+        .map_err(|e| format!("Could not open the browser: {e}"))?;
 
     let code = wait_for_code(&listener, &state).await?;
 

@@ -2,6 +2,7 @@ mod library;
 mod sync;
 
 use tauri::Manager;
+#[cfg(desktop)]
 use tauri_plugin_window_state::StateFlags;
 
 /// The app used to be called Readiohead (data dir `dev.readiohead.app`).
@@ -23,17 +24,19 @@ fn migrate_old_data(root: &std::path::Path) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        // Remember size, position (and so the monitor), maximized and full screen.
-        // Decorations are left out: the window is frameless on Windows by config.
-        .plugin(
-            tauri_plugin_window_state::Builder::default()
-                .with_state_flags(
-                    StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED | StateFlags::FULLSCREEN,
-                )
-                .build(),
-        )
+        .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_opener::init());
+    // Remember size, position (and so the monitor), maximized and full screen.
+    // Decorations are left out: the window is frameless on Windows by config.
+    #[cfg(desktop)]
+    let builder = builder.plugin(
+        tauri_plugin_window_state::Builder::default()
+            .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED | StateFlags::FULLSCREEN)
+            .build(),
+    );
+    builder
         .setup(|app| {
             let root = app.path().app_data_dir()?;
             migrate_old_data(&root);
@@ -42,6 +45,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             library::import_book,
+            library::import_book_bytes,
             library::list_books,
             library::read_library_book,
             library::set_book_meta,

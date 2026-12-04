@@ -30,3 +30,6 @@ src-tauri/gen/schemas
 # Local secrets (Google OAuth client for sync)
 .env
 .env.*
+
+# Built installers and APKs
+/release/

@@ -244,32 +244,106 @@ pub async fn import_book(lib: State<'_, Library>, path: String) -> Result<Import
         .filter(|e| SUPPORTED.contains(&e.as_str()))
         .ok_or_else(|| format!("Unsupported file type: {path}"))?;
     let bytes = fs::read(src).map_err(|e| format!("Could not read {path}: {e}"))?;
-    let id = hex(&Sha256::digest(&bytes))[..32].to_string();
-
-    {
-        let db = lib.db.lock().map_err(err)?;
-        if let Some(book) = lib.get(&db, &id).map_err(err)? {
-            return Ok(ImportResult { book, is_new: false });
-        }
-    }
-
-    fs::write(lib.book_file(&id, &format), &bytes).map_err(err)?;
     let title = src
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_else(|| "Untitled".into());
+    lib.add_book(&bytes, &format, &title)
+}
 
-    let db = lib.db.lock().map_err(err)?;
-    db.execute(
-        "INSERT INTO books (id, title, format, added_at) VALUES (?1, ?2, ?3, ?4)",
-        params![id, title, format, now()],
-    )
-    .map_err(err)?;
-    // Imported again after being removed: it is wanted after all.
-    db.execute("DELETE FROM tombstones WHERE book_id = ?1 AND kind = 'book'", [&id]).map_err(err)?;
-    db.execute("DELETE FROM excluded WHERE book_id = ?1", [&id]).map_err(err)?;
-    let book = lib.get(&db, &id).map_err(err)?.ok_or("Import failed")?;
-    Ok(ImportResult { book, is_new: true })
+/// Import a book whose bytes the frontend already read (Android's file picker hands out
+/// content:// links that only the system can open). The format comes from the file name
+/// if it has a known extension, otherwise from the content itself.
+#[tauri::command]
+pub async fn import_book_bytes(lib: State<'_, Library>, request: Request<'_>) -> Result<ImportResult, String> {
+    let InvokeBody::Raw(bytes) = request.body() else {
+        return Err("Expected the raw file bytes".into());
+    };
+    let name = request
+        .headers()
+        .get("x-file-name")
+        .and_then(|v| v.to_str().ok())
+        .map(percent_decode)
+        .unwrap_or_default();
+    let name = name.rsplit(['/', '\\']).next().unwrap_or("").to_string();
+    let (stem, ext) = match name.rsplit_once('.') {
+        Some((stem, ext)) => (stem.to_string(), ext.to_lowercase()),
+        None => (name.clone(), String::new()),
+    };
+    let format = if SUPPORTED.contains(&ext.as_str()) {
+        ext
+    } else {
+        sniff_format(bytes).ok_or("That does not look like a supported book")?.to_string()
+    };
+    let title = if stem.trim().is_empty() || stem.chars().all(|c| c.is_ascii_digit()) { "Untitled".to_string() } else { stem };
+    lib.add_book(bytes, &format, &title)
+}
+
+/// Undo percent-encoding (`%20` and so on) in a header value.
+fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() {
+            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
+                out.push(v);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// Work out a book's format from its first bytes, for files that arrive without a usable name.
+fn sniff_format(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.starts_with(b"%PDF") {
+        return Some("pdf");
+    }
+    if bytes.starts_with(b"PK\x03\x04") {
+        // An EPUB is a zip whose first entry is "mimetype", holding this text; other zips are comics.
+        let head = &bytes[..bytes.len().min(120)];
+        return Some(if head.windows(20).any(|w| w == b"application/epub+zip") { "epub" } else { "cbz" });
+    }
+    if bytes.len() > 68 && matches!(&bytes[60..68], b"BOOKMOBI" | b"TEXtREAd") {
+        return Some("mobi");
+    }
+    let head = &bytes[..bytes.len().min(4096)];
+    if String::from_utf8_lossy(&head[..head.len().min(512)]).contains("<FictionBook") {
+        return Some("fb2");
+    }
+    // Anything else readable as text (no NUL bytes) is shown as plain text.
+    (!head.is_empty() && !head.contains(&0)).then_some("txt")
+}
+
+impl Library {
+    /// Store the bytes as a new book (or find the existing one with the same content).
+    fn add_book(&self, bytes: &[u8], format: &str, title: &str) -> Result<ImportResult, String> {
+        let id = hex(&Sha256::digest(bytes))[..32].to_string();
+
+        {
+            let db = self.db.lock().map_err(err)?;
+            if let Some(book) = self.get(&db, &id).map_err(err)? {
+                return Ok(ImportResult { book, is_new: false });
+            }
+        }
+
+        fs::write(self.book_file(&id, format), bytes).map_err(err)?;
+        let db = self.db.lock().map_err(err)?;
+        db.execute(
+            "INSERT INTO books (id, title, format, added_at) VALUES (?1, ?2, ?3, ?4)",
+            params![id, title, format, now()],
+        )
+        .map_err(err)?;
+        // Imported again after being removed: it is wanted after all.
+        db.execute("DELETE FROM tombstones WHERE book_id = ?1 AND kind = 'book'", [&id]).map_err(err)?;
+        db.execute("DELETE FROM excluded WHERE book_id = ?1", [&id]).map_err(err)?;
+        let book = self.get(&db, &id).map_err(err)?.ok_or("Import failed")?;
+        Ok(ImportResult { book, is_new: true })
+    }
 }
 
 #[tauri::command]
@@ -603,5 +677,36 @@ impl Library {
             let _ = fs::remove_file(self.root.join("covers").join(c));
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn formats_are_recognised_from_content() {
+        assert_eq!(sniff_format(b"%PDF-1.7 ..."), Some("pdf"));
+        let mut epub = b"PK\x03\x04".to_vec();
+        epub.extend_from_slice(&[0; 26]);
+        epub.extend_from_slice(b"mimetypeapplication/epub+zip");
+        assert_eq!(sniff_format(&epub), Some("epub"));
+        assert_eq!(sniff_format(b"PK\x03\x04 and a page.jpg"), Some("cbz"));
+        let mut mobi = vec![0u8; 60];
+        mobi.extend_from_slice(b"BOOKMOBI");
+        mobi.extend_from_slice(&[0; 20]);
+        assert_eq!(sniff_format(&mobi), Some("mobi"));
+        assert_eq!(sniff_format(b"<?xml version=\"1.0\"?><FictionBook>"), Some("fb2"));
+        assert_eq!(sniff_format(b"Just some words."), Some("txt"));
+        assert_eq!(sniff_format(&[0, 1, 2, 0, 9]), None);
+        assert_eq!(sniff_format(b""), None);
+    }
+
+    #[test]
+    fn percent_encoded_names_are_decoded() {
+        assert_eq!(percent_decode("My%20Book%20%28draft%29.epub"), "My Book (draft).epub");
+        assert_eq!(percent_decode("%D0%9A%D0%BD%D0%B8%D0%B3%D0%B0.txt"), "Книга.txt");
+        assert_eq!(percent_decode("100%"), "100%");
+        assert_eq!(percent_decode("a%zzb"), "a%zzb");
     }
 }

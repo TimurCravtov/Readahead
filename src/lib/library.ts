@@ -1,3 +1,4 @@
+import { readFile } from '@tauri-apps/plugin-fs'
 import { invoke, convertFileSrc } from '@tauri-apps/api/core'
 import { makeBook } from '../../vendor/foliate-js/view.js'
 import { decodeText, makeTextBook, textKind, type TextBook } from './textbook'
@@ -62,7 +63,7 @@ export const coverUrl = (book: Book) =>
  * title, author and cover with foliate (which understands every format).
  */
 export async function importBook(path: string): Promise<{ book: Book; isNew: boolean }> {
-  const result = await invoke<{ book: Book; isNew: boolean }>('import_book', { path })
+  const result = isContentUri(path) ? await importFromUri(path) : await invoke<ImportResult>('import_book', { path })
   if (!result.isNew) return result
   try {
     const file = await readBookFile(result.book)
@@ -84,6 +85,18 @@ export async function importBook(path: string): Promise<{ book: Book; isNew: boo
     console.warn('Could not read metadata', e)
   }
   return result
+}
+
+type ImportResult = { book: Book; isNew: boolean }
+
+/** On Android the file picker returns content:// links, which only the system can open. */
+export const isContentUri = (path: string) => path.startsWith('content://')
+
+/** Read a file through the system and hand its bytes to Rust (which works out the format). */
+async function importFromUri(uri: string): Promise<ImportResult> {
+  const bytes = await readFile(uri)
+  const name = decodeURIComponent(uri.split('/').pop() ?? '')
+  return invoke<ImportResult>('import_book_bytes', bytes, { headers: { 'x-file-name': encodeURIComponent(name) } })
 }
 
 type LanguageMap = string | Record<string, string> | undefined
