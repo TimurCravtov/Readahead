@@ -3,7 +3,7 @@
   import { sync, syncNow, connectFolder, connectGoogleDrive, disconnectSync, loadSyncStatus } from './sync.svelte'
   import { onMount } from 'svelte'
 
-  let choosing = $state<'folder' | 'gdrive' | null>(null)
+  let choosing = $state<'own' | null>(null)
   let clientId = $state('')
   let clientSecret = $state('')
 
@@ -30,8 +30,8 @@
     }
   }
 
-  async function connectDrive() {
-    await connectGoogleDrive(clientId, clientSecret)
+  async function connectDrive(own: boolean) {
+    await connectGoogleDrive(own ? clientId : undefined, own ? clientSecret : undefined)
     if (!sync.error) {
       choosing = null
       clientSecret = ''
@@ -48,16 +48,16 @@
       <button class="primary" onclick={syncNow} disabled={sync.busy}>{sync.busy ? 'Syncing…' : 'Sync now'}</button>
       <button onclick={disconnectSync} disabled={sync.busy}>Disconnect</button>
     </div>
-  {:else if choosing === 'gdrive'}
+  {:else if choosing === 'own'}
     <p class="note">
-      Google needs an OAuth client of your own: in Google Cloud Console enable the Drive API, then create an
-      OAuth client ID of type “Desktop app” and paste its ID and secret here. Readahead only ever sees its own
-      hidden folder in your Drive.
+      To use your own Google project: in Google Cloud Console enable the Drive API, create an OAuth client ID
+      of type “Desktop app” and paste its ID and secret here. Readahead only ever sees its own hidden folder
+      in your Drive.
     </p>
     <input placeholder="Client ID" bind:value={clientId} spellcheck="false" autocomplete="off" />
     <input placeholder="Client secret" type="password" bind:value={clientSecret} autocomplete="off" />
     <div class="actions">
-      <button class="primary" onclick={connectDrive} disabled={sync.busy || !clientId.trim() || !clientSecret.trim()}>
+      <button class="primary" onclick={() => connectDrive(true)} disabled={sync.busy || !clientId.trim() || !clientSecret.trim()}>
         {sync.busy ? 'Waiting for the browser…' : 'Sign in with Google'}
       </button>
       <button onclick={() => (choosing = null)} disabled={sync.busy}>Back</button>
@@ -65,9 +65,18 @@
   {:else}
     <p class="note">Keep reading position, highlights and bookmarks in step across your devices.</p>
     <div class="actions">
-      <button onclick={() => (choosing = 'gdrive')}>Google Drive</button>
+      {#if st?.gdriveBuiltin}
+        <button onclick={() => connectDrive(false)} disabled={sync.busy}>
+          {sync.busy ? 'Waiting for the browser…' : 'Google Drive'}
+        </button>
+      {:else}
+        <button onclick={() => (choosing = 'own')}>Google Drive</button>
+      {/if}
       <button onclick={pickFolder} disabled={sync.busy}>Folder…</button>
     </div>
+    {#if st?.gdriveBuiltin}
+      <button class="link" onclick={() => (choosing = 'own')} disabled={sync.busy}>Advanced: use my own Google client</button>
+    {/if}
   {/if}
   {#if sync.error}<p class="error" role="alert">{sync.error}</p>{/if}
 </section>
@@ -85,6 +94,8 @@
   button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
   button:disabled { opacity: 0.5; cursor: default; }
   button.primary { border-color: var(--accent); color: var(--accent); }
+  button.link { border: none; padding: 0.5rem 0 0; color: var(--muted); font-size: 0.74rem; text-decoration: underline; }
+  button.link:hover:not(:disabled) { color: var(--accent); }
   input {
     width: 100%; box-sizing: border-box; margin-bottom: 0.4rem; padding: 0.4rem 0.55rem; border-radius: 8px;
     border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent); background: transparent; color: var(--fg); font: inherit; font-size: 0.8rem;

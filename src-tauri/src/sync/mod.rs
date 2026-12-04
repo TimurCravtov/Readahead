@@ -80,6 +80,16 @@ fn secret_clear(name: &str) {
     }
 }
 
+/// The Google OAuth client built into this release, if there is one. It is read from
+/// the environment when the app is compiled (`READAHEAD_GOOGLE_CLIENT_ID` and
+/// `READAHEAD_GOOGLE_CLIENT_SECRET`), so it never has to be committed. For a desktop
+/// app Google does not treat the secret as confidential.
+fn builtin_client() -> Option<(String, String)> {
+    let id = option_env!("READAHEAD_GOOGLE_CLIENT_ID")?;
+    let secret = option_env!("READAHEAD_GOOGLE_CLIENT_SECRET")?;
+    (!id.is_empty() && !secret.is_empty()).then(|| (id.to_string(), secret.to_string()))
+}
+
 const REFRESH_TOKEN: &str = "gdrive-refresh-token";
 const CLIENT_SECRET: &str = "gdrive-client-secret";
 
@@ -91,8 +101,11 @@ fn provider(lib: &Library) -> Result<Box<dyn Provider>, String> {
     match kind.as_deref() {
         Some("folder") => Ok(Box::new(folder::Folder::new(folder.ok_or("No sync folder is set")?.into()))),
         Some("gdrive") => {
-            let id = client_id.ok_or("Google Drive is not set up")?;
-            let secret = secret_get(CLIENT_SECRET).ok_or("Google Drive is not connected")?;
+            // A client of the user's own (set under Advanced) takes precedence over the built-in one.
+            let (id, secret) = match client_id {
+                Some(id) => (id, secret_get(CLIENT_SECRET).ok_or("Google Drive is not connected")?),
+                None => builtin_client().ok_or("Google Drive is not set up")?,
+            };
             let token = secret_get(REFRESH_TOKEN).ok_or("Google Drive is not connected")?;
             Ok(Box::new(gdrive::Drive::new(id, secret, token)))
         }
@@ -300,7 +313,10 @@ pub struct SyncStatus {
     /// "folder", "gdrive" or none.
     provider: Option<String>,
     folder: Option<String>,
+    /// The user's own Google client, if they use one.
     gdrive_client_id: Option<String>,
+    /// Whether this build has a Google client of its own, so signing in needs no setup.
+    gdrive_builtin: bool,
     last_sync: Option<i64>,
 }
 
@@ -311,6 +327,7 @@ pub async fn sync_status(lib: State<'_, Library>) -> Result<SyncStatus, String> 
         provider: meta_get(&db, "sync.provider"),
         folder: meta_get(&db, "sync.folder"),
         gdrive_client_id: meta_get(&db, "sync.gdrive.client_id"),
+        gdrive_builtin: builtin_client().is_some(),
         last_sync: meta_get(&db, "sync.last").and_then(|s| s.parse().ok()),
     })
 }
@@ -327,23 +344,35 @@ pub async fn sync_use_folder(lib: State<'_, Library>, path: String) -> Result<()
     meta_set(&db, "sync.last", None)
 }
 
-/// Sign in to Google in the browser and keep Drive as the sync target.
+/// Sign in to Google in the browser and keep Drive as the sync target. With no client
+/// given, the one built into the app is used.
 #[tauri::command]
 pub async fn sync_connect_gdrive(
     lib: State<'_, Library>,
-    client_id: String,
-    client_secret: String,
+    client_id: Option<String>,
+    client_secret: Option<String>,
 ) -> Result<(), String> {
-    let (client_id, client_secret) = (client_id.trim().to_string(), client_secret.trim().to_string());
-    if client_id.is_empty() || client_secret.is_empty() {
-        return Err("Enter the client ID and client secret".into());
-    }
-    let refresh = gdrive::authorize(&client_id, &client_secret).await?;
-    secret_set(CLIENT_SECRET, &client_secret)?;
+    let clean = |s: Option<String>| s.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    let own = match (clean(client_id), clean(client_secret)) {
+        (Some(id), Some(secret)) => Some((id, secret)),
+        (None, None) => None,
+        _ => return Err("Enter both the client ID and the client secret".into()),
+    };
+    let (id, secret) = match &own {
+        Some(c) => c.clone(),
+        None => builtin_client()
+            .ok_or("This build has no Google client built in. Use your own client under Advanced.")?,
+    };
+    let refresh = gdrive::authorize(&id, &secret).await?;
     secret_set(REFRESH_TOKEN, &refresh)?;
+    if own.is_some() {
+        secret_set(CLIENT_SECRET, &secret)?;
+    } else {
+        secret_clear(CLIENT_SECRET);
+    }
     let db = lib.db.lock().map_err(err)?;
     meta_set(&db, "sync.provider", Some("gdrive"))?;
-    meta_set(&db, "sync.gdrive.client_id", Some(&client_id))?;
+    meta_set(&db, "sync.gdrive.client_id", own.as_ref().map(|(id, _)| id.as_str()))?;
     meta_set(&db, "sync.last", None)
 }
 

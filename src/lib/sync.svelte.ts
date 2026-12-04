@@ -4,6 +4,8 @@ export interface SyncStatus {
   provider: 'folder' | 'gdrive' | null
   folder: string | null
   gdriveClientId: string | null
+  /** This build has a Google client of its own, so signing in needs no setup. */
+  gdriveBuiltin: boolean
   lastSync: number | null
 }
 
@@ -54,9 +56,10 @@ export const connectFolder = (path: string) =>
     await loadSyncStatus()
   }).then(() => (sync.error ? undefined : syncNow()))
 
-export const connectGoogleDrive = (clientId: string, clientSecret: string) =>
+/** With no client given, the one built into the app is used. */
+export const connectGoogleDrive = (clientId?: string, clientSecret?: string) =>
   guarded(async () => {
-    await invoke('sync_connect_gdrive', { clientId, clientSecret })
+    await invoke('sync_connect_gdrive', { clientId: clientId || null, clientSecret: clientSecret || null })
     await loadSyncStatus()
   }).then(() => (sync.error ? undefined : syncNow()))
 

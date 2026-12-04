@@ -2,3 +2,15 @@
   <img src="icon-bw.svg" alt="Readahead logo: an open book with two watching eyes" width="64" align="absmiddle" />
   Readahead
 </h1>
+
+## Sync
+
+Reading position, highlights and bookmarks can be kept in step across devices, through Google Drive (its hidden per-app folder) or any folder that something else keeps in sync (Dropbox, Syncthing, Google Drive for desktop...). Book files are not synced.
+
+Signing in to Google needs an OAuth client of type "Desktop app" with the Drive API enabled and the `drive.appdata` scope. To build a release that signs in with one click, put its ID and secret in the environment when compiling:
+
+```
+READAHEAD_GOOGLE_CLIENT_ID=... READAHEAD_GOOGLE_CLIENT_SECRET=... npm run tauri build
+```
+
+(For a desktop app Google does not treat the secret as confidential.) Builds without them still work: the app asks for your own client under "Advanced".
