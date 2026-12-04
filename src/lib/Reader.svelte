@@ -13,6 +13,7 @@
   import ProgressBar from './ProgressBar.svelte'
   import SettingsPanel from './SettingsPanel.svelte'
   import HighlightToolbar from './HighlightToolbar.svelte'
+  import StatusClock from './StatusClock.svelte'
   import AnnotationsPanel, { type PanelTab, type SearchGroup } from './AnnotationsPanel.svelte'
   import { deleteBookmark, listBookmarks, renameBookmark, saveBookmark, type Bookmark } from './bookmarks'
   import {
@@ -693,7 +694,7 @@
   }
 
   /** Push the theme, font and layout settings into the open book. */
-  function applySettings(s: Omit<ReaderSettings, 'highlightStyle'>) {
+  function applySettings(s: Omit<ReaderSettings, 'highlightStyle' | 'fullscreenInfo'>) {
     const r = view?.renderer
     if (!view || !r) return
     r.setStyles?.(bookCSS(s))
@@ -1013,6 +1014,8 @@
     <div class="host" bind:this={host}></div>
   </div>
   {#if error}<p class="error">{error}</p>{/if}
+  {#if fullscreen.on && settings.fullscreenInfo}<StatusClock />{/if}
+
   {#if drawer}
     <AnnotationsPanel
       tab={drawer}

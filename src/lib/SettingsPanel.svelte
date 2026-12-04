@@ -173,9 +173,24 @@
       </div>
     </section>
   {/if}
+
+  <section>
+    <h3>Full screen</h3>
+    <label class="switch">
+      <span>Show time and battery</span>
+      <input
+        type="checkbox"
+        role="switch"
+        checked={settings.fullscreenInfo}
+        onchange={(e) => updateSettings({ fullscreenInfo: e.currentTarget.checked })}
+      />
+    </label>
+  </section>
 </div>
 
 <style>
+  .switch { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; cursor: pointer; }
+  .switch input { accent-color: var(--accent); width: 2.1rem; height: 1.1rem; margin: 0; cursor: pointer; }
   .panel {
     position: absolute; right: 0.75rem; bottom: calc(100% + 0.5rem); width: 300px;
     max-height: calc(100vh - 140px); overflow-y: auto;

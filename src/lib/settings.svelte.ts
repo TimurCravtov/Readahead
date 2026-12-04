@@ -24,6 +24,8 @@ export interface ReaderSettings {
   align: AlignName
   /** The style the highlight toolbar starts with. */
   highlightStyle: HighlightStyleName
+  /** Show the time and battery level while in full screen. */
+  fullscreenInfo: boolean
 }
 
 export const FONT_SIZE_MIN = 12
@@ -101,6 +103,7 @@ const defaults: ReaderSettings = { theme: 'system', font: 'book', fontSize: 18, 
   indent: null,
   align: 'book',
   highlightStyle: 'highlight',
+  fullscreenInfo: true,
 }
 
 function load(): ReaderSettings {
@@ -114,6 +117,7 @@ function load(): ReaderSettings {
     if (typeof saved.margins === 'number') s.margins = clampMargin(saved.margins)
     if (ALIGNS.some((a) => a.id === saved.align)) s.align = saved.align!
     if (saved.highlightStyle === 'highlight' || saved.highlightStyle === 'underline') s.highlightStyle = saved.highlightStyle
+    if (typeof saved.fullscreenInfo === 'boolean') s.fullscreenInfo = saved.fullscreenInfo
     s.lineHeight = clampOrNull(saved.lineHeight, LINE_HEIGHT)
     s.paragraphSpacing = clampOrNull(saved.paragraphSpacing, PARAGRAPH_SPACING)
     s.indent = clampOrNull(saved.indent, INDENT)
