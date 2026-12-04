@@ -2,30 +2,30 @@
   <title>Readahead</title>
   <defs>
     <!-- A slight wobble, so the lines look inked by hand like the original logo. -->
-    <filter id="ink" x="-5%" y="-5%" width="110%" height="110%">
+    <filter id="ink" x="-6%" y="-6%" width="112%" height="112%">
       <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="3" seed="7" result="n"/>
       <feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G"/>
     </filter>
     <!-- One eye, drawn for the left page; the right page mirrors it. -->
     <g id="eye">
-      <!-- The slit pupil is a hole, so the mark works on any background. -->
-      <path fill-rule="evenodd" fill="#f4f2ec" d="M148 252C160 222 184 200 206 200C233 200 253 224 254 252C253 281 233 301 206 301C182 301 160 282 148 252ZM205 211C213 218 216 234 215 252C215 270 212 285 205 292C197 285 194 270 194 252C194 234 197 218 205 211Z"/>
+      <path d="M148 252C160 222 184 200 206 200C233 200 253 224 254 252C253 281 233 301 206 301C182 301 160 282 148 252Z" fill="#f2b84b"/>
+      <path d="M205 211C213 218 216 234 215 252C215 270 212 285 205 292C197 285 194 270 194 252C194 234 197 218 205 211Z" fill="#1d1612"/>
     </g>
   </defs>
 
   <!-- Scaled up to fill the canvas: there is no tile around the mark. -->
   <g transform="translate(256 256) scale(1.4) translate(-256 -264)">
-    <g filter="url(#ink)" fill="none" stroke="#f4f2ec" stroke-linecap="round" stroke-linejoin="round">
+    <g filter="url(#ink)" fill="none" stroke-linecap="round" stroke-linejoin="round">
       <!-- The stack of pages behind: a second, lower outline on each side. -->
-      <path d="M112 174L100 330L252 380" stroke-width="8"/>
-      <path d="M400 174L412 330L260 380" stroke-width="8"/>
-      <path d="M126 322L254 372" stroke-width="6"/>
-      <path d="M386 322L258 372" stroke-width="6"/>
+      <path d="M112 174L100 330L252 380" stroke="#a8442a" stroke-width="8"/>
+      <path d="M400 174L412 330L260 380" stroke="#a8442a" stroke-width="8"/>
+      <path d="M126 322L254 372" stroke="#a8442a" stroke-width="6"/>
+      <path d="M386 322L258 372" stroke="#a8442a" stroke-width="6"/>
 
       <!-- The open pages. -->
-      <path d="M256 366L118 308L134 148L254 194Z" stroke-width="11"/>
-      <path d="M256 366L394 308L378 148L258 194Z" stroke-width="11"/>
-      <path d="M256 194V368" stroke-width="9"/>
+      <path d="M256 366L118 308L134 148L254 194Z" stroke="#ec7a4c" stroke-width="11"/>
+      <path d="M256 366L394 308L378 148L258 194Z" stroke="#ec7a4c" stroke-width="11"/>
+      <path d="M256 194V368" stroke="#ec7a4c" stroke-width="9"/>
     </g>
 
     <!-- Eyes, one on each page. -->
