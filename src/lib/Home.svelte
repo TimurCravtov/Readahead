@@ -195,7 +195,7 @@
     <div class="empty">
       <div class="empty-icon"><Icon name="book" size={40} /></div>
       <h1>Your library is empty</h1>
-      <p>Drop EPUB, MOBI, AZW3, FB2 or CBZ files here, or pick them from disk.</p>
+      <p>Drop EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT or Markdown files here, or pick them from disk.</p>
       <button class="primary big" onclick={pickFiles}>
         <Icon name="upload" /> Add books
       </button>

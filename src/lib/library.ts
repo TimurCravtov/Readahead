@@ -1,5 +1,6 @@
 import { invoke, convertFileSrc } from '@tauri-apps/api/core'
 import { makeBook } from '../../vendor/foliate-js/view.js'
+import { decodeText, makeTextBook, textKind, type TextBook } from './textbook'
 
 /** A catalogue entry, as the Rust library returns it. */
 export interface Book {
@@ -18,14 +19,24 @@ export interface Book {
   totalPages: number | null
 }
 
-export const SUPPORTED_EXTENSIONS = ['epub', 'mobi', 'azw3', 'azw', 'fb2', 'fbz', 'cbz']
+export const SUPPORTED_EXTENSIONS = ['epub', 'mobi', 'azw3', 'azw', 'fb2', 'fbz', 'cbz', 'pdf', 'txt', 'md', 'markdown']
 
 export const listBooks = () => invoke<Book[]>('list_books')
 
 export const removeBook = (id: string) => invoke<void>('remove_book', { id })
 
-export async function readBookFile(book: Book): Promise<File> {
-  const bytes = await invoke<ArrayBuffer>('read_library_book', { id: book.id })
+async function readBookBytes(book: Book): Promise<ArrayBuffer> {
+  return invoke<ArrayBuffer>('read_library_book', { id: book.id })
+}
+
+/**
+ * What to hand to foliate's `view.open()`: the file itself for the formats foliate
+ * reads, or a ready-made book object for text and Markdown, which it does not.
+ */
+export async function readBookFile(book: Book): Promise<File | TextBook> {
+  const bytes = await readBookBytes(book)
+  const kind = textKind(book.format)
+  if (kind) return makeTextBook(decodeText(bytes), kind)
   return new File([bytes], `${book.id}.${book.format}`)
 }
 
@@ -47,7 +58,7 @@ export async function importBook(path: string): Promise<{ book: Book; isNew: boo
   if (!result.isNew) return result
   try {
     const file = await readBookFile(result.book)
-    const parsed = (await makeBook(file)) as unknown as ParsedBook
+    const parsed = (file instanceof File ? await makeBook(file) : file) as unknown as ParsedBook
     const title = formatLanguageMap(parsed.metadata?.title) || result.book.title
     const author = formatContributor(parsed.metadata?.author)
     await invoke('set_book_meta', { id: result.book.id, title, author })

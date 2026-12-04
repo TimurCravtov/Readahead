@@ -1,4 +1,6 @@
-const pdfjsPath = path => new URL(`vendor/pdfjs/${path}`, import.meta.url).toString()
+// Readahead patch: the pdf.js worker, fonts and CMaps are served from /pdfjs (see
+// vite.config.ts) instead of a path relative to this file, which a bundled build loses.
+const pdfjsPath = path => new URL(`/pdfjs/${path}`, location.origin).toString()
 
 import './vendor/pdfjs/pdf.mjs'
 const pdfjsLib = globalThis.pdfjsLib

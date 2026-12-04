@@ -57,7 +57,7 @@ export interface FoliateView extends HTMLElement {
     pages?: number
     setStyles?: (css: string) => void
   }
-  open(file: File | string): Promise<void>
+  open(book: File | string | object): Promise<void>
   init(opts: { lastLocation?: string | null; showTextStart?: boolean }): Promise<void>
   goTo(target: string | number): Promise<void>
   /** `value` is a CFI; any other fields (colour, style) come back in "draw-annotation". */

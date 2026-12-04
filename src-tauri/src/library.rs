@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS bookmarks (
 );
 ";
 
-const SUPPORTED: &[&str] = &["epub", "mobi", "azw3", "azw", "fb2", "fbz", "cbz"];
+const SUPPORTED: &[&str] = &["epub", "mobi", "azw3", "azw", "fb2", "fbz", "cbz", "pdf", "txt", "md", "markdown"];
 
 pub struct Library {
     db: Mutex<Connection>,

@@ -92,7 +92,8 @@
   function offerHighlight(doc: Document, index: number, at?: { x: number; y: number }) {
     const v = view
     const sel = doc.getSelection()
-    if (!v || !sel || sel.isCollapsed || sel.rangeCount === 0) return
+    // Fixed pages (PDF, comics) have no flowing text to anchor a highlight to.
+    if (!v || v.isFixedLayout || !sel || sel.isCollapsed || sel.rangeCount === 0) return
     const text = sel.toString().trim()
     const range = sel.getRangeAt(0)
     const anchor = anchorOf(doc, range, at)
