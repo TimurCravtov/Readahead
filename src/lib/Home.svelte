@@ -1,0 +1,335 @@
+<script lang="ts">
+  import { onMount } from 'svelte'
+  import { open, ask } from '@tauri-apps/plugin-dialog'
+  import { getCurrentWebview } from '@tauri-apps/api/webview'
+  import {
+    listBooks,
+    importBook,
+    removeBook,
+    coverUrl,
+    SUPPORTED_EXTENSIONS,
+    type Book,
+  } from './library'
+  import TitleBar from './TitleBar.svelte'
+  import BookCard from './BookCard.svelte'
+  import Icon from './Icon.svelte'
+
+  let { onOpen }: { onOpen: (b: Book) => void } = $props()
+
+  type Sort = 'recent' | 'added' | 'title' | 'author' | 'progress'
+  type Filter = 'all' | 'reading' | 'new' | 'finished'
+
+  let books = $state<Book[]>([])
+  let loaded = $state(false)
+  let query = $state('')
+  let sort = $state<Sort>((localStorage.getItem('rh.sort') as Sort) || 'recent')
+  let filter = $state<Filter>('all')
+  let layout = $state<'grid' | 'list'>(
+    (localStorage.getItem('rh.layout') as 'grid' | 'list') || 'grid',
+  )
+  let dragging = $state(false)
+  let importing = $state(0)
+  let toast = $state('')
+  let toastTimer: ReturnType<typeof setTimeout> | undefined
+
+  $effect(() => localStorage.setItem('rh.sort', sort))
+  $effect(() => localStorage.setItem('rh.layout', layout))
+
+  const isFinished = (b: Book) => b.progress >= 0.995
+  const isReading = (b: Book) => !!b.lastReadAt && !isFinished(b)
+
+  const counts = $derived({
+    all: books.length,
+    reading: books.filter(isReading).length,
+    new: books.filter((b) => !b.lastReadAt).length,
+    finished: books.filter(isFinished).length,
+  })
+
+  /** Most recently read unfinished book, shown as the hero. */
+  const current = $derived(
+    books
+      .filter(isReading)
+      .sort((a, b) => (b.lastReadAt ?? 0) - (a.lastReadAt ?? 0))[0],
+  )
+
+  const shown = $derived.by(() => {
+    const q = query.trim().toLowerCase()
+    const list = books.filter(
+      (b) =>
+        (filter === 'all' ||
+          (filter === 'reading' && isReading(b)) ||
+          (filter === 'new' && !b.lastReadAt) ||
+          (filter === 'finished' && isFinished(b))) &&
+        (!q || b.title.toLowerCase().includes(q) || b.author.toLowerCase().includes(q)),
+    )
+    const by: Record<Sort, (a: Book, b: Book) => number> = {
+      recent: (a, b) => (b.lastReadAt ?? b.addedAt) - (a.lastReadAt ?? a.addedAt),
+      added: (a, b) => b.addedAt - a.addedAt,
+      title: (a, b) => a.title.localeCompare(b.title),
+      author: (a, b) => (a.author || '￿').localeCompare(b.author || '￿'),
+      progress: (a, b) => b.progress - a.progress,
+    }
+    return list.sort(by[sort])
+  })
+
+  function say(msg: string) {
+    toast = msg
+    clearTimeout(toastTimer)
+    toastTimer = setTimeout(() => (toast = ''), 3500)
+  }
+
+  async function refresh() {
+    books = await listBooks()
+    loaded = true
+  }
+
+  async function importPaths(paths: string[]) {
+    const files = paths.filter((p) =>
+      SUPPORTED_EXTENSIONS.includes(p.split('.').pop()?.toLowerCase() ?? ''),
+    )
+    if (!files.length) return say('No supported books in that selection')
+    importing = files.length
+    let added = 0
+    let existing = 0
+    const failed: string[] = []
+    for (const path of files) {
+      try {
+        const { isNew } = await importBook(path)
+        isNew ? added++ : existing++
+      } catch (e) {
+        console.error(e)
+        failed.push(path.split(/[\\/]/).pop() ?? path)
+      }
+      importing--
+      await refresh()
+    }
+    const parts = []
+    if (added) parts.push(`Added ${added} book${added === 1 ? '' : 's'}`)
+    if (existing) parts.push(`${existing} already in library`)
+    if (failed.length) parts.push(`couldn't import ${failed.join(', ')}`)
+    say(parts.join(' · '))
+  }
+
+  async function pickFiles() {
+    const picked = await open({
+      multiple: true,
+      filters: [{ name: 'Books', extensions: SUPPORTED_EXTENSIONS }],
+    })
+    if (picked?.length) await importPaths(picked)
+  }
+
+  async function remove(book: Book) {
+    const ok = await ask(`Remove “${book.title}” from your library? Reading progress will be lost.`, {
+      title: 'Remove book',
+      kind: 'warning',
+      okLabel: 'Remove',
+    })
+    if (!ok) return
+    await removeBook(book.id)
+    await refresh()
+    say(`Removed “${book.title}”`)
+  }
+
+  onMount(() => {
+    refresh()
+    // Drop book files anywhere on the window to import them.
+    const unlisten = getCurrentWebview().onDragDropEvent((e) => {
+      const p = e.payload
+      if (p.type === 'enter' || p.type === 'over') dragging = true
+      else if (p.type === 'leave') dragging = false
+      else if (p.type === 'drop') {
+        dragging = false
+        importPaths(p.paths)
+      }
+    })
+    return () => {
+      unlisten.then((f) => f())
+    }
+  })
+
+  const filters: { id: Filter; label: string }[] = [
+    { id: 'all', label: 'All' },
+    { id: 'reading', label: 'Reading' },
+    { id: 'new', label: 'Not started' },
+    { id: 'finished', label: 'Finished' },
+  ]
+</script>
+
+<TitleBar>
+  {#snippet actions()}
+    <button class="primary" onclick={pickFiles} title="Import books">
+      <Icon name="plus" />
+      <span>Add books</span>
+    </button>
+  {/snippet}
+</TitleBar>
+
+<div class="home">
+  {#if loaded && books.length === 0}
+    <div class="empty">
+      <div class="empty-icon"><Icon name="book" size={40} /></div>
+      <h1>Your library is empty</h1>
+      <p>Drop EPUB, MOBI, AZW3, FB2 or CBZ files here, or pick them from disk.</p>
+      <button class="primary big" onclick={pickFiles}>
+        <Icon name="upload" /> Add books
+      </button>
+    </div>
+  {:else if loaded}
+    {#if current && !query && filter === 'all'}
+      <section class="hero">
+        <button class="hero-cover" onclick={() => onOpen(current)}>
+          {#if coverUrl(current)}
+            <img src={coverUrl(current)} alt="" />
+          {:else}
+            <div class="hero-ph"><Icon name="book" size={32} /></div>
+          {/if}
+        </button>
+        <div class="hero-meta">
+          <span class="eyebrow">Continue reading</span>
+          <h1>{current.title}</h1>
+          <p class="hero-author">{current.author || 'Unknown author'}</p>
+          <div class="hero-progress">
+            <div class="track"><div style="width: {Math.round(current.progress * 100)}%"></div></div>
+            <span>
+              {Math.round(current.progress * 100)}%
+              {#if current.page && current.totalPages}· page {current.page} of {current.totalPages}{/if}
+            </span>
+          </div>
+          <button class="primary" onclick={() => onOpen(current)}>
+            <Icon name="play" size={14} /> Resume
+          </button>
+        </div>
+      </section>
+    {/if}
+
+    <div class="controls">
+      <div class="chips" role="tablist">
+        {#each filters as f}
+          <button
+            role="tab"
+            aria-selected={filter === f.id}
+            class:active={filter === f.id}
+            onclick={() => (filter = f.id)}
+          >
+            {f.label} <span class="count">{counts[f.id]}</span>
+          </button>
+        {/each}
+      </div>
+      <label class="search">
+        <Icon name="search" size={15} />
+        <input type="search" placeholder="Search title or author" bind:value={query} />
+      </label>
+      <select bind:value={sort} aria-label="Sort by">
+        <option value="recent">Recently read</option>
+        <option value="added">Recently added</option>
+        <option value="title">Title</option>
+        <option value="author">Author</option>
+        <option value="progress">Progress</option>
+      </select>
+      <div class="seg" role="group" aria-label="Layout">
+        <button aria-label="Grid" class:active={layout === 'grid'} onclick={() => (layout = 'grid')}>
+          <Icon name="grid" size={15} />
+        </button>
+        <button aria-label="List" class:active={layout === 'list'} onclick={() => (layout = 'list')}>
+          <Icon name="list" size={15} />
+        </button>
+      </div>
+    </div>
+
+    {#if shown.length}
+      <div class="books {layout}">
+        {#each shown as book (book.id)}
+          <BookCard {book} {layout} {onOpen} onRemove={remove} />
+        {/each}
+      </div>
+    {:else}
+      <p class="none">No books match.</p>
+    {/if}
+  {/if}
+</div>
+
+{#if dragging}
+  <div class="drop">
+    <div><Icon name="upload" size={36} /><p>Drop to add to your library</p></div>
+  </div>
+{/if}
+
+{#if importing || toast}
+  <div class="toast">{importing ? `Importing… ${importing} left` : toast}</div>
+{/if}
+
+<style>
+  .home { flex: 1; min-height: 0; overflow-y: auto; padding: 1.5rem 2rem 3rem; }
+
+  .primary {
+    display: inline-flex; align-items: center; gap: 0.4rem; height: 30px; padding: 0 0.8rem;
+    font-size: 0.85rem; border: none; border-radius: 8px; background: var(--accent); color: #fff;
+  }
+  .primary:hover { color: #fff; filter: brightness(1.08); }
+  .primary.big { height: 40px; padding: 0 1.2rem; font-size: 0.95rem; border-radius: 10px; }
+
+  .hero {
+    display: flex; gap: 1.5rem; align-items: center; padding: 1.25rem; margin-bottom: 1.75rem;
+    border-radius: 16px; background: color-mix(in srgb, var(--fg) 4%, transparent);
+  }
+  .hero-cover {
+    width: 110px; aspect-ratio: 2 / 3; padding: 0; border: none; border-radius: 10px; overflow: hidden; flex-shrink: 0;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
+  }
+  .hero-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .hero-ph { width: 100%; height: 100%; display: grid; place-items: center; color: var(--muted); }
+  .hero-meta { min-width: 0; flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem; }
+  .eyebrow { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); font-weight: 600; }
+  .hero h1 { margin: 0; font-size: 1.4rem; line-height: 1.2; font-family: Georgia, 'Times New Roman', serif; }
+  .hero-author { margin: 0; color: var(--muted); font-size: 0.9rem; }
+  .hero-progress { display: flex; align-items: center; gap: 0.75rem; width: 100%; max-width: 420px; margin: 0.4rem 0 0.6rem; font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .track { flex: 1; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--fg) 12%, transparent); overflow: hidden; }
+  .track div { height: 100%; background: var(--accent); border-radius: 3px; }
+
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-bottom: 1.25rem; }
+  .chips { display: flex; gap: 0.3rem; margin-right: auto; }
+  .chips button {
+    height: 30px; padding: 0 0.75rem; font-size: 0.82rem; border: none; border-radius: 999px;
+    background: color-mix(in srgb, var(--fg) 6%, transparent);
+  }
+  .chips button:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 10%, transparent); }
+  .chips button.active { background: var(--fg); color: var(--bg); }
+  .count { opacity: 0.6; margin-left: 0.15rem; font-variant-numeric: tabular-nums; }
+
+  .search {
+    display: flex; align-items: center; gap: 0.4rem; height: 30px; padding: 0 0.6rem; border-radius: 8px;
+    color: var(--muted); background: color-mix(in srgb, var(--fg) 6%, transparent);
+  }
+  .search input { width: 190px; border: none; outline: none; background: transparent; color: var(--fg); font: inherit; font-size: 0.85rem; }
+  select {
+    height: 30px; padding: 0 0.5rem; border: none; border-radius: 8px; font: inherit; font-size: 0.85rem;
+    color: var(--fg); background: color-mix(in srgb, var(--fg) 6%, transparent);
+  }
+  select option { background: var(--bg); color: var(--fg); }
+  .seg { display: flex; padding: 2px; border-radius: 8px; background: color-mix(in srgb, var(--fg) 6%, transparent); }
+  .seg button { display: grid; place-items: center; width: 30px; height: 26px; padding: 0; border: none; border-radius: 6px; }
+  .seg button.active { background: var(--bg); color: var(--fg); box-shadow: 0 1px 3px rgb(0 0 0 / 0.15); }
+
+  .books.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 1.75rem 1.25rem; }
+  .books.list { display: flex; flex-direction: column; gap: 0.15rem; max-width: 900px; }
+
+  .none { color: var(--muted); text-align: center; margin-top: 3rem; }
+
+  .empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 0.5rem; }
+  .empty-icon { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 24px; margin-bottom: 0.5rem; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .empty h1 { margin: 0; font-size: 1.3rem; }
+  .empty p { margin: 0 0 1rem; color: var(--muted); }
+
+  .drop {
+    position: fixed; inset: 40px 0 0 0; z-index: 50; display: grid; place-items: center; text-align: center;
+    color: var(--accent); background: color-mix(in srgb, var(--bg) 85%, transparent);
+    border: 2px dashed var(--accent); border-radius: 16px; margin: 10px; backdrop-filter: blur(4px);
+  }
+  .drop p { margin: 0.5rem 0 0; font-weight: 600; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%); z-index: 60;
+    padding: 0.6rem 1rem; border-radius: 10px; font-size: 0.85rem;
+    background: var(--fg); color: var(--bg); box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
+  }
+</style>

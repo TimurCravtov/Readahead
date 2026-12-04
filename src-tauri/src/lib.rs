@@ -1,19 +1,43 @@
-use tauri::ipc::Response;
+mod library;
 
-/// Read a book file and hand the bytes to the webview as a raw binary
-/// response (avoids serialising a large file as a JSON number array).
-#[tauri::command]
-fn read_book(path: String) -> Result<Response, String> {
-    std::fs::read(&path)
-        .map(Response::new)
-        .map_err(|e| format!("Could not read {path}: {e}"))
+use tauri::Manager;
+
+/// The app used to be called Readiohead (data dir `dev.readiohead.app`).
+/// If the library is only in the old folder, move it to the new one.
+fn migrate_old_data(root: &std::path::Path) {
+    let Some(parent) = root.parent() else { return };
+    let old = parent.join("dev.readiohead.app");
+    if old.join("library.db").exists() && !root.join("library.db").exists() {
+        // Drop the empty folders a first run may have created. remove_dir only
+        // succeeds on empty folders, so nothing of value can be deleted here.
+        let _ = std::fs::remove_dir(root.join("books"));
+        let _ = std::fs::remove_dir(root.join("covers"));
+        let _ = std::fs::remove_dir(root);
+        if let Err(e) = std::fs::rename(&old, root) {
+            eprintln!("Could not move old library: {e}");
+        }
+    }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![read_book])
+        .setup(|app| {
+            let root = app.path().app_data_dir()?;
+            migrate_old_data(&root);
+            app.manage(library::Library::open(root)?);
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            library::import_book,
+            library::list_books,
+            library::read_library_book,
+            library::set_book_meta,
+            library::save_cover,
+            library::save_progress,
+            library::remove_book,
+        ])
         .run(tauri::generate_context!())
-        .expect("error while running Readiohead");
+        .expect("error while running Readahead");
 }

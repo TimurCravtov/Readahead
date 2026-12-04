@@ -26,7 +26,7 @@
 {#if custom}
   <div class="titlebar" class:maximized data-tauri-drag-region>
     <img class="logo" src={logo} alt="" data-tauri-drag-region />
-    <span class="app" data-tauri-drag-region>Readiohead</span>
+    <span class="app" data-tauri-drag-region>Readahead</span>
     {#if title}<span class="sep" data-tauri-drag-region>·</span>{/if}
     <span class="title" data-tauri-drag-region>{title}</span>
     <div class="actions">{@render actions?.()}</div>

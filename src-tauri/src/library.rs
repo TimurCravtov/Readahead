@@ -1,0 +1,280 @@
+//! The book library: a SQLite catalogue plus the book files and covers.
+//!
+//! Layout under the app data dir:
+//!   library.db          catalogue (books table)
+//!   books/<id>.<ext>    imported copies of the book files
+//!   covers/<id>.<ext>   cover images, served to the webview via the asset protocol
+//!
+//! A book's id is the SHA-256 of its bytes, so importing the same file twice
+//! finds the existing entry instead of duplicating it.
+
+use rusqlite::{params, Connection, OptionalExtension, Row};
+use serde::Serialize;
+use sha2::{Digest, Sha256};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    sync::Mutex,
+    time::{SystemTime, UNIX_EPOCH},
+};
+use tauri::{
+    ipc::{InvokeBody, Request, Response},
+    State,
+};
+
+const SCHEMA: &str = "
+CREATE TABLE IF NOT EXISTS books (
+    id            TEXT PRIMARY KEY,
+    title         TEXT NOT NULL,
+    author        TEXT NOT NULL DEFAULT '',
+    format        TEXT NOT NULL,
+    cover         TEXT,
+    added_at      INTEGER NOT NULL,
+    last_read_at  INTEGER,
+    location      TEXT,
+    progress      REAL NOT NULL DEFAULT 0,
+    page          INTEGER,
+    total_pages   INTEGER
+);
+";
+
+const SUPPORTED: &[&str] = &["epub", "mobi", "azw3", "azw", "fb2", "fbz", "cbz"];
+
+pub struct Library {
+    db: Mutex<Connection>,
+    root: PathBuf,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Book {
+    id: String,
+    title: String,
+    author: String,
+    format: String,
+    /// Absolute path of the cover image, if there is one.
+    cover_path: Option<String>,
+    added_at: i64,
+    last_read_at: Option<i64>,
+    /// foliate CFI of the last reading position.
+    location: Option<String>,
+    /// 0..1 through the book.
+    progress: f64,
+    page: Option<i64>,
+    total_pages: Option<i64>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportResult {
+    book: Book,
+    /// False when the file was already in the library.
+    is_new: bool,
+}
+
+fn now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn err(e: impl std::fmt::Display) -> String {
+    e.to_string()
+}
+
+impl Library {
+    pub fn open(root: PathBuf) -> Result<Self, Box<dyn std::error::Error>> {
+        fs::create_dir_all(root.join("books"))?;
+        fs::create_dir_all(root.join("covers"))?;
+        let db = Connection::open(root.join("library.db"))?;
+        db.execute_batch("PRAGMA journal_mode = WAL;")?;
+        db.execute_batch(SCHEMA)?;
+        Ok(Self { db: Mutex::new(db), root })
+    }
+
+    fn book_file(&self, id: &str, format: &str) -> PathBuf {
+        self.root.join("books").join(format!("{id}.{format}"))
+    }
+
+    fn row_to_book(&self, row: &Row) -> rusqlite::Result<Book> {
+        let cover: Option<String> = row.get("cover")?;
+        Ok(Book {
+            id: row.get("id")?,
+            title: row.get("title")?,
+            author: row.get("author")?,
+            format: row.get("format")?,
+            cover_path: cover.map(|c| self.root.join("covers").join(c).to_string_lossy().into_owned()),
+            added_at: row.get("added_at")?,
+            last_read_at: row.get("last_read_at")?,
+            location: row.get("location")?,
+            progress: row.get("progress")?,
+            page: row.get("page")?,
+            total_pages: row.get("total_pages")?,
+        })
+    }
+
+    fn get(&self, db: &Connection, id: &str) -> rusqlite::Result<Option<Book>> {
+        db.query_row("SELECT * FROM books WHERE id = ?1", [id], |r| self.row_to_book(r))
+            .optional()
+    }
+
+    fn format_of(&self, id: &str) -> Result<String, String> {
+        let db = self.db.lock().map_err(err)?;
+        db.query_row("SELECT format FROM books WHERE id = ?1", [id], |r| r.get(0))
+            .optional()
+            .map_err(err)?
+            .ok_or_else(|| format!("No book with id {id}"))
+    }
+}
+
+/// Copy a book file into the library and add it to the catalogue.
+/// The title starts as the file name; the frontend fills in real metadata.
+#[tauri::command]
+pub async fn import_book(lib: State<'_, Library>, path: String) -> Result<ImportResult, String> {
+    let src = Path::new(&path);
+    let format = src
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_lowercase)
+        .filter(|e| SUPPORTED.contains(&e.as_str()))
+        .ok_or_else(|| format!("Unsupported file type: {path}"))?;
+    let bytes = fs::read(src).map_err(|e| format!("Could not read {path}: {e}"))?;
+    let id = hex(&Sha256::digest(&bytes))[..32].to_string();
+
+    {
+        let db = lib.db.lock().map_err(err)?;
+        if let Some(book) = lib.get(&db, &id).map_err(err)? {
+            return Ok(ImportResult { book, is_new: false });
+        }
+    }
+
+    fs::write(lib.book_file(&id, &format), &bytes).map_err(err)?;
+    let title = src
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "Untitled".into());
+
+    let db = lib.db.lock().map_err(err)?;
+    db.execute(
+        "INSERT INTO books (id, title, format, added_at) VALUES (?1, ?2, ?3, ?4)",
+        params![id, title, format, now()],
+    )
+    .map_err(err)?;
+    let book = lib.get(&db, &id).map_err(err)?.ok_or("Import failed")?;
+    Ok(ImportResult { book, is_new: true })
+}
+
+#[tauri::command]
+pub async fn list_books(lib: State<'_, Library>) -> Result<Vec<Book>, String> {
+    let db = lib.db.lock().map_err(err)?;
+    let mut stmt = db
+        .prepare("SELECT * FROM books ORDER BY COALESCE(last_read_at, added_at) DESC")
+        .map_err(err)?;
+    let books = stmt
+        .query_map([], |r| lib.row_to_book(r))
+        .map_err(err)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(err)?;
+    Ok(books)
+}
+
+/// The book file's bytes, sent as a raw binary response.
+#[tauri::command]
+pub async fn read_library_book(lib: State<'_, Library>, id: String) -> Result<Response, String> {
+    let format = lib.format_of(&id)?;
+    fs::read(lib.book_file(&id, &format))
+        .map(Response::new)
+        .map_err(|e| format!("Could not read book file: {e}"))
+}
+
+#[tauri::command]
+pub async fn set_book_meta(
+    lib: State<'_, Library>,
+    id: String,
+    title: String,
+    author: String,
+) -> Result<(), String> {
+    let db = lib.db.lock().map_err(err)?;
+    db.execute(
+        "UPDATE books SET title = ?2, author = ?3 WHERE id = ?1",
+        params![id, title, author],
+    )
+    .map_err(err)?;
+    Ok(())
+}
+
+/// Store a cover image. Raw body = image bytes; headers carry the book id
+/// and the image MIME type.
+#[tauri::command]
+pub async fn save_cover(lib: State<'_, Library>, request: Request<'_>) -> Result<String, String> {
+    let InvokeBody::Raw(bytes) = request.body() else {
+        return Err("Expected raw image bytes".into());
+    };
+    let header = |name: &str| {
+        request
+            .headers()
+            .get(name)
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_owned)
+    };
+    let id = header("x-book-id").ok_or("Missing x-book-id header")?;
+    let ext = match header("content-type").as_deref() {
+        Some("image/png") => "png",
+        Some("image/webp") => "webp",
+        Some("image/gif") => "gif",
+        Some("image/svg+xml") => "svg",
+        _ => "jpg",
+    };
+    let name = format!("{id}.{ext}");
+    let path = lib.root.join("covers").join(&name);
+    fs::write(&path, bytes).map_err(err)?;
+    let db = lib.db.lock().map_err(err)?;
+    db.execute("UPDATE books SET cover = ?2 WHERE id = ?1", params![id, name])
+        .map_err(err)?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub async fn save_progress(
+    lib: State<'_, Library>,
+    id: String,
+    location: String,
+    progress: f64,
+    page: Option<i64>,
+    total_pages: Option<i64>,
+) -> Result<(), String> {
+    let db = lib.db.lock().map_err(err)?;
+    db.execute(
+        "UPDATE books SET location = ?2, progress = ?3, page = ?4, total_pages = ?5,
+         last_read_at = ?6 WHERE id = ?1",
+        params![id, location, progress.clamp(0.0, 1.0), page, total_pages, now()],
+    )
+    .map_err(err)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn remove_book(lib: State<'_, Library>, id: String) -> Result<(), String> {
+    let format = lib.format_of(&id)?;
+    let cover: Option<String> = {
+        let db = lib.db.lock().map_err(err)?;
+        let cover = db
+            .query_row("SELECT cover FROM books WHERE id = ?1", [&id], |r| r.get(0))
+            .optional()
+            .map_err(err)?
+            .flatten();
+        db.execute("DELETE FROM books WHERE id = ?1", [&id]).map_err(err)?;
+        cover
+    };
+    // Files are best-effort: the catalogue row is what matters.
+    let _ = fs::remove_file(lib.book_file(&id, &format));
+    if let Some(c) = cover {
+        let _ = fs::remove_file(lib.root.join("covers").join(c));
+    }
+    Ok(())
+}

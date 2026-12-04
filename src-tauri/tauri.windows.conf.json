@@ -2,7 +2,7 @@
   "app": {
     "windows": [
       {
-        "title": "Readiohead",
+        "title": "Readahead",
         "width": 1000,
         "height": 750,
         "minWidth": 480,

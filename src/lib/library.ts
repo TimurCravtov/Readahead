@@ -1,0 +1,90 @@
+import { invoke, convertFileSrc } from '@tauri-apps/api/core'
+import { makeBook } from '../../vendor/foliate-js/view.js'
+
+/** A catalogue entry, as the Rust library returns it. */
+export interface Book {
+  id: string
+  title: string
+  author: string
+  format: string
+  coverPath: string | null
+  addedAt: number
+  lastReadAt: number | null
+  /** foliate CFI of the last reading position. */
+  location: string | null
+  /** 0..1 through the book. */
+  progress: number
+  page: number | null
+  totalPages: number | null
+}
+
+export const SUPPORTED_EXTENSIONS = ['epub', 'mobi', 'azw3', 'azw', 'fb2', 'fbz', 'cbz']
+
+export const listBooks = () => invoke<Book[]>('list_books')
+
+export const removeBook = (id: string) => invoke<void>('remove_book', { id })
+
+export async function readBookFile(book: Book): Promise<File> {
+  const bytes = await invoke<ArrayBuffer>('read_library_book', { id: book.id })
+  return new File([bytes], `${book.id}.${book.format}`)
+}
+
+export const saveProgress = (
+  id: string,
+  p: { location: string; progress: number; page: number | null; totalPages: number | null },
+) => invoke<void>('save_progress', { id, ...p })
+
+/** URL the webview can load the cover from (Tauri asset protocol). */
+export const coverUrl = (book: Book) =>
+  book.coverPath ? convertFileSrc(book.coverPath) : null
+
+/**
+ * Import a file: Rust copies it into the library, then we read its real
+ * title, author and cover with foliate (which understands every format).
+ */
+export async function importBook(path: string): Promise<{ book: Book; isNew: boolean }> {
+  const result = await invoke<{ book: Book; isNew: boolean }>('import_book', { path })
+  if (!result.isNew) return result
+  try {
+    const file = await readBookFile(result.book)
+    const parsed = (await makeBook(file)) as unknown as ParsedBook
+    const title = formatLanguageMap(parsed.metadata?.title) || result.book.title
+    const author = formatContributor(parsed.metadata?.author)
+    await invoke('set_book_meta', { id: result.book.id, title, author })
+    result.book.title = title
+    result.book.author = author
+
+    const cover = await parsed.getCover?.()
+    if (cover && cover.size > 0) {
+      result.book.coverPath = await invoke<string>('save_cover', await cover.arrayBuffer(), {
+        headers: { 'x-book-id': result.book.id, 'content-type': cover.type || 'image/jpeg' },
+      })
+    }
+  } catch (e) {
+    // The book is imported either way; it just keeps its file name as title.
+    console.warn('Could not read metadata', e)
+  }
+  return result
+}
+
+type LanguageMap = string | Record<string, string> | undefined
+
+/** The parts of a foliate book object we read on import. */
+interface ParsedBook {
+  metadata?: { title?: LanguageMap; author?: Contributor | Contributor[] }
+  getCover?: () => Promise<Blob | null>
+}
+
+function formatLanguageMap(x: LanguageMap): string {
+  if (!x) return ''
+  if (typeof x === 'string') return x
+  return Object.values(x)[0] ?? ''
+}
+
+type Contributor = string | { name?: LanguageMap }
+
+function formatContributor(c: Contributor | Contributor[] | undefined): string {
+  const one = (x: Contributor) => (typeof x === 'string' ? x : formatLanguageMap(x?.name))
+  if (!c) return ''
+  return Array.isArray(c) ? c.map(one).filter(Boolean).join(', ') : one(c)
+}
