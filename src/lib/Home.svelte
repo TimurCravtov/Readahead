@@ -157,9 +157,8 @@
 
 <TitleBar>
   {#snippet actions()}
-    <button class="primary" onclick={pickFiles} title="Import books">
-      <Icon name="plus" />
-      <span>Add books</span>
+    <button class="add-outline" onclick={pickFiles} title="Add books" aria-label="Add books">
+      <Icon name="plus" size={18} />
     </button>
   {/snippet}
 </TitleBar>
@@ -260,6 +259,15 @@
 
 <style>
   .home { flex: 1; min-height: 0; overflow-y: auto; padding: 1.5rem 2rem 3rem; }
+
+  /* An outlined + : fills with the accent on hover. */
+  .add-outline {
+    display: grid; place-items: center; width: 30px; height: 30px; padding: 0;
+    border: 1.5px solid var(--accent); border-radius: 8px; color: var(--accent); background: transparent;
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+  .add-outline:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .add-outline:active { filter: brightness(0.92); }
 
   .primary {
     display: inline-flex; align-items: center; gap: 0.4rem; height: 30px; padding: 0 0.8rem;
