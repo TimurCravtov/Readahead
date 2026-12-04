@@ -182,7 +182,7 @@ impl Library {
         Ok(Self { db: Mutex::new(db), root })
     }
 
-    fn book_file(&self, id: &str, format: &str) -> PathBuf {
+    pub(crate) fn book_file(&self, id: &str, format: &str) -> PathBuf {
         self.root.join("books").join(format!("{id}.{format}"))
     }
 
@@ -250,6 +250,8 @@ pub async fn import_book(lib: State<'_, Library>, path: String) -> Result<Import
         params![id, title, format, now()],
     )
     .map_err(err)?;
+    // Imported again after being removed: it is wanted after all.
+    db.execute("DELETE FROM tombstones WHERE book_id = ?1 AND kind = 'book'", [&id]).map_err(err)?;
     let book = lib.get(&db, &id).map_err(err)?.ok_or("Import failed")?;
     Ok(ImportResult { book, is_new: true })
 }
@@ -519,24 +521,37 @@ pub async fn delete_bookmark(lib: State<'_, Library>, book_id: String, cfi: Stri
 
 #[tauri::command]
 pub async fn remove_book(lib: State<'_, Library>, id: String) -> Result<(), String> {
-    let format = lib.format_of(&id)?;
-    let cover: Option<String> = {
-        let db = lib.db.lock().map_err(err)?;
-        let cover = db
-            .query_row("SELECT cover FROM books WHERE id = ?1", [&id], |r| r.get(0))
-            .optional()
-            .map_err(err)?
-            .flatten();
-        db.execute("DELETE FROM highlights WHERE book_id = ?1", [&id]).map_err(err)?;
-        db.execute("DELETE FROM bookmarks WHERE book_id = ?1", [&id]).map_err(err)?;
-        db.execute("DELETE FROM tombstones WHERE book_id = ?1", [&id]).map_err(err)?;
-        db.execute("DELETE FROM books WHERE id = ?1", [&id]).map_err(err)?;
-        cover
-    };
-    // Files are best-effort: the catalogue row is what matters.
-    let _ = fs::remove_file(lib.book_file(&id, &format));
-    if let Some(c) = cover {
-        let _ = fs::remove_file(lib.root.join("covers").join(c));
+    lib.remove(&id)
+}
+
+impl Library {
+    /// Delete a book with its files and notes. A tombstone remembers the removal
+    /// so that syncing removes it from the other devices too.
+    pub(crate) fn remove(&self, id: &str) -> Result<(), String> {
+        let format = self.format_of(id)?;
+        let cover: Option<String> = {
+            let db = self.db.lock().map_err(err)?;
+            let cover = db
+                .query_row("SELECT cover FROM books WHERE id = ?1", [id], |r| r.get(0))
+                .optional()
+                .map_err(err)?
+                .flatten();
+            db.execute("DELETE FROM highlights WHERE book_id = ?1", [id]).map_err(err)?;
+            db.execute("DELETE FROM bookmarks WHERE book_id = ?1", [id]).map_err(err)?;
+            db.execute("DELETE FROM tombstones WHERE book_id = ?1", [id]).map_err(err)?;
+            db.execute("DELETE FROM books WHERE id = ?1", [id]).map_err(err)?;
+            db.execute(
+                "INSERT INTO tombstones (book_id, kind, cfi, deleted_at) VALUES (?1, 'book', '', ?2)",
+                params![id, now()],
+            )
+            .map_err(err)?;
+            cover
+        };
+        // Files are best-effort: the catalogue row is what matters.
+        let _ = fs::remove_file(self.book_file(id, &format));
+        if let Some(c) = cover {
+            let _ = fs::remove_file(self.root.join("covers").join(c));
+        }
+        Ok(())
     }
-    Ok(())
 }

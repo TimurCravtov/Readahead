@@ -11,12 +11,17 @@ export interface SyncStatus {
 
 export interface SyncReport {
   booksUpdated: number
+  booksDownloaded: number
+  booksUploaded: number
+  booksRemoved: number
   uploaded: boolean
   at: number
 }
 
 export const sync = $state({
   status: null as SyncStatus | null,
+  /** What the last sync did, in words ("2 books downloaded"). */
+  summary: '',
   busy: false,
   error: '',
   /** Bumped whenever a sync changed this device's books, so the library can reload. */
@@ -43,10 +48,23 @@ async function guarded<T>(action: () => Promise<T>): Promise<T | undefined> {
   }
 }
 
+function summarize(r: SyncReport): string {
+  const n = (count: number, what: string) => (count ? `${count} ${what}${count === 1 ? '' : 's'}` : '')
+  return [
+    n(r.booksDownloaded, 'book') && `${n(r.booksDownloaded, 'book')} downloaded`,
+    n(r.booksUploaded, 'book') && `${n(r.booksUploaded, 'book')} uploaded`,
+    n(r.booksRemoved, 'book') && `${n(r.booksRemoved, 'book')} removed`,
+  ]
+    .filter(Boolean)
+    .join(', ')
+}
+
 export async function syncNow() {
   const report = await guarded(() => invoke<SyncReport>('sync_now'))
   await loadSyncStatus()
-  if (report?.booksUpdated) sync.changes++
+  // Even a sync that ended in an error may have fetched books, so the library reloads either way.
+  sync.changes++
+  if (report) sync.summary = summarize(report)
   return report
 }
 

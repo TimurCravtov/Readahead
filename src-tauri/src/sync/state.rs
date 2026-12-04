@@ -3,7 +3,8 @@
 //! Everything a device knows about the reader's own data goes into one JSON
 //! document: per book (keyed by the same content hash on every device) the
 //! reading position, the highlights, the bookmarks and tombstones for the ones
-//! that were deleted. The book files themselves are not synced.
+//! that were deleted, and when the book was last added and removed. The book
+//! files travel separately (see `mod.rs`); this document says which should exist.
 //!
 //! Merging is a pure function of two documents, so it works the same whichever
 //! provider carries them and can be tested without a network or a database.
@@ -33,6 +34,12 @@ pub struct BookState {
     pub author: String,
     #[serde(default)]
     pub format: String,
+    /// Latest time any device added the book.
+    #[serde(default)]
+    pub added_at: i64,
+    /// Latest time any device removed it. Adding it again later brings it back.
+    #[serde(default)]
+    pub removed_at: Option<i64>,
     #[serde(default)]
     pub progress: Option<ProgressState>,
     #[serde(default)]
@@ -86,6 +93,13 @@ pub struct Tombstone {
     pub kind: String,
     pub cfi: String,
     pub deleted_at: i64,
+}
+
+impl BookState {
+    /// Removed more recently than it was added, so it should not be on any device.
+    pub fn is_removed(&self) -> bool {
+        self.removed_at.is_some_and(|r| r >= self.added_at)
+    }
 }
 
 /// Something with an address (`cfi`) and a time it last changed.
@@ -175,6 +189,8 @@ pub fn merge_book(a: &BookState, b: &BookState, now: i64) -> BookState {
         title: prefer(&a.title, &b.title),
         author: prefer(&a.author, &b.author),
         format: prefer(&a.format, &b.format),
+        added_at: a.added_at.max(b.added_at),
+        removed_at: a.removed_at.max(b.removed_at),
         progress,
         highlights,
         bookmarks,
@@ -283,6 +299,15 @@ mod tests {
         let b = SyncState { version: 1, books: BTreeMap::from([("other".to_string(), BookState::default())]) };
         let m = merge(&a, &b, 1000);
         assert_eq!(m.books.len(), 2);
+    }
+
+    #[test]
+    fn a_removed_book_stays_removed_until_added_again() {
+        let kept = BookState { added_at: 5, ..Default::default() };
+        let removed = BookState { added_at: 5, removed_at: Some(9), ..Default::default() };
+        assert!(merge_book(&kept, &removed, 1000).is_removed());
+        let readded = BookState { added_at: 12, ..Default::default() };
+        assert!(!merge_book(&removed, &readded, 1000).is_removed());
     }
 
     #[test]

@@ -47,7 +47,10 @@
   <h3>Sync</h3>
   {#if st?.provider}
     <p class="line"><strong>{label}</strong>{#if st.provider === 'folder'}<span class="path" title={st.folder}> · {st.folder}</span>{/if}</p>
-    <p class="note">{st.lastSync ? `Synced ${ago(st.lastSync)}` : 'Not synced yet'}. Reading position, highlights and bookmarks follow you between devices; the books themselves don't.</p>
+    <p class="note">
+      {st.lastSync ? `Synced ${ago(st.lastSync)}` : 'Not synced yet'}{sync.summary ? ` · ${sync.summary}` : ''}. Your books,
+      reading position, highlights and bookmarks follow you between devices; a book removed here is removed everywhere.
+    </p>
     <div class="actions">
       <button class="primary" onclick={syncNow} disabled={sync.busy}>{sync.busy ? 'Syncing…' : 'Sync now'}</button>
       <button onclick={disconnectSync} disabled={sync.busy}>Disconnect</button>
@@ -71,7 +74,7 @@
       {/if}
     </div>
   {:else}
-    <p class="note">Keep reading position, highlights and bookmarks in step across your devices.</p>
+    <p class="note">Keep your books, reading position, highlights and bookmarks in step across your devices.</p>
     <div class="actions">
       {#if st?.gdriveBuiltin}
         <button onclick={() => connectDrive(false)} disabled={sync.busy}>

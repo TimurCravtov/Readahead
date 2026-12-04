@@ -1,11 +1,17 @@
-//! Sync through a plain folder: the document is a file in it. Point the folder at
-//! Dropbox, OneDrive, Syncthing, a network share... and whatever keeps that
-//! folder in step carries the data between devices.
+//! Sync through a plain folder: the document is a file in it and the books sit in
+//! a subfolder. Point the folder at Dropbox, OneDrive, Syncthing, a network
+//! share... and whatever keeps that folder in step carries the data between devices.
 
 use super::{Provider, FILE_NAME};
 use crate::library::err;
 use async_trait::async_trait;
-use std::{fs, io::ErrorKind, path::PathBuf};
+use std::{
+    fs,
+    io::ErrorKind,
+    path::{Path, PathBuf},
+};
+
+const BLOBS: &str = "readahead-books";
 
 pub struct Folder {
     dir: PathBuf,
@@ -15,6 +21,21 @@ impl Folder {
     pub fn new(dir: PathBuf) -> Self {
         Self { dir }
     }
+
+    fn blob(&self, name: &str) -> Result<PathBuf, String> {
+        // Names come from the sync code, but never let one point outside the folder.
+        if name.contains(['/', '\\']) || name.starts_with('.') {
+            return Err(format!("Bad file name: {name}"));
+        }
+        Ok(self.dir.join(BLOBS).join(name))
+    }
+}
+
+/// Write beside the file and rename, so another device never sees half a file.
+fn write_atomic(path: &Path, data: &[u8]) -> Result<(), String> {
+    let tmp = path.with_extension("tmp");
+    fs::write(&tmp, data).map_err(|e| format!("Could not write to the sync folder: {e}"))?;
+    fs::rename(&tmp, path).map_err(err)
 }
 
 #[async_trait]
@@ -28,9 +49,33 @@ impl Provider for Folder {
     }
 
     async fn write(&self, data: Vec<u8>) -> Result<(), String> {
-        // Write beside the file and rename, so another device never sees half a document.
-        let tmp = self.dir.join(format!("{FILE_NAME}.tmp"));
-        fs::write(&tmp, data).map_err(|e| format!("Could not write to the sync folder: {e}"))?;
-        fs::rename(&tmp, self.dir.join(FILE_NAME)).map_err(err)
+        write_atomic(&self.dir.join(FILE_NAME), &data)
+    }
+
+    async fn list_blobs(&self) -> Result<Vec<String>, String> {
+        match fs::read_dir(self.dir.join(BLOBS)) {
+            Ok(entries) => Ok(entries
+                .filter_map(|e| e.ok()?.file_name().into_string().ok())
+                .filter(|n| !n.ends_with(".tmp"))
+                .collect()),
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(vec![]),
+            Err(e) => Err(format!("Could not read the sync folder: {e}")),
+        }
+    }
+
+    async fn read_blob(&self, name: &str) -> Result<Vec<u8>, String> {
+        fs::read(self.blob(name)?).map_err(|e| format!("Could not read {name} from the sync folder: {e}"))
+    }
+
+    async fn write_blob(&self, name: &str, data: Vec<u8>) -> Result<(), String> {
+        fs::create_dir_all(self.dir.join(BLOBS)).map_err(err)?;
+        write_atomic(&self.blob(name)?, &data)
+    }
+
+    async fn delete_blob(&self, name: &str) -> Result<(), String> {
+        match fs::remove_file(self.blob(name)?) {
+            Err(e) if e.kind() != ErrorKind::NotFound => Err(err(e)),
+            _ => Ok(()),
+        }
     }
 }

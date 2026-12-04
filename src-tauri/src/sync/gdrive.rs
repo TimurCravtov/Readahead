@@ -1,8 +1,9 @@
 //! Google Drive as a sync target.
 //!
-//! The document is kept in the app's hidden "appDataFolder" on Drive, which needs
-//! only the `drive.appdata` scope: the app can see nothing else in the account,
-//! and the file does not show up in the user's Drive.
+//! The document and the book files are kept in the app's hidden "appDataFolder" on
+//! Drive, which needs only the `drive.appdata` scope: the app can see nothing else
+//! in the account, and the files do not show up in the user's Drive (they do count
+//! towards its storage).
 //!
 //! Signing in uses the installed-app OAuth flow: the system browser opens Google's
 //! consent page, which sends the result back to a one-shot server on 127.0.0.1,
@@ -19,7 +20,11 @@ use reqwest::{Client, Url};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::{
-    sync::atomic::{AtomicBool, Ordering},
+    collections::HashMap,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Mutex,
+    },
     time::{Duration, Instant},
 };
 use tokio::{
@@ -187,19 +192,36 @@ async fn wait_for_code(listener: &TcpListener, state: &str) -> Result<String, St
     }
 }
 
+/// Book files can be large: give their transfers far longer than small requests.
+const BLOB_TIMEOUT: Duration = Duration::from_secs(30 * 60);
+
 pub struct Drive {
     client_id: String,
     client_secret: String,
     refresh_token: String,
     http: Client,
+    /// Access token for this sync (they last an hour; a sync is one Drive object).
+    token: Mutex<Option<String>>,
+    /// File ids by name, from the last listing.
+    ids: Mutex<HashMap<String, String>>,
 }
 
 impl Drive {
     pub fn new(client_id: String, client_secret: String, refresh_token: String) -> Self {
-        Self { client_id, client_secret, refresh_token, http: http() }
+        Self {
+            client_id,
+            client_secret,
+            refresh_token,
+            http: http(),
+            token: Mutex::new(None),
+            ids: Mutex::new(HashMap::new()),
+        }
     }
 
     async fn access_token(&self) -> Result<String, String> {
+        if let Some(t) = self.token.lock().map_err(err)?.clone() {
+            return Ok(t);
+        }
         let res = self
             .http
             .post(TOKEN_URL)
@@ -215,86 +237,166 @@ impl Drive {
         if !res.status().is_success() {
             return Err(failure("Signing in to Google", res).await);
         }
-        Ok(res.json::<TokenResponse>().await.map_err(err)?.access_token)
+        let token = res.json::<TokenResponse>().await.map_err(err)?.access_token;
+        *self.token.lock().map_err(err)? = Some(token.clone());
+        Ok(token)
     }
 
-    /// The id of the sync file in the app's hidden folder, if it exists.
-    async fn find(&self, token: &str) -> Result<Option<String>, String> {
-        let res = self
-            .http
-            .get(FILES_URL)
-            .bearer_auth(token)
-            .query(&[
-                ("spaces", "appDataFolder"),
-                ("q", &format!("name = '{FILE_NAME}' and trashed = false")),
-                ("fields", "files(id)"),
-                ("pageSize", "1"),
-            ])
-            .send()
-            .await
-            .map_err(|e| format!("Could not reach Google Drive: {e}"))?;
-        if !res.status().is_success() {
-            return Err(failure("Looking for the sync file", res).await);
-        }
-        let v: serde_json::Value = res.json().await.map_err(err)?;
-        Ok(v["files"][0]["id"].as_str().map(str::to_string))
-    }
-}
-
-#[async_trait]
-impl Provider for Drive {
-    async fn read(&self) -> Result<Option<Vec<u8>>, String> {
+    /// Every file in the app's hidden folder, as (name, id).
+    async fn list(&self) -> Result<Vec<(String, String)>, String> {
         let token = self.access_token().await?;
-        let Some(id) = self.find(&token).await? else { return Ok(None) };
+        let mut out = vec![];
+        let mut page: Option<String> = None;
+        loop {
+            let mut query = vec![
+                ("spaces", "appDataFolder".to_string()),
+                ("q", "trashed = false".to_string()),
+                ("fields", "nextPageToken, files(id, name)".to_string()),
+                ("pageSize", "1000".to_string()),
+            ];
+            if let Some(p) = &page {
+                query.push(("pageToken", p.clone()));
+            }
+            let res = self
+                .http
+                .get(FILES_URL)
+                .bearer_auth(&token)
+                .query(&query)
+                .send()
+                .await
+                .map_err(|e| format!("Could not reach Google Drive: {e}"))?;
+            if !res.status().is_success() {
+                return Err(failure("Listing the synced files", res).await);
+            }
+            let v: serde_json::Value = res.json().await.map_err(err)?;
+            for f in v["files"].as_array().into_iter().flatten() {
+                if let (Some(name), Some(id)) = (f["name"].as_str(), f["id"].as_str()) {
+                    out.push((name.to_string(), id.to_string()));
+                }
+            }
+            match v["nextPageToken"].as_str() {
+                Some(p) => page = Some(p.to_string()),
+                None => break,
+            }
+        }
+        let mut ids = self.ids.lock().map_err(err)?;
+        ids.clear();
+        ids.extend(out.iter().cloned());
+        Ok(out)
+    }
+
+    /// The id of a file, listing the folder if it isn't known yet.
+    async fn id_of(&self, name: &str) -> Result<Option<String>, String> {
+        if let Some(id) = self.ids.lock().map_err(err)?.get(name) {
+            return Ok(Some(id.clone()));
+        }
+        Ok(self.list().await?.into_iter().find(|(n, _)| n == name).map(|(_, id)| id))
+    }
+
+    async fn download(&self, name: &str) -> Result<Option<Vec<u8>>, String> {
+        let Some(id) = self.id_of(name).await? else { return Ok(None) };
         let res = self
             .http
             .get(format!("{FILES_URL}/{id}"))
-            .bearer_auth(&token)
+            .bearer_auth(self.access_token().await?)
             .query(&[("alt", "media")])
+            .timeout(BLOB_TIMEOUT)
             .send()
             .await
             .map_err(|e| format!("Could not reach Google Drive: {e}"))?;
         if !res.status().is_success() {
-            return Err(failure("Downloading the sync file", res).await);
+            return Err(failure(&format!("Downloading {name}"), res).await);
         }
         Ok(Some(res.bytes().await.map_err(err)?.to_vec()))
     }
 
-    async fn write(&self, data: Vec<u8>) -> Result<(), String> {
+    /// Create or replace a file. A resumable upload works for any size (a plain
+    /// multipart upload is limited to 5 MB): one request opens it, one sends the bytes.
+    async fn upload(&self, name: &str, mime: &str, data: Vec<u8>) -> Result<(), String> {
         let token = self.access_token().await?;
-        let res = match self.find(&token).await? {
-            Some(id) => self
+        let start = match self.id_of(name).await? {
+            Some(id) => self.http.patch(format!("{UPLOAD_URL}/{id}")).json(&serde_json::json!({})),
+            None => self
                 .http
-                .patch(format!("{UPLOAD_URL}/{id}"))
-                .bearer_auth(&token)
-                .query(&[("uploadType", "media")])
-                .header("Content-Type", "application/json")
-                .body(data),
-            None => {
-                // A new file needs its name and folder, so it is a two-part upload.
-                let boundary = random(24);
-                let mut body = format!(
-                    "--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n\
-                     {{\"name\":\"{FILE_NAME}\",\"parents\":[\"appDataFolder\"]}}\r\n\
-                     --{boundary}\r\nContent-Type: application/json\r\n\r\n"
-                )
-                .into_bytes();
-                body.extend_from_slice(&data);
-                body.extend_from_slice(format!("\r\n--{boundary}--").as_bytes());
-                self.http
-                    .post(UPLOAD_URL)
-                    .bearer_auth(&token)
-                    .query(&[("uploadType", "multipart")])
-                    .header("Content-Type", format!("multipart/related; boundary={boundary}"))
-                    .body(body)
-            }
-        }
-        .send()
-        .await
-        .map_err(|e| format!("Could not reach Google Drive: {e}"))?;
+                .post(UPLOAD_URL)
+                .json(&serde_json::json!({ "name": name, "parents": ["appDataFolder"] })),
+        };
+        let res = start
+            .bearer_auth(&token)
+            .query(&[("uploadType", "resumable")])
+            .header("X-Upload-Content-Type", mime)
+            .header("X-Upload-Content-Length", data.len())
+            .send()
+            .await
+            .map_err(|e| format!("Could not reach Google Drive: {e}"))?;
         if !res.status().is_success() {
-            return Err(failure("Uploading the sync file", res).await);
+            return Err(failure(&format!("Uploading {name}"), res).await);
         }
+        let session = res
+            .headers()
+            .get("location")
+            .and_then(|v| v.to_str().ok())
+            .ok_or("Google Drive did not start the upload")?
+            .to_string();
+        let res = self
+            .http
+            .put(session)
+            .bearer_auth(&token)
+            .header("Content-Type", mime)
+            .body(data)
+            .timeout(BLOB_TIMEOUT)
+            .send()
+            .await
+            .map_err(|e| format!("Could not upload {name}: {e}"))?;
+        if !res.status().is_success() {
+            return Err(failure(&format!("Uploading {name}"), res).await);
+        }
+        if let Some(id) = res.json::<serde_json::Value>().await.ok().and_then(|v| v["id"].as_str().map(str::to_string)) {
+            self.ids.lock().map_err(err)?.insert(name.to_string(), id);
+        }
+        Ok(())
+    }
+}
+
+/// Blobs are stored under this prefix, beside the sync document.
+const BLOB_PREFIX: &str = "blob-";
+
+#[async_trait]
+impl Provider for Drive {
+    async fn read(&self) -> Result<Option<Vec<u8>>, String> {
+        self.download(FILE_NAME).await
+    }
+
+    async fn write(&self, data: Vec<u8>) -> Result<(), String> {
+        self.upload(FILE_NAME, "application/json", data).await
+    }
+
+    async fn list_blobs(&self) -> Result<Vec<String>, String> {
+        Ok(self.list().await?.into_iter().filter_map(|(n, _)| n.strip_prefix(BLOB_PREFIX).map(str::to_string)).collect())
+    }
+
+    async fn read_blob(&self, name: &str) -> Result<Vec<u8>, String> {
+        self.download(&format!("{BLOB_PREFIX}{name}")).await?.ok_or_else(|| format!("{name} is not in Google Drive"))
+    }
+
+    async fn write_blob(&self, name: &str, data: Vec<u8>) -> Result<(), String> {
+        self.upload(&format!("{BLOB_PREFIX}{name}"), "application/octet-stream", data).await
+    }
+
+    async fn delete_blob(&self, name: &str) -> Result<(), String> {
+        let full = format!("{BLOB_PREFIX}{name}");
+        let Some(id) = self.id_of(&full).await? else { return Ok(()) };
+        let res = self
+            .http
+            .delete(format!("{FILES_URL}/{id}"))
+            .bearer_auth(self.access_token().await?)
+            .send()
+            .await
+            .map_err(|e| format!("Could not reach Google Drive: {e}"))?;
+        if !res.status().is_success() && res.status() != reqwest::StatusCode::NOT_FOUND {
+            return Err(failure(&format!("Deleting {name}"), res).await);
+        }
+        self.ids.lock().map_err(err)?.remove(&full);
         Ok(())
     }
 }

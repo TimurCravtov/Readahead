@@ -29,14 +29,21 @@ use tauri::State;
 pub const FILE_NAME: &str = "readahead-sync.json";
 const KEYRING_SERVICE: &str = "dev.readahead.app";
 
-/// Somewhere one small document can be kept. Both calls are whole-file: there is
-/// no locking, so two devices syncing at the very same moment can overwrite each
-/// other's upload, but because merging is idempotent the next sync repairs it.
+/// Somewhere to keep the sync document and the book files ("blobs", named like
+/// `book-<id>.epub` and `cover-<id>.jpg`). All calls are whole-file: there is no
+/// locking, so two devices syncing at the very same moment can overwrite each
+/// other's document, but because merging is idempotent the next sync repairs it.
+/// Blobs are named by content hash, so they never conflict.
 #[async_trait]
 pub trait Provider: Send + Sync {
     /// The stored document, or `None` if nothing has been uploaded yet.
     async fn read(&self) -> Result<Option<Vec<u8>>, String>;
     async fn write(&self, data: Vec<u8>) -> Result<(), String>;
+    /// Names of all stored blobs.
+    async fn list_blobs(&self) -> Result<Vec<String>, String>;
+    async fn read_blob(&self, name: &str) -> Result<Vec<u8>, String>;
+    async fn write_blob(&self, name: &str, data: Vec<u8>) -> Result<(), String>;
+    async fn delete_blob(&self, name: &str) -> Result<(), String>;
 }
 
 // ----- settings ---------------------------------------------------------------
@@ -119,7 +126,7 @@ fn provider(lib: &Library) -> Result<Box<dyn Provider>, String> {
 fn read_local(db: &Connection) -> Result<SyncState, String> {
     let mut books = BTreeMap::new();
     let mut stmt = db
-        .prepare("SELECT id, title, author, format, location, progress, page, total_pages, last_read_at FROM books")
+        .prepare("SELECT id, title, author, format, location, progress, page, total_pages, last_read_at, added_at FROM books")
         .map_err(err)?;
     let rows = stmt
         .query_map([], |r| {
@@ -131,6 +138,7 @@ fn read_local(db: &Connection) -> Result<SyncState, String> {
                     title: r.get(1)?,
                     author: r.get(2)?,
                     format: r.get(3)?,
+                    added_at: r.get(9)?,
                     progress: location.zip(last).map(|(location, last_read_at)| ProgressState {
                         location,
                         progress: r.get(5).unwrap_or(0.0),
@@ -193,7 +201,7 @@ fn read_local(db: &Connection) -> Result<SyncState, String> {
             .map_err(err)?;
 
         let mut q = db
-            .prepare("SELECT kind, cfi, deleted_at FROM tombstones WHERE book_id = ?1")
+            .prepare("SELECT kind, cfi, deleted_at FROM tombstones WHERE book_id = ?1 AND kind != 'book'")
             .map_err(err)?;
         book.tombstones = q
             .query_map([&id], |r| Ok(Tombstone { kind: r.get(0)?, cfi: r.get(1)?, deleted_at: r.get(2)? }))
@@ -201,10 +209,20 @@ fn read_local(db: &Connection) -> Result<SyncState, String> {
             .collect::<Result<_, _>>()
             .map_err(err)?;
 
-        if book.progress.is_some() || !book.highlights.is_empty() || !book.bookmarks.is_empty() || !book.tombstones.is_empty()
-        {
-            books.insert(id, book);
-        }
+        // Every book is listed, even with nothing read yet: other devices fetch it from here.
+        books.insert(id, book);
+    }
+    // Books removed on this device, so they go from the others too.
+    let mut q = db
+        .prepare("SELECT book_id, deleted_at FROM tombstones WHERE kind = 'book'")
+        .map_err(err)?;
+    let removed = q
+        .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))
+        .map_err(err)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(err)?;
+    for (id, at) in removed {
+        books.entry(id).or_insert_with(|| BookState { removed_at: Some(at), ..Default::default() });
     }
     Ok(SyncState { version: 1, books })
 }
@@ -216,7 +234,7 @@ fn apply(db: &mut Connection, local: &SyncState, merged: &SyncState) -> Result<u
     let tx = db.transaction().map_err(err)?;
     let mut changed = 0;
     for (id, book) in &merged.books {
-        if local.books.get(id) == Some(book) {
+        if book.is_removed() || local.books.get(id) == Some(book) {
             continue;
         }
         let known: bool = tx
@@ -256,7 +274,7 @@ fn apply(db: &mut Connection, local: &SyncState, merged: &SyncState) -> Result<u
             )
             .map_err(err)?;
         }
-        tx.execute("DELETE FROM tombstones WHERE book_id = ?1", [id]).map_err(err)?;
+        tx.execute("DELETE FROM tombstones WHERE book_id = ?1 AND kind != 'book'", [id]).map_err(err)?;
         for t in &book.tombstones {
             tx.execute(
                 "INSERT INTO tombstones (book_id, kind, cfi, deleted_at) VALUES (?1, ?2, ?3, ?4)",
@@ -269,16 +287,71 @@ fn apply(db: &mut Connection, local: &SyncState, merged: &SyncState) -> Result<u
     Ok(changed)
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct SyncReport {
-    /// Books whose reading position or notes changed on this device.
+    /// Books on this device that changed: new reading position or notes, downloaded or removed.
     books_updated: usize,
+    books_downloaded: usize,
+    books_uploaded: usize,
+    books_removed: usize,
     uploaded: bool,
     at: i64,
 }
 
-/// One full sync through `provider`.
+fn book_blob(id: &str, format: &str) -> String {
+    format!("book-{id}.{format}")
+}
+
+/// A book this device has, as it is on disk.
+struct LocalBook {
+    format: String,
+    cover: Option<String>,
+}
+
+fn local_books(db: &Connection) -> Result<BTreeMap<String, LocalBook>, String> {
+    let mut q = db.prepare("SELECT id, format, cover FROM books").map_err(err)?;
+    let rows = q
+        .query_map([], |r| Ok((r.get::<_, String>(0)?, LocalBook { format: r.get(1)?, cover: r.get(2)? })))
+        .map_err(err)?
+        .collect::<Result<_, _>>()
+        .map_err(err);
+    rows
+}
+
+/// Fetch a book (and its cover) that another device added, and put it in the catalogue.
+async fn download_book(
+    lib: &Library,
+    provider: &dyn Provider,
+    id: &str,
+    book: &BookState,
+    blobs: &[String],
+) -> Result<(), String> {
+    let bytes = provider.read_blob(&book_blob(id, &book.format)).await?;
+    std::fs::write(lib.book_file(id, &book.format), bytes).map_err(err)?;
+    let cover_prefix = format!("cover-{id}.");
+    let mut cover = None;
+    if let Some(name) = blobs.iter().find(|n| n.starts_with(&cover_prefix)) {
+        // A missing cover is no reason to fail the book.
+        if let Ok(bytes) = provider.read_blob(name).await {
+            let file = name["cover-".len()..].to_string();
+            if std::fs::write(lib.root.join("covers").join(&file), bytes).is_ok() {
+                cover = Some(file);
+            }
+        }
+    }
+    let db = lib.db.lock().map_err(err)?;
+    db.execute(
+        "INSERT OR IGNORE INTO books (id, title, author, format, cover, added_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![id, if book.title.is_empty() { "Untitled" } else { &book.title }, book.author, book.format, cover, book.added_at.max(1)],
+    )
+    .map_err(err)?;
+    db.execute("DELETE FROM tombstones WHERE book_id = ?1 AND kind = 'book'", [id]).map_err(err)?;
+    Ok(())
+}
+
+/// One full sync through `provider`. Problems with single book files are collected
+/// and reported at the end, so one bad file doesn't stop the rest from syncing.
 async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncReport, String> {
     let local = {
         let db = lib.db.lock().map_err(err)?;
@@ -292,17 +365,91 @@ async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncReport, Strin
     };
     let at = now();
     let merged = merge(&local, &remote, at);
-    let books_updated = {
+    let blobs = provider.list_blobs().await?;
+    let mut report = SyncReport { at, ..Default::default() };
+    let mut problems: Vec<String> = vec![];
+
+    // Books another device added that this one lacks.
+    let have = {
+        let db = lib.db.lock().map_err(err)?;
+        local_books(&db)?
+    };
+    for (id, book) in &merged.books {
+        if book.is_removed() || have.contains_key(id) || book.format.is_empty() {
+            continue;
+        }
+        if !blobs.contains(&book_blob(id, &book.format)) {
+            continue; // its device hasn't uploaded it yet
+        }
+        match download_book(lib, provider, id, book, &blobs).await {
+            Ok(()) => report.books_downloaded += 1,
+            Err(e) => problems.push(format!("“{}”: {e}", book.title)),
+        }
+    }
+
+    // Books another device removed.
+    for (id, book) in &merged.books {
+        if book.is_removed() && have.contains_key(id) {
+            match lib.remove(id) {
+                Ok(()) => report.books_removed += 1,
+                Err(e) => problems.push(e),
+            }
+        }
+    }
+
+    // Reading positions and notes.
+    let changed = {
         let mut db = lib.db.lock().map_err(err)?;
         let n = apply(&mut db, &local, &merged)?;
         meta_set(&db, "sync.last", Some(&at.to_string()))?;
         n
     };
-    let uploaded = merged != remote;
-    if uploaded {
+    report.books_updated = changed + report.books_removed;
+    report.uploaded = merged != remote;
+    if report.uploaded {
         provider.write(serde_json::to_vec(&merged).map_err(err)?).await?;
     }
-    Ok(SyncReport { books_updated, uploaded, at })
+
+    // This device's books that aren't stored yet, and stored files of removed books.
+    for (id, b) in &have {
+        if merged.books.get(id).is_some_and(BookState::is_removed) {
+            continue;
+        }
+        let name = book_blob(id, &b.format);
+        if !blobs.contains(&name) {
+            match std::fs::read(lib.book_file(id, &b.format)) {
+                Ok(bytes) => match provider.write_blob(&name, bytes).await {
+                    Ok(()) => report.books_uploaded += 1,
+                    Err(e) => problems.push(e),
+                },
+                Err(e) => problems.push(format!("Could not read {name}: {e}")),
+            }
+        }
+        if let Some(cover) = &b.cover {
+            let name = format!("cover-{cover}");
+            if !blobs.contains(&name) {
+                if let Ok(bytes) = std::fs::read(lib.root.join("covers").join(cover)) {
+                    if let Err(e) = provider.write_blob(&name, bytes).await {
+                        problems.push(e);
+                    }
+                }
+            }
+        }
+    }
+    for name in &blobs {
+        let id = name.split_once('-').and_then(|(_, rest)| rest.split('.').next()).unwrap_or("");
+        if merged.books.get(id).is_some_and(BookState::is_removed) {
+            if let Err(e) = provider.delete_blob(name).await {
+                problems.push(e);
+            }
+        }
+    }
+
+    if !problems.is_empty() {
+        let more = if problems.len() > 1 { format!(" (and {} more problems)", problems.len() - 1) } else { String::new() };
+        return Err(format!("Synced, but: {}{more}", problems[0]));
+    }
+    Ok(report)
 }
 
 // ----- commands ---------------------------------------------------------------
@@ -420,7 +567,7 @@ mod tests {
 
     /// A provider that keeps the document in memory.
     #[derive(Default)]
-    struct Memory(Mutex<Option<Vec<u8>>>);
+    struct Memory(Mutex<Option<Vec<u8>>>, Mutex<BTreeMap<String, Vec<u8>>>);
 
     #[async_trait]
     impl Provider for Memory {
@@ -429,6 +576,20 @@ mod tests {
         }
         async fn write(&self, data: Vec<u8>) -> Result<(), String> {
             *self.0.lock().unwrap() = Some(data);
+            Ok(())
+        }
+        async fn list_blobs(&self) -> Result<Vec<String>, String> {
+            Ok(self.1.lock().unwrap().keys().cloned().collect())
+        }
+        async fn read_blob(&self, name: &str) -> Result<Vec<u8>, String> {
+            self.1.lock().unwrap().get(name).cloned().ok_or_else(|| "missing".into())
+        }
+        async fn write_blob(&self, name: &str, data: Vec<u8>) -> Result<(), String> {
+            self.1.lock().unwrap().insert(name.into(), data);
+            Ok(())
+        }
+        async fn delete_blob(&self, name: &str) -> Result<(), String> {
+            self.1.lock().unwrap().remove(name);
             Ok(())
         }
     }
@@ -440,6 +601,7 @@ mod tests {
     }
 
     fn add_book(lib: &Library, id: &str) {
+        std::fs::write(lib.book_file(id, "epub"), format!("contents of {id}")).unwrap();
         lib.db
             .lock()
             .unwrap()
@@ -506,6 +668,46 @@ mod tests {
         // A second sync with nothing new uploads nothing.
         let report = block_on(run(&b, &cloud)).unwrap();
         assert!(!report.uploaded);
+    }
+
+    fn book_ids(lib: &Library) -> Vec<String> {
+        let db = lib.db.lock().unwrap();
+        let mut q = db.prepare("SELECT id FROM books ORDER BY id").unwrap();
+        q.query_map([], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect()
+    }
+
+    #[test]
+    fn books_travel_between_devices_and_removals_follow() {
+        let (a, b, cloud) = (device("books-a"), device("books-b"), Memory::default());
+        add_book(&a, "novel");
+        block_on(async {
+            let r = run(&a, &cloud).await.unwrap();
+            assert_eq!(r.books_uploaded, 1);
+            let r = run(&b, &cloud).await.unwrap();
+            assert_eq!(r.books_downloaded, 1);
+        });
+        assert_eq!(book_ids(&b), ["novel"]);
+        assert_eq!(std::fs::read_to_string(b.book_file("novel", "epub")).unwrap(), "contents of novel");
+
+        // Removed on B: gone from A and from the cloud after both sync.
+        b.remove("novel").unwrap();
+        block_on(async {
+            run(&b, &cloud).await.unwrap();
+            let r = run(&a, &cloud).await.unwrap();
+            assert_eq!(r.books_removed, 1);
+        });
+        assert!(book_ids(&a).is_empty());
+        assert!(cloud.1.lock().unwrap().is_empty());
+
+        // Added again on A: it comes back to B.
+        add_book(&a, "novel");
+        a.db.lock().unwrap().execute("UPDATE books SET added_at = ?1", [now() + 10]).unwrap();
+        a.db.lock().unwrap().execute("DELETE FROM tombstones WHERE kind = 'book'", []).unwrap();
+        block_on(async {
+            run(&a, &cloud).await.unwrap();
+            run(&b, &cloud).await.unwrap();
+        });
+        assert_eq!(book_ids(&b), ["novel"]);
     }
 
     #[test]
