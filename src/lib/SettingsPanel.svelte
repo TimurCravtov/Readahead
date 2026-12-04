@@ -1,0 +1,173 @@
+<script lang="ts">
+  import {
+    settings,
+    updateSettings,
+    THEMES,
+    FONTS,
+    LAYOUTS,
+    FONT_SIZE_MIN,
+    FONT_SIZE_MAX,
+    MARGIN_MIN,
+    MARGIN_MAX,
+    type LayoutName,
+  } from './settings.svelte'
+  import Icon, { type IconName } from './Icon.svelte'
+
+  /** Fixed-layout books (comics) have no text to reflow, so only the theme applies. */
+  let { fixedLayout = false }: { fixedLayout?: boolean } = $props()
+
+  const layoutIcon: Record<LayoutName, IconName> = {
+    scroll: 'layoutScroll',
+    single: 'layoutSingle',
+    double: 'layoutDouble',
+  }
+</script>
+
+<div class="panel" role="dialog" aria-label="Appearance">
+  <section>
+    <h3>Theme</h3>
+    <div class="themes">
+      {#each THEMES as t}
+        <button
+          class="theme"
+          class:active={settings.theme === t.id}
+          onclick={() => updateSettings({ theme: t.id })}
+          aria-pressed={settings.theme === t.id}
+        >
+          <span class="swatch" style="background: {t.bg}; color: {t.fg}">Aa</span>
+          <span class="name">{t.label}</span>
+        </button>
+      {/each}
+    </div>
+  </section>
+
+  {#if !fixedLayout}
+    <section>
+      <h3>Font</h3>
+      <div class="fonts">
+        {#each FONTS as f}
+          <button
+            class="font"
+            class:active={settings.font === f.id}
+            style={f.stack ? `font-family: ${f.stack}` : ''}
+            onclick={() => updateSettings({ font: f.id })}
+            aria-pressed={settings.font === f.id}
+          >
+            {f.label}
+            {#if settings.font === f.id}<Icon name="check" size={14} />{/if}
+          </button>
+        {/each}
+      </div>
+
+      <div class="size">
+        <button
+          aria-label="Smaller text"
+          disabled={settings.fontSize <= FONT_SIZE_MIN}
+          onclick={() => updateSettings({ fontSize: settings.fontSize - 1 })}
+        >
+          <Icon name="minus" size={16} />
+        </button>
+        <input
+          type="range"
+          min={FONT_SIZE_MIN}
+          max={FONT_SIZE_MAX}
+          step="1"
+          value={settings.fontSize}
+          aria-label="Text size"
+          oninput={(e) => updateSettings({ fontSize: +e.currentTarget.value })}
+        />
+        <button
+          aria-label="Larger text"
+          disabled={settings.fontSize >= FONT_SIZE_MAX}
+          onclick={() => updateSettings({ fontSize: settings.fontSize + 1 })}
+        >
+          <Icon name="plus" size={16} />
+        </button>
+        <span class="px">{settings.fontSize} px</span>
+      </div>
+    </section>
+
+    <section>
+      <h3>Layout</h3>
+      <div class="layouts">
+        {#each LAYOUTS as l}
+          <button
+            class="layout"
+            class:active={settings.layout === l.id}
+            onclick={() => updateSettings({ layout: l.id })}
+            aria-pressed={settings.layout === l.id}
+          >
+            <Icon name={layoutIcon[l.id]} size={22} />
+            <span>{l.label}</span>
+          </button>
+        {/each}
+      </div>
+    </section>
+
+    <section>
+      <h3>Margins</h3>
+      <div class="margins">
+        <span>Small</span>
+        <input
+          type="range"
+          min={MARGIN_MIN}
+          max={MARGIN_MAX}
+          step="1"
+          value={settings.margin}
+          aria-label="Page margins"
+          oninput={(e) => updateSettings({ margin: +e.currentTarget.value })}
+        />
+        <span>Large</span>
+      </div>
+    </section>
+  {/if}
+</div>
+
+<style>
+  .panel {
+    position: absolute; right: 0.75rem; bottom: calc(100% + 0.5rem); width: 300px;
+    max-height: calc(100vh - 140px); overflow-y: auto;
+    display: flex; flex-direction: column; gap: 1rem; padding: 0.9rem;
+    border-radius: 14px; background: var(--bg);
+    border: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
+    box-shadow: 0 14px 40px rgb(0 0 0 / 0.22);
+    color: var(--fg); font-size: 0.85rem; text-align: left;
+  }
+  h3 { margin: 0 0 0.5rem; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  button { border: 1px solid transparent; }
+
+  .themes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem; }
+  .theme { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.3rem 0; border-radius: 10px; background: transparent; font-size: 0.72rem; }
+  .swatch {
+    display: grid; place-items: center; width: 100%; height: 38px; border-radius: 8px; font-family: Georgia, serif; font-size: 1rem;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--muted) 35%, transparent);
+  }
+  .theme.active { border-color: var(--accent); color: var(--accent); }
+  .theme:hover { color: var(--accent); }
+
+  .fonts { display: flex; flex-direction: column; gap: 0.1rem; margin-bottom: 0.7rem; }
+  .font {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0.45rem 0.6rem; border-radius: 8px; text-align: left; font-size: 0.9rem;
+  }
+  .font:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
+  .font.active { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+
+  .size { display: flex; align-items: center; gap: 0.5rem; }
+  .size button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 8px; flex-shrink: 0; }
+  .size button:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
+  .size button:disabled { opacity: 0.35; cursor: default; }
+  .size input { flex: 1; min-width: 0; accent-color: var(--accent); }
+  .px { width: 3.2em; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  .margins { display: flex; align-items: center; gap: 0.6rem; color: var(--muted); font-size: 0.75rem; }
+  .margins input { flex: 1; min-width: 0; accent-color: var(--accent); }
+
+  .layouts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; }
+  .layout {
+    display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.55rem 0.2rem;
+    border-radius: 10px; font-size: 0.75rem; background: color-mix(in srgb, var(--fg) 5%, transparent);
+  }
+  .layout:hover { color: var(--accent); }
+  .layout.active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+</style>

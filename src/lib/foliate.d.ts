@@ -36,6 +36,9 @@ export interface FoliateView extends HTMLElement {
   isFixedLayout: boolean
   renderer: HTMLElement & {
     atEnd?: boolean
+    scrolled?: boolean
+    /** Re-run the layout after changing an attribute that doesn't do so itself. */
+    render?(): void
     /** Jump to a section; a numeric `anchor` is a 0..1 position inside it. */
     goTo(target: { index: number; anchor?: number }): Promise<void>
     page?: number
@@ -45,6 +48,8 @@ export interface FoliateView extends HTMLElement {
   open(file: File | string): Promise<void>
   init(opts: { lastLocation?: string | null; showTextStart?: boolean }): Promise<void>
   goTo(target: string | number): Promise<void>
+  goToFraction(fraction: number): Promise<void>
+  getSectionFractions(): number[]
   resolveNavigation(target: string | number): { index?: number } | null
   prev(): Promise<void>
   next(): Promise<void>

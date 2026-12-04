@@ -128,6 +128,8 @@ interface Renderer {
   page?: number
   pages?: number
   atEnd?: boolean
+  /** True in infinite-scroll mode, where there are no screens to count. */
+  scrolled?: boolean
 }
 
 /**
@@ -141,6 +143,13 @@ export function pageInfoFrom(
   screens: ScreenPages | null,
 ): PageInfo | null {
   if (isFixedLayout) return detail.section ?? null
+  if (renderer.scrolled) {
+    // Infinite scroll has no screens: fall back to foliate's fixed-size
+    // locations (about 1500 characters each), like Readest does.
+    const loc = detail.location
+    if (!loc || loc.total <= 0) return null
+    return { current: Math.min(loc.current, loc.total - 1), next: loc.next, total: loc.total }
+  }
   const spine = detail.section?.current
   if (spine == null || !screens || renderer.page == null || renderer.pages == null) return null
   // Upstream foliate pads every chapter with one blank screen on each side.

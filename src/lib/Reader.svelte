@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import '../../vendor/foliate-js/view.js'
   import type { FoliateView, FoliateRelocate, PageInfo, TocItem } from './foliate'
   import { ScreenPages, pageInfoFrom, formatPage, formatPercent } from './pageinfo'
@@ -8,6 +8,8 @@
   import TitleBar from './TitleBar.svelte'
   import Icon from './Icon.svelte'
   import ProgressBar from './ProgressBar.svelte'
+  import SettingsPanel from './SettingsPanel.svelte'
+  import { settings, marginValues, type ReaderSettings } from './settings.svelte'
 
   let { book, onBack }: { book: Book; onBack: () => void } = $props()
 
@@ -17,6 +19,9 @@
   let chapter = $state('')
   let page = $state<PageInfo | null>(null)
   let error = $state('')
+  let settingsOpen = $state(false)
+  /** Comics and other fixed-layout books can't change font or layout. */
+  let fixedLayout = $state(false)
 
   // Progress is saved at most once a second, and once more on the way out.
   let pending: Parameters<typeof saveProgress>[1] | null = null
@@ -48,7 +53,7 @@
 
   function armHide() {
     clearTimeout(hideTimer)
-    if (hovering || scrub !== null) return
+    if (hovering || scrub !== null || settingsOpen) return
     hideTimer = setTimeout(() => (controlsVisible = false), HIDE_AFTER_MS)
   }
   function showControls() {
@@ -58,6 +63,11 @@
   function hideControls() {
     clearTimeout(hideTimer)
     controlsVisible = false
+  }
+
+  function closeSettings() {
+    settingsOpen = false
+    armHide()
   }
 
   /** Pointer position in window coordinates, whether it came from the page or its iframe. */
@@ -70,6 +80,11 @@
 
   /** Left quarter: previous page. Right quarter: next page. Middle: show or hide controls. */
   function onZoneClick(x: number) {
+    // A click on the page just closes the settings panel.
+    if (settingsOpen) {
+      closeSettings()
+      return
+    }
     const r = stage.getBoundingClientRect()
     const f = (x - r.left) / r.width
     if (f < 0.25) view?.goLeft()
@@ -90,12 +105,17 @@
     const p = page // re-measure whenever the page info (and so the chapter sizes) changes
     const v = view
     if (!p || !v || !screens || v.isFixedLayout || p.total < 3) return []
+    const scrolled = v.renderer.scrolled
+    const fractions = scrolled ? v.getSectionFractions() : []
     const found = new Set<number>()
     for (const href of flattenToc(v.book.toc)) {
       const index = v.resolveNavigation(href)?.index
       if (typeof index !== 'number') continue
-      const start = screens.startOf(index)
-      if (start != null && start > 0 && start < p.total - 1) found.add(start / (p.total - 1))
+      // Scrolling has no screens: a chapter's place is its share of the book's text.
+      const at = scrolled
+        ? fractions[index]
+        : (screens.startOf(index) ?? NaN) / (p.total - 1)
+      if (at !== undefined && at > 0 && at < 1) found.add(at)
     }
     return [...found].sort((a, b) => a - b)
   })
@@ -112,6 +132,10 @@
     const target = Math.round(f * Math.max(0, page.total - 1))
     if (v.isFixedLayout) {
       await v.goTo(target)
+      return
+    }
+    if (v.renderer.scrolled) {
+      await v.goToFraction(f)
       return
     }
     const where = screens?.locate(target)
@@ -158,13 +182,60 @@
   }
 
   function onResize() {
-    // Screen counts depend on the layout: remeasure everything.
+    relayout()
+  }
+
+  /** Screen counts depend on the layout: remeasure everything. */
+  function relayout() {
     screens?.reset()
     if (lastDetail) settle(lastDetail)
   }
 
+  /** Push the theme, font and layout settings into the open book. */
+  function applySettings(s: ReaderSettings) {
+    const r = view?.renderer
+    if (!view || !r) return
+    r.setStyles?.(bookCSS(s))
+    if (view.isFixedLayout) return
+    const flow = s.layout === 'scroll' ? 'scrolled' : 'paginated'
+    const columns = s.layout === 'double' ? '2' : '1'
+    const m = marginValues(s.margin)
+    const wanted: Record<string, string> = {
+      'max-column-count': columns,
+      gap: m.gap,
+      margin: m.margin,
+      'max-inline-size': m.maxInlineSize,
+    }
+    // Most of these only set a CSS variable, so the layout must be re-run by hand.
+    let needsRender = false
+    for (const [name, value] of Object.entries(wanted)) {
+      if (r.getAttribute(name) !== value) {
+        r.setAttribute(name, value)
+        needsRender = true
+      }
+    }
+    if ((r.getAttribute('flow') ?? 'paginated') !== flow) r.setAttribute('flow', flow) // re-renders by itself
+    else if (needsRender) r.render?.()
+  }
+
+  // Re-apply whenever a setting changes (the settings panel, or the saved
+  // preferences on first load). The book's page counts are stale after that.
+  $effect(() => {
+    const s = {
+      theme: settings.theme,
+      font: settings.font,
+      fontSize: settings.fontSize,
+      layout: settings.layout,
+      margin: settings.margin,
+    }
+    untrack(() => {
+      applySettings(s)
+      relayout()
+    })
+  })
+
   onMount(() => {
-    const offTheme = onThemeChange(() => view?.renderer.setStyles?.(bookCSS()))
+    const offTheme = onThemeChange(() => view?.renderer.setStyles?.(bookCSS(settings)))
     open().catch((e) => (error = String(e)))
     return () => {
       offTheme()
@@ -209,14 +280,23 @@
       })
     })
     await v.open(file)
-    v.renderer.setStyles?.(bookCSS())
+    fixedLayout = v.isFixedLayout
+    applySettings(settings)
     screens = new ScreenPages(v.book.sections)
     await v.init({ lastLocation: book.location, showTextStart: !book.location })
   }
 
   function onKey(e: KeyboardEvent) {
     if (e.ctrlKey || e.metaKey || e.altKey) return
-    if (e.key === 'Escape') return onBack()
+    // Let the settings panel's own controls (text size slider, buttons) keep their keys.
+    const target = e.target as Element | null
+    if (target?.closest?.('input, select, textarea')) return
+    if (e.key === ' ' && target?.closest?.('button')) return
+    if (e.key === 'Escape') {
+      if (settingsOpen) closeSettings()
+      else onBack()
+      return
+    }
     if (!view) return
     if (e.key === 'ArrowRight' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey)) {
       e.preventDefault()
@@ -287,12 +367,27 @@
       <span class="chapter">{chapter}</span>
       <span class="num">{formatPage(previewPage ?? page)}</span>
       <span class="num pct">{formatPercent(previewPage ?? page)}</span>
+      <button
+        class="aa"
+        class:active={settingsOpen}
+        aria-label="Appearance: theme, font and layout"
+        aria-expanded={settingsOpen}
+        title="Theme, font and layout"
+        onclick={() => {
+          settingsOpen = !settingsOpen
+          armHide()
+        }}
+      >
+        <Icon name="font" size={18} />
+      </button>
     </div>
+    {#if settingsOpen}<SettingsPanel {fixedLayout} />{/if}
   </div>
 </div>
 
 <style>
-  .stage { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
+  /* overflow: hidden keeps the off-screen controls from making the page scrollable. */
+  .stage { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; overflow: hidden; }
   .reader { flex: 1; min-height: 0; position: relative; }
   .host { position: absolute; inset: 0; }
   footer { display: flex; align-items: center; gap: 1rem; padding: 0.3rem 1rem; font-size: 0.8rem; color: var(--muted); }
@@ -315,4 +410,9 @@
   }
   .controls.visible { opacity: 1; transform: none; pointer-events: auto; }
   .labels { display: flex; align-items: center; gap: 1rem; font-size: 0.8rem; color: var(--muted); }
+  .aa {
+    display: grid; place-items: center; width: 30px; height: 26px; padding: 0; margin: -2px -6px -2px 0;
+    border: none; border-radius: 8px; color: var(--fg);
+  }
+  .aa:hover, .aa.active { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
 </style>

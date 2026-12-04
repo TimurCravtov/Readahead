@@ -1,25 +1,46 @@
+import { FONTS, type ReaderSettings } from './settings.svelte'
+
+/** True if a #rrggbb color is dark (perceived brightness below half). */
+function isDark(hex: string): boolean {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex)
+  if (!m) return false
+  const [r, g, b] = [m[1]!, m[2]!, m[3]!].map((x) => parseInt(x, 16))
+  return (0.299 * r! + 0.587 * g! + 0.114 * b!) / 255 < 0.5
+}
+
 /**
- * CSS injected into the book's iframes so pages use the app's colors.
+ * CSS injected into the book's iframes so pages use the app's colors and the
+ * reader's font settings.
  *
  * Colors are read from the app's CSS variables (src/style.css) so the book
- * always matches the current light/dark theme. Books often hard-code a white
- * page and black text, so the overrides are !important. Images and SVGs keep
- * their own colors.
+ * always matches the current theme. Books often hard-code a white page and
+ * black text, so the overrides are !important. Images and SVGs keep their
+ * own colors.
  */
-export function bookCSS(): string {
+export function bookCSS(s: Pick<ReaderSettings, 'font' | 'fontSize'>): string {
   const root = getComputedStyle(document.documentElement)
   const bg = root.getPropertyValue('--bg').trim()
   const fg = root.getPropertyValue('--fg').trim()
   const accent = root.getPropertyValue('--accent').trim()
-  const dark = matchMedia('(prefers-color-scheme: dark)').matches
+  const stack = FONTS.find((f) => f.id === s.font)?.stack
 
   return `
     html {
-      color-scheme: ${dark ? 'dark' : 'light'};
+      color-scheme: ${isDark(bg) ? 'dark' : 'light'};
+      font-size: ${s.fontSize}px !important;
     }
     html, body {
       background: ${bg} !important;
       color: ${fg} !important;
+    }
+    body { font-size: 1rem !important; }
+    ${
+      stack
+        ? `/* Keep code in its own font; everything else uses the chosen one. */
+    body, body *:not(pre):not(code):not(kbd):not(samp):not(tt) {
+      font-family: ${stack} !important;
+    }`
+        : ''
     }
     /* Text elements inherit the page color instead of the book's hard-coded one. */
     body *:not(img):not(svg):not(svg *):not(video) {
