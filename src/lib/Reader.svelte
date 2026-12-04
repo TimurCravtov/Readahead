@@ -422,15 +422,39 @@
   // page by itself and stretches the selection to the pointer, repeating while
   // it stays there. A chapter is one document, so a selection ends at the
   // chapter's last page.
-  let drag: { doc: Document; since: number; turning: boolean; timer: ReturnType<typeof setInterval> } | null = null
+  let drag: {
+    doc: Document
+    /** Where the selection began; null when the browser is handling the selection (double click, shift+click). */
+    anchor: { node: Node; offset: number } | null
+    since: number
+    turning: boolean
+    timer: ReturnType<typeof setInterval>
+  } | null = null
   const EDGE = 36 // px from an edge that counts as "at the edge"
   const DWELL = 450 // ms before the first turn
   const REPEAT = 750 // ms between further turns
 
-  function startDrag(doc: Document) {
+  function startDrag(doc: Document, anchor: { node: Node; offset: number } | null) {
     endDrag()
     view?.renderer.pinScroll?.(true)
-    drag = { doc, since: 0, turning: false, timer: setInterval(dragTick, 80) }
+    drag = { doc, anchor, since: 0, turning: false, timer: setInterval(dragTick, 80) }
+  }
+
+  /**
+   * Take over a plain mouse-down on text so the browser never extends the
+   * selection itself: past the last line it would select to the end of the
+   * column, and painting that for a moment before correcting it flickers.
+   * Double and triple clicks, shift+click, links and scrolled layouts stay native.
+   */
+  function onSelectStart(doc: Document, ev: MouseEvent) {
+    const native = ev.detail !== 1 || ev.shiftKey || settings.layout === 'scroll' || view?.isFixedLayout
+    const interactive = (ev.target as Element | null)?.closest?.('a, button, input, select, textarea, summary, img, svg')
+    const at = !native && !interactive ? doc.caretRangeFromPoint(ev.clientX, ev.clientY) : null
+    if (!at || !caretBox(doc, at)) return startDrag(doc, null)
+    ev.preventDefault() // no native selection or text drag from here on
+    doc.defaultView?.focus() // keep keyboard shortcuts working
+    doc.getSelection()?.collapse(at.startContainer, at.startOffset)
+    startDrag(doc, { node: at.startContainer, offset: at.startOffset })
   }
 
   function endDrag() {
@@ -479,14 +503,13 @@
     return null
   }
 
-  /** Called as the pointer moves during a drag: fix the selection if the browser overshot. */
-  function keepSelectionOnText() {
+  /** Stretch the selection from where it began to the pointer (called as the pointer moves). */
+  function updateSelection() {
     const d = drag
-    if (!d || d.turning || settings.layout === 'scroll') return
-    const sel = d.doc.getSelection()
-    if (!sel || sel.isCollapsed) return
+    if (!d?.anchor || d.turning) return
     const found = textPosition(d.doc)
-    if (found && !found.exact) sel.extend(found.at.startContainer, found.at.startOffset)
+    if (!found) return
+    d.doc.getSelection()?.setBaseAndExtent(d.anchor.node, d.anchor.offset, found.at.startContainer, found.at.startOffset)
   }
 
   /** Which way the pointer is pushing, if it is at an edge: 1 forward, -1 back, 0 neither. */
@@ -508,9 +531,7 @@
     if (!d || !v || d.turning || settings.layout === 'scroll') return
     const sel = d.doc.getSelection()
     if (!sel || sel.isCollapsed) return
-    // The browser also refreshes the selection on its own timer while the
-    // pointer is held still, so keep correcting it, not just on movement.
-    keepSelectionOnText()
+    updateSelection() // also while the pointer is held still at an edge
     const dir = edgeDirection()
     const r = v.renderer
     // Only within the chapter: turning past its last page would leave the selection behind.
@@ -532,8 +553,7 @@
     }
     // The page moved under a still pointer, so the browser won't move the end
     // of the selection by itself: put it where the pointer now is.
-    const found = drag === d ? textPosition(d.doc) : null
-    if (found) sel.extend(found.at.startContainer, found.at.startOffset)
+    if (drag === d) updateSelection()
   }
 
   /** Pointer position in window coordinates, whether it came from the page or its iframe. */
@@ -787,7 +807,7 @@
       doc.addEventListener('keydown', (ev) => ev.key === 'F11' && toggleFullscreen())
       // Selecting across pages: see startDrag.
       doc.addEventListener('mousedown', (ev) => {
-        if (ev.button === 0) startDrag(doc)
+        if (ev.button === 0) onSelectStart(doc, ev)
       })
       doc.addEventListener('dragend', endDrag)
       doc.addEventListener('blur', endDrag)
@@ -814,7 +834,7 @@
         const [x, y] = toWindow(ev)
         pointer = { x, y }
         onPoint(x, y)
-        if (drag) setTimeout(keepSelectionOnText, 0)
+        if (ev.buttons === 1) updateSelection()
       })
       doc.addEventListener('click', (ev) => {
         const [px, py] = toWindow(ev)
@@ -904,7 +924,7 @@
   onmousemove={(e) => {
     if (drag) {
       pointer = { x: e.clientX, y: e.clientY } // the drag has left the book's frame
-      setTimeout(keepSelectionOnText, 0)
+      if (e.buttons === 1) updateSelection()
     }
   }}
   onmouseup={(e) => {
