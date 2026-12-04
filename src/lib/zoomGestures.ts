@@ -6,12 +6,27 @@
  * every few frames, not once per event.
  */
 
-const WHEEL_STEP = 60 // wheel delta per step (a mouse notch is 100)
+const WHEEL_STEP = 30 // wheel delta per step (a mouse notch is 100, so about 3 steps)
 const PINCH_STEP = 1.12 // finger spread ratio per step
 const BATCH_MS = 70
 
-export function attachZoom(target: Window | Document, onSteps: (steps: number) => void): () => void {
+export interface ZoomPoint {
+  x: number
+  y: number
+}
+
+/**
+ * `onSteps` also gets where the gesture was (the pointer, or between the two
+ * fingers), so the caller can zoom toward it. For a book frame, `toWindow` maps
+ * the frame's own coordinates to the window's.
+ */
+export function attachZoom(
+  target: Window | Document,
+  onSteps: (steps: number, at: ZoomPoint) => void,
+  toWindow: (x: number, y: number) => ZoomPoint = (x, y) => ({ x, y }),
+): () => void {
   let pending = 0
+  let at: ZoomPoint = { x: 0, y: 0 }
   let timer: ReturnType<typeof setTimeout> | undefined
   const push = (n: number) => {
     pending += n
@@ -19,7 +34,7 @@ export function attachZoom(target: Window | Document, onSteps: (steps: number) =
       const n = pending
       pending = 0
       timer = undefined
-      if (n) onSteps(n)
+      if (n) onSteps(n, at)
     }, BATCH_MS)
   }
 
@@ -28,6 +43,7 @@ export function attachZoom(target: Window | Document, onSteps: (steps: number) =
     const w = e as WheelEvent
     if (!w.ctrlKey) return
     w.preventDefault() // otherwise the webview zooms the whole page
+    at = toWindow(w.clientX, w.clientY)
     acc -= w.deltaY // wheel up zooms in
     const n = Math.trunc(acc / WHEEL_STEP)
     if (n) {
@@ -46,6 +62,7 @@ export function attachZoom(target: Window | Document, onSteps: (steps: number) =
     const t = (e as TouchEvent).touches
     if (t.length !== 2 || !last) return
     e.preventDefault() // no native pinch-zoom of the page
+    at = toWindow((t[0]!.clientX + t[1]!.clientX) / 2, (t[0]!.clientY + t[1]!.clientY) / 2)
     const d = spread(t)
     while (d / last >= PINCH_STEP) {
       push(1)

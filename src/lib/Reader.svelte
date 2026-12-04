@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte'
+  import { onMount, tick, untrack } from 'svelte'
   import '../../vendor/foliate-js/view.js'
   import { FootnoteHandler } from '../../vendor/foliate-js/footnotes.js'
   import { Overlayer } from '../../vendor/foliate-js/overlayer.js'
@@ -14,7 +14,7 @@
   import SettingsPanel from './SettingsPanel.svelte'
   import HighlightToolbar from './HighlightToolbar.svelte'
   import StatusClock from './StatusClock.svelte'
-  import { attachZoom } from './zoomGestures'
+  import { attachZoom, type ZoomPoint } from './zoomGestures'
   import TocPanel from './TocPanel.svelte'
   import AnnotationsPanel, { type PanelTab, type SearchGroup } from './AnnotationsPanel.svelte'
   import { deleteBookmark, listBookmarks, renameBookmark, saveBookmark, type Bookmark } from './bookmarks'
@@ -751,26 +751,97 @@
 
   // Zoom: Ctrl + wheel, trackpad pinch, touch pinch and Ctrl + / - / 0. Text
   // books change the font size; fixed pages (PDF, comics) change the page scale.
+  // Either way the zoom is toward the pointer: the text (or the spot of the page)
+  // under it stays under it.
   let pageZoom: number | null = null // null: fit the page
-  const ZOOM_STEP = 1.12
+  const ZOOM_STEP = 1.06
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+  // One zoom at a time: each waits for the previous layout to settle.
+  let zoomChain: Promise<unknown> = Promise.resolve()
 
-  function zoomSteps(steps: number) {
-    const r = view?.renderer
-    if (!r) return
-    if (view?.isFixedLayout) {
-      pageZoom = Math.min(5, Math.max(0.3, (pageZoom ?? 1) * ZOOM_STEP ** steps))
-      r.setAttribute('zoom', String(pageZoom))
-    } else {
-      updateSettings({ fontSize: settings.fontSize + steps })
-    }
+  function zoomSteps(steps: number, at?: ZoomPoint) {
+    zoomChain = zoomChain.then(() => doZoom(steps, at)).catch(console.error)
   }
 
   function resetZoom() {
-    if (view?.isFixedLayout) {
-      pageZoom = null
-      view.renderer.setAttribute('zoom', 'fit-page')
-    } else {
-      updateSettings({ fontSize: DEFAULT_FONT_SIZE })
+    zoomChain = zoomChain
+      .then(async () => {
+        const v = view
+        if (!v) return
+        if (v.isFixedLayout) {
+          pageZoom = null
+          v.renderer.setAttribute('zoom', 'fit-page')
+        } else {
+          await zoomText(v, DEFAULT_FONT_SIZE - settings.fontSize, centre())
+        }
+      })
+      .catch(console.error)
+  }
+
+  /** The middle of the reading area, for zooming with the keyboard. */
+  function centre(): ZoomPoint {
+    const r = stage.getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  }
+
+  async function doZoom(steps: number, at: ZoomPoint = centre()) {
+    const v = view
+    if (!v) return
+    if (v.isFixedLayout) await zoomPage(v, steps, at)
+    else await zoomText(v, steps, at)
+  }
+
+  /** The text under a window point, as a range in its book frame. */
+  function textAt(v: FoliateView, at: ZoomPoint): { doc: Document; range: Range } | null {
+    for (const { doc } of v.renderer.getContents?.() ?? []) {
+      const f = doc.defaultView?.frameElement?.getBoundingClientRect()
+      const range = doc.caretRangeFromPoint(at.x - (f?.left ?? 0), at.y - (f?.top ?? 0))
+      if (range && caretBox(doc, range)) return { doc, range }
+    }
+    return null
+  }
+
+  async function zoomText(v: FoliateView, steps: number, at: ZoomPoint) {
+    const anchor = textAt(v, at)
+    updateSettings({ fontSize: settings.fontSize + steps })
+    await tick()
+    await sleep(180) // the new size is applied, then the book re-lays itself out
+    if (!anchor || view !== v) return
+    const r = v.renderer
+    // Bring the page that now holds that text into view...
+    await r.scrollToAnchor?.(anchor.range)
+    // ...and in a scrolling layout, put the text back under the pointer.
+    if (r.scrolled) {
+      const box = caretBox(anchor.doc, anchor.range)
+      const f = anchor.doc.defaultView?.frameElement?.getBoundingClientRect()
+      if (box) r.scrollBy?.(0, box.top + (f?.top ?? 0) - at.y)
+    }
+  }
+
+  /** On-screen box of the page being shown. */
+  function pageBox(v: FoliateView): DOMRect | null {
+    for (const { doc } of v.renderer.getContents?.() ?? []) {
+      const rect = doc.defaultView?.frameElement?.getBoundingClientRect()
+      if (rect && rect.width > 0) return rect
+    }
+    return null
+  }
+
+  async function zoomPage(v: FoliateView, steps: number, at: ZoomPoint) {
+    const r = v.renderer
+    // The scale the page has now (pdf.js records it on the page): zoom starts from what you see.
+    const doc = r.getContents?.()[0]?.doc
+    const shown = parseFloat(doc?.documentElement.style.getPropertyValue('--scale-factor') ?? '') / devicePixelRatio
+    const before = pageBox(v)
+    const spot = before && { u: (at.x - before.left) / before.width, v: (at.y - before.top) / before.height }
+    pageZoom = Math.min(6, Math.max(0.3, (pageZoom ?? (shown || 1)) * ZOOM_STEP ** steps))
+    r.setAttribute('zoom', String(pageZoom))
+    await sleep(60)
+    // The page grew or shrank around its own corner; scroll so the same spot is under the pointer.
+    const after = pageBox(v)
+    if (spot && after) {
+      r.scrollLeft += after.left + spot.u * after.width - at.x
+      r.scrollTop += after.top + spot.v * after.height - at.y
     }
   }
 
@@ -852,7 +923,11 @@
     v.addEventListener('load', (e) => {
       const { doc, index } = (e as CustomEvent<{ doc: Document; index: number }>).detail
       doc.addEventListener('keydown', onKey)
-      attachZoom(doc, zoomSteps) // events inside the book's frame don't reach the window
+      // Events inside the book's frame don't reach the window; its coordinates are the frame's own.
+      attachZoom(doc, zoomSteps, (x, y) => {
+        const f = doc.defaultView?.frameElement?.getBoundingClientRect()
+        return { x: x + (f?.left ?? 0), y: y + (f?.top ?? 0) }
+      })
       doc.addEventListener('keydown', (ev) => ev.key === 'F11' && toggleFullscreen())
       // Selecting across pages: see startDrag.
       doc.addEventListener('mousedown', (ev) => {
