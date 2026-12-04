@@ -3,7 +3,15 @@
   import { open } from '@tauri-apps/plugin-dialog'
   import '../vendor/foliate-js/view.js'
   import type { FoliateView, FoliateRelocate, PageInfo } from './lib/foliate'
-  import { pageInfoFrom, formatPage, formatPercent } from './lib/pageinfo'
+  import { ScreenPages, pageInfoFrom, formatPage, formatPercent } from './lib/pageinfo'
+  import TitleBar from './lib/TitleBar.svelte'
+  import Icon from './lib/Icon.svelte'
+  import { bookCSS, onThemeChange } from './lib/bookStyles'
+
+  let screens: ScreenPages | null = null
+
+  // Re-color the open book when the OS switches light/dark.
+  $effect(() => onThemeChange(() => view?.renderer.setStyles?.(bookCSS())))
 
   let host = $state<HTMLDivElement>()
   let view = $state<FoliateView | null>(null)
@@ -42,10 +50,12 @@
       const detail = (e as CustomEvent<FoliateRelocate>).detail
       // Readest also skips late relocates that carry no location.
       if (!detail.location && !v.isFixedLayout) return
-      page = pageInfoFrom(detail, v.isFixedLayout, v.renderer.atEnd ?? false)
+      page = pageInfoFrom(detail, v.isFixedLayout, v.renderer, screens)
       chapter = detail.tocItem?.label ?? ''
     })
     await view.open(file)
+    view.renderer.setStyles?.(bookCSS())
+    screens = new ScreenPages(view.book.sections)
     const t = view.book.metadata?.title
     title = typeof t === 'string' ? t : Object.values(t ?? {})[0] ?? file.name
     await view.init({ showTextStart: true })
@@ -58,14 +68,18 @@
   }
 </script>
 
-<svelte:window onkeydown={onKey} />
+<!-- Screen counts depend on the layout; remeasure after a resize. -->
+<svelte:window onkeydown={onKey} onresize={() => screens?.reset()} />
 
 <main>
-  <header>
-    <strong>Readiohead</strong>
-    <span class="title">{title}</span>
-    <button onclick={pickBook}>Open book…</button>
-  </header>
+  <TitleBar {title}>
+    {#snippet actions()}
+      <button class="open" onclick={pickBook} title="Open book">
+        <Icon name="book" />
+        <span>Open</span>
+      </button>
+    {/snippet}
+  </TitleBar>
   {#if error}<p class="error">{error}</p>{/if}
   <div class="reader">
     <div class="host" bind:this={host}></div>
@@ -82,8 +96,12 @@
 
 <style>
   main { display: flex; flex-direction: column; height: 100%; }
-  header { display: flex; align-items: center; gap: 1rem; padding: 0.5rem 1rem; border-bottom: 1px solid color-mix(in srgb, var(--muted) 35%, transparent); }
-  .title { flex: 1; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .open {
+    display: flex; align-items: center; gap: 0.4rem;
+    height: 30px; padding: 0 0.7rem; font-size: 0.85rem;
+    border: none; border-radius: 8px;
+  }
+  .open:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
   footer { display: flex; align-items: center; gap: 1rem; padding: 0.3rem 1rem; font-size: 0.8rem; color: var(--muted); }
   .chapter { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .num { font-variant-numeric: tabular-nums; }

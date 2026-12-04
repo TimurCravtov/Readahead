@@ -20,7 +20,10 @@ export interface FoliateRelocate {
 }
 
 export interface FoliateView extends HTMLElement {
-  book: { metadata?: { title?: string | Record<string, string>; author?: unknown } }
+  book: {
+    metadata?: { title?: string | Record<string, string>; author?: unknown }
+    sections: { size?: number; linear?: string }[]
+  }
   isFixedLayout: boolean
   renderer: HTMLElement & {
     atEnd?: boolean
