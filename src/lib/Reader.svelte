@@ -14,6 +14,7 @@
   import SettingsPanel from './SettingsPanel.svelte'
   import HighlightToolbar from './HighlightToolbar.svelte'
   import StatusClock from './StatusClock.svelte'
+  import TocPanel from './TocPanel.svelte'
   import AnnotationsPanel, { type PanelTab, type SearchGroup } from './AnnotationsPanel.svelte'
   import { deleteBookmark, listBookmarks, renameBookmark, saveBookmark, type Bookmark } from './bookmarks'
   import {
@@ -176,6 +177,10 @@
   // a page counts as bookmarked when a bookmark falls within the text on screen.
   let bookmarks = $state<Bookmark[]>([])
   let drawer = $state<PanelTab | null>(null)
+  // The table of contents is its own panel, on the left.
+  let tocOpen = $state(false)
+  let tocHref = $state('')
+  let toc = $state<TocItem[] | null>(null)
   let here = $state<{ cfi: string } | null>(null)
 
   const byBook = <T extends { cfi: string }>(xs: T[]) =>
@@ -579,7 +584,8 @@
   /** Left quarter: previous page. Right quarter: next page. Middle: show or hide controls. */
   function onZoneClick(x: number) {
     // A click on the page just closes an open note, toolbar or the settings panel.
-    if (note || settingsOpen || toolbar || drawer) {
+    if (note || settingsOpen || toolbar || drawer || tocOpen) {
+      tocOpen = false
       closeNote()
       closeSettings()
       closeToolbar()
@@ -651,6 +657,7 @@
     if (!v) return
     page = pageInfoFrom(detail, v.isFixedLayout, v.renderer, screens)
     chapter = detail.tocItem?.label ?? ''
+    tocHref = detail.tocItem?.href ?? ''
     here = { cfi: detail.cfi }
     queueSave({
       location: detail.cfi,
@@ -865,6 +872,7 @@
     })
     await v.open(file)
     fixedLayout = v.isFixedLayout
+    toc = v.book.toc ?? null
     applySettings(settings)
     screens = new ScreenPages(v.book.sections)
     highlights = await listHighlights(book.id)
@@ -910,6 +918,7 @@
     if (e.key === ' ' && target?.closest?.('button')) return
     if (e.key === 'Escape') {
       if (toolbar) closeToolbar()
+      else if (tocOpen) tocOpen = false
       else if (drawer) drawer = null
       else if (searchQuery) clearSearch()
       else if (fullscreen.on) exitFullscreen()
@@ -954,6 +963,16 @@
     <button class="ghost" onclick={onBack} title="Back to library (Esc)">
       <Icon name="back" />
       <span>Library</span>
+    </button>
+    <button
+      class="ghost nav"
+      class:on={tocOpen}
+      aria-pressed={tocOpen}
+      onclick={() => (tocOpen = !tocOpen)}
+      title="Table of contents"
+      aria-label="Table of contents"
+    >
+      <Icon name="toc" />
     </button>
   {/snippet}
   {#snippet actions()}
@@ -1015,6 +1034,18 @@
   </div>
   {#if error}<p class="error">{error}</p>{/if}
   {#if fullscreen.on && settings.fullscreenInfo}<StatusClock />{/if}
+
+  {#if tocOpen}
+    <TocPanel
+      {toc}
+      current={tocHref}
+      onGo={(href) => {
+        tocOpen = false
+        view?.goTo(href) // recorded in the history, so Back returns here
+      }}
+      onClose={() => (tocOpen = false)}
+    />
+  {/if}
 
   {#if drawer}
     <AnnotationsPanel
