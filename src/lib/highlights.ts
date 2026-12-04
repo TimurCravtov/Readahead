@@ -25,6 +25,8 @@ export interface Highlight {
   color: HighlightColor
   style: HighlightStyle
   text: string
+  /** 0..1 through the book where the passage starts; null until worked out. */
+  progress: number | null
   createdAt: number
 }
 
@@ -33,6 +35,9 @@ export const listHighlights = (bookId: string) =>
 
 export const saveHighlight = (bookId: string, h: Omit<Highlight, 'createdAt'>) =>
   invoke<void>('save_highlight', { bookId, ...h })
+
+export const setHighlightProgress = (bookId: string, cfi: string, progress: number) =>
+  invoke<void>('set_highlight_progress', { bookId, cfi, progress })
 
 export const deleteHighlight = (bookId: string, cfi: string) =>
   invoke<void>('delete_highlight', { bookId, cfi })

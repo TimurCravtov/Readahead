@@ -40,9 +40,11 @@ pub fn run() {
             library::list_highlights,
             library::save_highlight,
             library::delete_highlight,
+            library::set_highlight_progress,
             library::list_bookmarks,
             library::save_bookmark,
             library::delete_bookmark,
+            library::rename_bookmark,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Readahead");

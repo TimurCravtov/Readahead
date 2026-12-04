@@ -95,6 +95,8 @@ pub struct Highlight {
     /// "highlight" (filled) or "underline".
     style: String,
     text: String,
+    /// 0..1 through the book where the passage starts; None until it has been worked out.
+    progress: Option<f64>,
     created_at: i64,
 }
 
@@ -103,6 +105,8 @@ pub struct Highlight {
 #[serde(rename_all = "camelCase")]
 pub struct Bookmark {
     cfi: String,
+    /// The bookmark's name; starts as the chapter title and can be renamed.
+    name: String,
     section: i64,
     /// Chapter title at the time, for display.
     label: String,
@@ -119,6 +123,19 @@ pub struct ImportResult {
     book: Book,
     /// False when the file was already in the library.
     is_new: bool,
+}
+
+/// Add a column to an existing table if it isn't there yet.
+fn add_column(db: &Connection, table: &str, column: &str, definition: &str) {
+    let exists = db
+        .prepare(&format!("SELECT 1 FROM pragma_table_info('{table}') WHERE name = ?1"))
+        .and_then(|mut s| s.exists([column]))
+        .unwrap_or(false);
+    if !exists {
+        if let Err(e) = db.execute(&format!("ALTER TABLE {table} ADD COLUMN {column} {definition}"), []) {
+            eprintln!("Could not add {table}.{column}: {e}");
+        }
+    }
 }
 
 fn now() -> i64 {
@@ -143,6 +160,9 @@ impl Library {
         let db = Connection::open(root.join("library.db"))?;
         db.execute_batch("PRAGMA journal_mode = WAL;")?;
         db.execute_batch(SCHEMA)?;
+        // Columns added after the first release; older databases get them here.
+        add_column(&db, "highlights", "progress", "REAL");
+        add_column(&db, "bookmarks", "name", "TEXT NOT NULL DEFAULT ''");
         Ok(Self { db: Mutex::new(db), root })
     }
 
@@ -312,7 +332,7 @@ pub async fn list_highlights(lib: State<'_, Library>, book_id: String) -> Result
     let db = lib.db.lock().map_err(err)?;
     let mut stmt = db
         .prepare(
-            "SELECT cfi, section, color, style, text, created_at FROM highlights
+            "SELECT cfi, section, color, style, text, progress, created_at FROM highlights
              WHERE book_id = ?1 ORDER BY created_at",
         )
         .map_err(err)?;
@@ -324,7 +344,8 @@ pub async fn list_highlights(lib: State<'_, Library>, book_id: String) -> Result
                 color: r.get(2)?,
                 style: r.get(3)?,
                 text: r.get(4)?,
-                created_at: r.get(5)?,
+                progress: r.get(5)?,
+                created_at: r.get(6)?,
             })
         })
         .map_err(err)?
@@ -343,13 +364,31 @@ pub async fn save_highlight(
     color: String,
     style: String,
     text: String,
+    progress: Option<f64>,
 ) -> Result<(), String> {
     let db = lib.db.lock().map_err(err)?;
     db.execute(
-        "INSERT INTO highlights (book_id, cfi, section, color, style, text, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+        "INSERT INTO highlights (book_id, cfi, section, color, style, text, progress, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
          ON CONFLICT(book_id, cfi) DO UPDATE SET color = excluded.color, style = excluded.style",
-        params![book_id, cfi, section, color, style, text, now()],
+        params![book_id, cfi, section, color, style, text, progress.map(|p| p.clamp(0.0, 1.0)), now()],
+    )
+    .map_err(err)?;
+    Ok(())
+}
+
+/// Record where in the book a highlight is (for highlights saved before this was tracked).
+#[tauri::command]
+pub async fn set_highlight_progress(
+    lib: State<'_, Library>,
+    book_id: String,
+    cfi: String,
+    progress: f64,
+) -> Result<(), String> {
+    let db = lib.db.lock().map_err(err)?;
+    db.execute(
+        "UPDATE highlights SET progress = ?3 WHERE book_id = ?1 AND cfi = ?2",
+        params![book_id, cfi, progress.clamp(0.0, 1.0)],
     )
     .map_err(err)?;
     Ok(())
@@ -371,7 +410,7 @@ pub async fn list_bookmarks(lib: State<'_, Library>, book_id: String) -> Result<
     let db = lib.db.lock().map_err(err)?;
     let mut stmt = db
         .prepare(
-            "SELECT cfi, section, label, excerpt, progress, created_at FROM bookmarks
+            "SELECT cfi, name, section, label, excerpt, progress, created_at FROM bookmarks
              WHERE book_id = ?1 ORDER BY created_at",
         )
         .map_err(err)?;
@@ -379,11 +418,12 @@ pub async fn list_bookmarks(lib: State<'_, Library>, book_id: String) -> Result<
         .query_map([&book_id], |r| {
             Ok(Bookmark {
                 cfi: r.get(0)?,
-                section: r.get(1)?,
-                label: r.get(2)?,
-                excerpt: r.get(3)?,
-                progress: r.get(4)?,
-                created_at: r.get(5)?,
+                name: r.get(1)?,
+                section: r.get(2)?,
+                label: r.get(3)?,
+                excerpt: r.get(4)?,
+                progress: r.get(5)?,
+                created_at: r.get(6)?,
             })
         })
         .map_err(err)?
@@ -397,6 +437,7 @@ pub async fn save_bookmark(
     lib: State<'_, Library>,
     book_id: String,
     cfi: String,
+    name: String,
     section: i64,
     label: String,
     excerpt: String,
@@ -404,9 +445,25 @@ pub async fn save_bookmark(
 ) -> Result<(), String> {
     let db = lib.db.lock().map_err(err)?;
     db.execute(
-        "INSERT OR REPLACE INTO bookmarks (book_id, cfi, section, label, excerpt, progress, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-        params![book_id, cfi, section, label, excerpt, progress.clamp(0.0, 1.0), now()],
+        "INSERT OR REPLACE INTO bookmarks (book_id, cfi, name, section, label, excerpt, progress, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        params![book_id, cfi, name, section, label, excerpt, progress.clamp(0.0, 1.0), now()],
+    )
+    .map_err(err)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn rename_bookmark(
+    lib: State<'_, Library>,
+    book_id: String,
+    cfi: String,
+    name: String,
+) -> Result<(), String> {
+    let db = lib.db.lock().map_err(err)?;
+    db.execute(
+        "UPDATE bookmarks SET name = ?3 WHERE book_id = ?1 AND cfi = ?2",
+        params![book_id, cfi, name],
     )
     .map_err(err)?;
     Ok(())
