@@ -8,7 +8,7 @@
 //! A provider only has to store one small JSON file, so adding another service
 //! (WebDAV, Dropbox, ...) means implementing `Provider` and teaching `provider()`
 //! about it. Two exist: a plain folder (point it at Dropbox, Syncthing, a NAS...)
-//! and Google Drive's hidden per-app storage.
+//! and a "Readahead" folder in Google Drive.
 
 mod folder;
 mod gdrive;

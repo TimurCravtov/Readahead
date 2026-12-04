@@ -1,9 +1,10 @@
 //! Google Drive as a sync target.
 //!
-//! The document and the book files are kept in the app's hidden "appDataFolder" on
-//! Drive, which needs only the `drive.appdata` scope: the app can see nothing else
-//! in the account, and the files do not show up in the user's Drive (they do count
-//! towards its storage).
+//! The document and the book files are kept in a "Readahead" folder in My Drive.
+//! The `drive.file` scope only covers files the app created itself, so Readahead
+//! can see nothing else in the account. The files are visible (and count towards
+//! the storage), so they can be browsed or backed up; if the folder is deleted or
+//! renamed, the next sync simply uploads everything into a new one.
 //!
 //! Signing in uses the installed-app OAuth flow: the system browser opens Google's
 //! consent page, which sends the result back to a one-shot server on 127.0.0.1,
@@ -37,7 +38,9 @@ const AUTH_URL: &str = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
 const FILES_URL: &str = "https://www.googleapis.com/drive/v3/files";
 const UPLOAD_URL: &str = "https://www.googleapis.com/upload/drive/v3/files";
-const SCOPE: &str = "https://www.googleapis.com/auth/drive.appdata";
+const SCOPE: &str = "https://www.googleapis.com/auth/drive.file";
+const FOLDER_NAME: &str = "Readahead";
+const FOLDER_MIME: &str = "application/vnd.google-apps.folder";
 /// How long to wait for the browser. When Google refuses the sign-in on its own
 /// page (an app in testing, say) it never comes back here, so the wait must end.
 const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(120);
@@ -77,8 +80,8 @@ async fn failure(what: &str, res: reqwest::Response) -> String {
                 .map(str::to_string)
         })
         .unwrap_or_default();
-    if body.contains("invalid_grant") {
-        return "Google no longer accepts this sign-in. Disconnect and connect again.".into();
+    if body.contains("invalid_grant") || body.contains("insufficientPermissions") || body.contains("ACCESS_TOKEN_SCOPE_INSUFFICIENT") {
+        return "Google no longer accepts this sign-in (or it lacks the permission to use your Drive folder). Disconnect and connect again.".into();
     }
     format!("{what} failed ({status}){}", if reason.is_empty() { String::new() } else { format!(": {reason}") })
 }
@@ -204,6 +207,8 @@ pub struct Drive {
     token: Mutex<Option<String>>,
     /// File ids by name, from the last listing.
     ids: Mutex<HashMap<String, String>>,
+    /// The id of the "Readahead" folder, once found or created.
+    folder: Mutex<Option<String>>,
 }
 
 impl Drive {
@@ -215,6 +220,7 @@ impl Drive {
             http: http(),
             token: Mutex::new(None),
             ids: Mutex::new(HashMap::new()),
+            folder: Mutex::new(None),
         }
     }
 
@@ -242,15 +248,61 @@ impl Drive {
         Ok(token)
     }
 
-    /// Every file in the app's hidden folder, as (name, id).
+    /// The "Readahead" folder: found if the app made it earlier, created if `create`.
+    async fn folder_id(&self, create: bool) -> Result<Option<String>, String> {
+        if let Some(id) = self.folder.lock().map_err(err)?.clone() {
+            return Ok(Some(id));
+        }
+        let token = self.access_token().await?;
+        let res = self
+            .http
+            .get(FILES_URL)
+            .bearer_auth(&token)
+            .query(&[
+                ("q", format!("name = '{FOLDER_NAME}' and mimeType = '{FOLDER_MIME}' and trashed = false")),
+                ("fields", "files(id)".to_string()),
+                ("orderBy", "createdTime".to_string()),
+                ("pageSize", "1".to_string()),
+            ])
+            .send()
+            .await
+            .map_err(|e| format!("Could not reach Google Drive: {e}"))?;
+        if !res.status().is_success() {
+            return Err(failure("Looking for the Readahead folder", res).await);
+        }
+        let v: serde_json::Value = res.json().await.map_err(err)?;
+        let mut id = v["files"][0]["id"].as_str().map(str::to_string);
+        if id.is_none() && create {
+            let res = self
+                .http
+                .post(FILES_URL)
+                .bearer_auth(&token)
+                .json(&serde_json::json!({ "name": FOLDER_NAME, "mimeType": FOLDER_MIME }))
+                .send()
+                .await
+                .map_err(|e| format!("Could not reach Google Drive: {e}"))?;
+            if !res.status().is_success() {
+                return Err(failure("Creating the Readahead folder", res).await);
+            }
+            let v: serde_json::Value = res.json().await.map_err(err)?;
+            id = v["id"].as_str().map(str::to_string);
+        }
+        *self.folder.lock().map_err(err)? = id.clone();
+        Ok(id)
+    }
+
+    /// Every file in the Readahead folder, as (name, id).
     async fn list(&self) -> Result<Vec<(String, String)>, String> {
+        let Some(folder) = self.folder_id(false).await? else {
+            self.ids.lock().map_err(err)?.clear();
+            return Ok(vec![]);
+        };
         let token = self.access_token().await?;
         let mut out = vec![];
         let mut page: Option<String> = None;
         loop {
             let mut query = vec![
-                ("spaces", "appDataFolder".to_string()),
-                ("q", "trashed = false".to_string()),
+                ("q", format!("'{folder}' in parents and trashed = false")),
                 ("fields", "nextPageToken, files(id, name)".to_string()),
                 ("pageSize", "1000".to_string()),
             ];
@@ -316,10 +368,10 @@ impl Drive {
         let token = self.access_token().await?;
         let start = match self.id_of(name).await? {
             Some(id) => self.http.patch(format!("{UPLOAD_URL}/{id}")).json(&serde_json::json!({})),
-            None => self
-                .http
-                .post(UPLOAD_URL)
-                .json(&serde_json::json!({ "name": name, "parents": ["appDataFolder"] })),
+            None => {
+                let folder = self.folder_id(true).await?.ok_or("Could not create the Readahead folder")?;
+                self.http.post(UPLOAD_URL).json(&serde_json::json!({ "name": name, "parents": [folder] }))
+            }
         };
         let res = start
             .bearer_auth(&token)
@@ -358,8 +410,22 @@ impl Drive {
     }
 }
 
-/// Blobs are stored under this prefix, beside the sync document.
-const BLOB_PREFIX: &str = "blob-";
+/// A content type from the file name, so Drive can preview what it can.
+fn mime_of(name: &str) -> &'static str {
+    match name.rsplit('.').next().unwrap_or("") {
+        "epub" => "application/epub+zip",
+        "pdf" => "application/pdf",
+        "txt" => "text/plain",
+        "md" | "markdown" => "text/markdown",
+        "jpg" | "jpeg" => "image/jpeg",
+        "png" => "image/png",
+        "webp" => "image/webp",
+        "gif" => "image/gif",
+        "svg" => "image/svg+xml",
+        "cbz" | "fbz" => "application/zip",
+        _ => "application/octet-stream",
+    }
+}
 
 #[async_trait]
 impl Provider for Drive {
@@ -372,20 +438,19 @@ impl Provider for Drive {
     }
 
     async fn list_blobs(&self) -> Result<Vec<String>, String> {
-        Ok(self.list().await?.into_iter().filter_map(|(n, _)| n.strip_prefix(BLOB_PREFIX).map(str::to_string)).collect())
+        Ok(self.list().await?.into_iter().map(|(n, _)| n).filter(|n| n != FILE_NAME).collect())
     }
 
     async fn read_blob(&self, name: &str) -> Result<Vec<u8>, String> {
-        self.download(&format!("{BLOB_PREFIX}{name}")).await?.ok_or_else(|| format!("{name} is not in Google Drive"))
+        self.download(name).await?.ok_or_else(|| format!("{name} is not in Google Drive"))
     }
 
     async fn write_blob(&self, name: &str, data: Vec<u8>) -> Result<(), String> {
-        self.upload(&format!("{BLOB_PREFIX}{name}"), "application/octet-stream", data).await
+        self.upload(name, mime_of(name), data).await
     }
 
     async fn delete_blob(&self, name: &str) -> Result<(), String> {
-        let full = format!("{BLOB_PREFIX}{name}");
-        let Some(id) = self.id_of(&full).await? else { return Ok(()) };
+        let Some(id) = self.id_of(name).await? else { return Ok(()) };
         let res = self
             .http
             .delete(format!("{FILES_URL}/{id}"))
@@ -396,7 +461,7 @@ impl Provider for Drive {
         if !res.status().is_success() && res.status() != reqwest::StatusCode::NOT_FOUND {
             return Err(failure(&format!("Deleting {name}"), res).await);
         }
-        self.ids.lock().map_err(err)?.remove(&full);
+        self.ids.lock().map_err(err)?.remove(name);
         Ok(())
     }
 }

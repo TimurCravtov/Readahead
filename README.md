@@ -5,9 +5,9 @@
 
 ## Sync
 
-Books, reading position, highlights and bookmarks can be kept in step across devices, through Google Drive (its hidden per-app folder, which counts towards your Drive storage) or any folder that something else keeps in sync (Dropbox, Syncthing, Google Drive for desktop...). Removing a book removes it on every device; importing it again brings it back.
+Books, reading position, highlights and bookmarks can be kept in step across devices, through Google Drive (a "Readahead" folder in My Drive; it counts towards your Drive storage and Readahead can only see files it created itself) or any folder that something else keeps in sync (Dropbox, Syncthing, Google Drive for desktop...). Removing a book removes it on every device; importing it again brings it back.
 
-Signing in to Google needs an OAuth client of type "Desktop app" with the Drive API enabled and the `drive.appdata` scope. To build a release that signs in with one click, put its ID and secret in the environment when compiling:
+Signing in to Google needs an OAuth client of type "Desktop app" with the Drive API enabled and the `drive.file` scope. To build a release that signs in with one click, put its ID and secret in the environment when compiling:
 
 ```
 READAHEAD_GOOGLE_CLIENT_ID=... READAHEAD_GOOGLE_CLIENT_SECRET=... npm run tauri build

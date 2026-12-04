@@ -58,8 +58,8 @@
   {:else if choosing === 'own'}
     <p class="note">
       To use your own Google project: in Google Cloud Console enable the Drive API, create an OAuth client ID
-      of type “Desktop app” and paste its ID and secret here. Readahead only ever sees its own hidden folder
-      in your Drive.
+      of type “Desktop app” and paste its ID and secret here. Readahead keeps its files in a “Readahead”
+      folder in your Drive and can only see files it created itself.
     </p>
     <input placeholder="Client ID" bind:value={clientId} spellcheck="false" autocomplete="off" />
     <input placeholder="Client secret" type="password" bind:value={clientSecret} autocomplete="off" />
