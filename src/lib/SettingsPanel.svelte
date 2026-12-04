@@ -107,15 +107,15 @@
     <section>
       <h3>Margins</h3>
       <div class="margins">
-        <span>Small</span>
+        <span>None</span>
         <input
           type="range"
           min={MARGIN_MIN}
           max={MARGIN_MAX}
           step="1"
-          value={settings.margin}
+          value={settings.margins}
           aria-label="Page margins"
-          oninput={(e) => updateSettings({ margin: +e.currentTarget.value })}
+          oninput={(e) => updateSettings({ margins: +e.currentTarget.value })}
         />
         <span>Large</span>
       </div>

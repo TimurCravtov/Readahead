@@ -10,26 +10,34 @@ export interface ReaderSettings {
   /** Base text size in px. */
   fontSize: number
   layout: LayoutName
-  /** Page margins, from MARGIN_MIN (small) to MARGIN_MAX (large). */
-  margin: number
+  /** Page margins, from MARGIN_MIN (almost none) to MARGIN_MAX (large). Named `margins` so values saved on the old 0-6 scale are ignored. */
+  margins: number
 }
 
 export const FONT_SIZE_MIN = 12
 export const FONT_SIZE_MAX = 36
 export const MARGIN_MIN = 0
-export const MARGIN_MAX = 6
+export const MARGIN_MAX = 10
+/** foliate's own defaults (7%, 48px, 720px) sit at this step. */
+export const MARGIN_DEFAULT = 6
 
 /**
  * What a margin step means for foliate's paginator:
  * - gap: side padding as a share of the window (also the space between two columns)
  * - margin: top and bottom padding
- * - maxInlineSize: widest a column of text may get, which is what makes the
- *   margins grow on a wide window. Step 3 matches foliate's own defaults
- *   (7%, 48px, 720px).
+ * - maxInlineSize: widest a column of text may get. On a wide window this is
+ *   what makes the margins grow, so step 0 lifts the cap (text runs edge to
+ *   edge) and the top steps narrow the column.
+ * Step 0 keeps a 1% gap so two columns never touch.
  */
 export function marginValues(step: number) {
-  const s = Number.isFinite(step) ? Math.min(MARGIN_MAX, Math.max(MARGIN_MIN, Math.round(step))) : 3
-  return { gap: `${1 + 2 * s}%`, margin: `${20 + 9 * s}px`, maxInlineSize: `${900 - 60 * s}px` }
+  const s = Number.isFinite(step)
+    ? Math.min(MARGIN_MAX, Math.max(MARGIN_MIN, Math.round(step)))
+    : MARGIN_DEFAULT
+  const gap = s <= MARGIN_DEFAULT ? 1 + s : 7 + (s - MARGIN_DEFAULT) * 2.5
+  const margin = s <= MARGIN_DEFAULT ? 4 + s * (44 / 6) : 48 + (s - MARGIN_DEFAULT) * 10
+  const maxInlineSize = s <= MARGIN_DEFAULT ? 2400 - s * 280 : 720 - (s - MARGIN_DEFAULT) * 60
+  return { gap: `${gap}%`, margin: `${Math.round(margin)}px`, maxInlineSize: `${maxInlineSize}px` }
 }
 
 /** Preview colors for the theme picker (the real ones live in style.css). */
@@ -64,7 +72,7 @@ export const LAYOUTS: { id: LayoutName; label: string }[] = [
 
 const KEY = 'readahead.settings'
 
-const defaults: ReaderSettings = { theme: 'system', font: 'book', fontSize: 18, layout: 'double', margin: 3 }
+const defaults: ReaderSettings = { theme: 'system', font: 'book', fontSize: 18, layout: 'double', margins: MARGIN_DEFAULT }
 
 function load(): ReaderSettings {
   try {
@@ -74,7 +82,7 @@ function load(): ReaderSettings {
     if (FONTS.some((f) => f.id === saved.font)) s.font = saved.font!
     if (LAYOUTS.some((l) => l.id === saved.layout)) s.layout = saved.layout!
     if (typeof saved.fontSize === 'number') s.fontSize = clampSize(saved.fontSize)
-    if (typeof saved.margin === 'number') s.margin = clampMargin(saved.margin)
+    if (typeof saved.margins === 'number') s.margins = clampMargin(saved.margins)
     return s
   } catch {
     return { ...defaults }
@@ -92,7 +100,7 @@ export function applyTheme() {
 
 export function updateSettings(patch: Partial<ReaderSettings>) {
   if (patch.fontSize !== undefined) patch.fontSize = clampSize(patch.fontSize)
-  if (patch.margin !== undefined) patch.margin = clampMargin(patch.margin)
+  if (patch.margins !== undefined) patch.margins = clampMargin(patch.margins)
   Object.assign(settings, patch)
   localStorage.setItem(KEY, JSON.stringify($state.snapshot(settings)))
   applyTheme()

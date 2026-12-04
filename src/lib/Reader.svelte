@@ -199,7 +199,7 @@
     if (view.isFixedLayout) return
     const flow = s.layout === 'scroll' ? 'scrolled' : 'paginated'
     const columns = s.layout === 'double' ? '2' : '1'
-    const m = marginValues(s.margin)
+    const m = marginValues(s.margins)
     const wanted: Record<string, string> = {
       'max-column-count': columns,
       gap: m.gap,
@@ -226,7 +226,7 @@
       font: settings.font,
       fontSize: settings.fontSize,
       layout: settings.layout,
-      margin: settings.margin,
+      margins: settings.margins,
     }
     untrack(() => {
       applySettings(s)
