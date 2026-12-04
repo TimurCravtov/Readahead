@@ -1,49 +1,37 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Readahead">
   <title>Readahead</title>
   <defs>
-    <!-- Warm glow behind the signal, fading into the dark tile. -->
-    <radialGradient id="glow" cx="256" cy="254" r="250" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#e0805a" stop-opacity="0.34"/>
-      <stop offset="0.55" stop-color="#e0805a" stop-opacity="0.07"/>
-      <stop offset="1" stop-color="#e0805a" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="page" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#f3efe4"/>
-      <stop offset="1" stop-color="#d9d3c3"/>
-    </linearGradient>
-    <clipPath id="tile"><rect width="512" height="512" rx="116"/></clipPath>
+    <!-- A slight wobble, so the lines look inked by hand like the original logo. -->
+    <filter id="ink" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="3" seed="7" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <!-- One eye, drawn for the left page; the right page mirrors it. -->
+    <g id="eye">
+      <!-- The slit pupil is a hole, so the mark works on any background. -->
+      <path fill-rule="evenodd" fill="#f4f2ec" d="M148 252C160 222 184 200 206 200C233 200 253 224 254 252C253 281 233 301 206 301C182 301 160 282 148 252ZM205 211C213 218 216 234 215 252C215 270 212 285 205 292C197 285 194 270 194 252C194 234 197 218 205 211Z"/>
+    </g>
   </defs>
 
-  <g clip-path="url(#tile)">
-    <rect width="512" height="512" fill="#17171a"/>
-    <rect width="512" height="512" fill="url(#glow)"/>
+  <!-- Scaled up to fill the canvas: there is no tile around the mark. -->
+  <g transform="translate(256 256) scale(1.4) translate(-256 -264)">
+    <g filter="url(#ink)" fill="none" stroke="#f4f2ec" stroke-linecap="round" stroke-linejoin="round">
+      <!-- The stack of pages behind: a second, lower outline on each side. -->
+      <path d="M112 174L100 330L252 380" stroke-width="8"/>
+      <path d="M400 174L412 330L260 380" stroke-width="8"/>
+      <path d="M126 322L254 372" stroke-width="6"/>
+      <path d="M386 322L258 372" stroke-width="6"/>
 
-    <!-- Signal: three arcs rising from the book, like a broadcast. They fade as they travel. -->
-    <g fill="none" stroke="#e0805a" stroke-width="15" stroke-linecap="round">
-      <path d="M219.2 217.2A52 52 0 0 1 292.8 217.2"/>
-      <path d="M190.9 188.9A92 92 0 0 1 321.1 188.9" opacity="0.72"/>
-      <path d="M162.7 160.7A132 132 0 0 1 349.3 160.7" opacity="0.42"/>
+      <!-- The open pages. -->
+      <path d="M256 366L118 308L134 148L254 194Z" stroke-width="11"/>
+      <path d="M256 366L394 308L378 148L258 194Z" stroke-width="11"/>
+      <path d="M256 194V368" stroke-width="9"/>
     </g>
 
-    <!-- The source: a dot above the spine, which also reads as an eye. -->
-    <circle cx="256" cy="254" r="14" fill="#f3efe4"/>
-    <circle cx="256" cy="254" r="5.5" fill="#17171a"/>
-
-    <!-- Open book. -->
-    <path d="M256 398C220 374 164 368 108 382V268C164 254 220 260 256 286Z" fill="url(#page)"/>
-    <path d="M256 398C292 374 348 368 404 382V268C348 254 292 260 256 286Z" fill="url(#page)"/>
-    <!-- Spine seam. -->
-    <path d="M256 286V398" stroke="#17171a" stroke-width="5" stroke-linecap="round"/>
-    <!-- Lines of text. -->
-    <g fill="none" stroke="#17171a" stroke-opacity="0.28" stroke-width="6" stroke-linecap="round">
-      <path d="M140 300C170 296 204 302 232 318"/>
-      <path d="M140 326C170 322 204 328 232 344"/>
-      <path d="M140 352C162 349 190 353 210 363"/>
-      <path d="M372 300C342 296 308 302 280 318"/>
-      <path d="M372 326C342 322 308 328 280 344"/>
-      <path d="M372 352C350 349 322 353 302 363"/>
+    <!-- Eyes, one on each page. -->
+    <g filter="url(#ink)">
+      <use href="#eye"/>
+      <use href="#eye" transform="translate(512 0) scale(-1 1)"/>
     </g>
-    <!-- Cover edge under the pages. -->
-    <path d="M94 398C160 384 224 390 256 418C288 390 352 384 418 398" fill="none" stroke="#e0805a" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
 </svg>
