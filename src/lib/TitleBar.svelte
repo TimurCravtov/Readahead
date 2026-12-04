@@ -27,8 +27,8 @@
   <div class="titlebar" class:maximized data-tauri-drag-region>
     {#if leading}<div class="leading">{@render leading()}</div>{/if}
     <img class="logo" src={logo} alt="" data-tauri-drag-region />
-    <span class="app" data-tauri-drag-region>Readahead</span>
-    {#if title}<span class="sep" data-tauri-drag-region>·</span>{/if}
+    <!-- The app name shows only where there is no book title to show instead. -->
+    {#if !title}<span class="app" data-tauri-drag-region>Readahead</span>{/if}
     <span class="title" data-tauri-drag-region>{title}</span>
     <div class="actions">{@render actions?.()}</div>
     <div class="controls">
@@ -66,7 +66,7 @@
   .toolbar { padding-right: 0.75rem; }
   .logo { width: 20px; height: 20px; border-radius: 50%; }
   .app { font-weight: 600; font-size: 0.85rem; }
-  .sep, .title { color: var(--muted); font-size: 0.85rem; }
+  .title { color: var(--muted); font-size: 0.85rem; }
   .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .actions, .leading { display: flex; gap: 0.25rem; }
   .leading { margin-left: -0.25rem; }
