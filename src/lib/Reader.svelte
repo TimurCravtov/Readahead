@@ -397,13 +397,18 @@
   const EDGE_BOTTOM = 32
   const EDGE_TOP = 40
 
+  /** The bar came up because the pointer touched the edge (it goes as soon as the pointer leaves), not from a click (it idles away). */
+  let hoverShown = false
+  const HOVER_HIDE_MS = 150
+
   function armHide() {
     clearTimeout(hideTimer)
     if (hovering || scrub !== null || settingsOpen) return
-    hideTimer = setTimeout(() => (controlsVisible = false), HIDE_AFTER_MS)
+    hideTimer = setTimeout(() => (controlsVisible = false), hoverShown ? HOVER_HIDE_MS : HIDE_AFTER_MS)
   }
   function showControls() {
     controlsVisible = true
+    hoverShown = false
     armHide()
   }
   function hideControls() {
@@ -561,7 +566,12 @@
   function onPoint(x: number, y: number) {
     const r = stage.getBoundingClientRect()
     if (x < r.left || x > r.right) return
-    if (y > r.bottom - EDGE_BOTTOM || y < r.top + EDGE_TOP) showControls()
+    if (y > r.bottom - EDGE_BOTTOM || y < r.top + EDGE_TOP) {
+      // At the edge: stay up for as long as the pointer is here; it goes when it leaves.
+      controlsVisible = true
+      hoverShown = true
+      clearTimeout(hideTimer)
+    }
     else if (controlsVisible) armHide()
   }
 
