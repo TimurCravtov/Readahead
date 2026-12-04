@@ -440,6 +440,36 @@
     view?.renderer.pinScroll?.(false)
   }
 
+  /**
+   * Where the end of a dragged selection should go: the pointer, but never into the
+   * page's top or bottom margin. Below the last line the browser reads "past the
+   * text" and selects on to the end of the column, so the pointer is held to the
+   * text area (in window coordinates).
+   */
+  function selectionPoint() {
+    const r = view?.renderer.getBoundingClientRect()
+    if (!r) return pointer
+    const m = parseFloat(marginValues(settings.margins).margin) + 2
+    return { x: pointer.x, y: Math.min(r.bottom - m, Math.max(r.top + m, pointer.y)) }
+  }
+
+  /** Stretch the selection to the pointer when the browser would overshoot (pointer in a margin). */
+  function keepSelectionOnText() {
+    const d = drag
+    if (!d || d.turning || settings.layout === 'scroll') return
+    const sel = d.doc.getSelection()
+    if (!sel || sel.isCollapsed) return
+    const to = selectionPoint()
+    if (to.y === pointer.y) return // on the text: the browser handles it
+    extendTo(d.doc, sel, to)
+  }
+
+  function extendTo(doc: Document, sel: Selection, to: { x: number; y: number }) {
+    const frame = doc.defaultView?.frameElement?.getBoundingClientRect()
+    const at = doc.caretRangeFromPoint(to.x - (frame?.left ?? 0), to.y - (frame?.top ?? 0))
+    if (at) sel.extend(at.startContainer, at.startOffset)
+  }
+
   /** Which way the pointer is pushing, if it is at an edge: 1 forward, -1 back, 0 neither. */
   function edgeDirection(): 1 | -1 | 0 {
     const r = view?.renderer.getBoundingClientRect()
@@ -480,9 +510,7 @@
     }
     // The page moved under a still pointer, so the browser won't move the end
     // of the selection by itself: put it where the pointer now is.
-    const frame = d.doc.defaultView?.frameElement?.getBoundingClientRect()
-    const at = d.doc.caretRangeFromPoint(pointer.x - (frame?.left ?? 0), pointer.y - (frame?.top ?? 0))
-    if (at && drag === d) sel.extend(at.startContainer, at.startOffset)
+    if (drag === d) extendTo(d.doc, sel, selectionPoint())
   }
 
   /** Pointer position in window coordinates, whether it came from the page or its iframe. */
@@ -763,6 +791,7 @@
         const [x, y] = toWindow(ev)
         pointer = { x, y }
         onPoint(x, y)
+        if (drag) setTimeout(keepSelectionOnText, 0)
       })
       doc.addEventListener('click', (ev) => {
         const [px, py] = toWindow(ev)
@@ -850,7 +879,10 @@
   onkeydown={onKey}
   onresize={onResize}
   onmousemove={(e) => {
-    if (drag) pointer = { x: e.clientX, y: e.clientY } // the drag has left the book's frame
+    if (drag) {
+      pointer = { x: e.clientX, y: e.clientY } // the drag has left the book's frame
+      setTimeout(keepSelectionOnText, 0)
+    }
   }}
   onmouseup={(e) => {
     endDrag() // a selection drag that ended outside the book
