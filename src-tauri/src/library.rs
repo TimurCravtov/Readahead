@@ -56,13 +56,26 @@ CREATE TABLE IF NOT EXISTS bookmarks (
     created_at INTEGER NOT NULL,
     PRIMARY KEY (book_id, cfi)
 );
+-- Deleted highlights and bookmarks, so a deletion can reach other devices when syncing.
+CREATE TABLE IF NOT EXISTS tombstones (
+    book_id    TEXT NOT NULL,
+    kind       TEXT NOT NULL,
+    cfi        TEXT NOT NULL,
+    deleted_at INTEGER NOT NULL,
+    PRIMARY KEY (book_id, kind, cfi)
+);
+-- Small key/value settings (sync provider, last sync time, device id).
+CREATE TABLE IF NOT EXISTS meta (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 ";
 
 const SUPPORTED: &[&str] = &["epub", "mobi", "azw3", "azw", "fb2", "fbz", "cbz", "pdf", "txt", "md", "markdown"];
 
 pub struct Library {
-    db: Mutex<Connection>,
-    root: PathBuf,
+    pub(crate) db: Mutex<Connection>,
+    pub(crate) root: PathBuf,
 }
 
 #[derive(Serialize)]
@@ -138,7 +151,7 @@ fn add_column(db: &Connection, table: &str, column: &str, definition: &str) {
     }
 }
 
-fn now() -> i64 {
+pub(crate) fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
@@ -149,7 +162,7 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-fn err(e: impl std::fmt::Display) -> String {
+pub(crate) fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
@@ -163,6 +176,9 @@ impl Library {
         // Columns added after the first release; older databases get them here.
         add_column(&db, "highlights", "progress", "REAL");
         add_column(&db, "bookmarks", "name", "TEXT NOT NULL DEFAULT ''");
+        // When an annotation last changed, so a sync can tell which copy is newer.
+        add_column(&db, "highlights", "updated_at", "INTEGER NOT NULL DEFAULT 0");
+        add_column(&db, "bookmarks", "updated_at", "INTEGER NOT NULL DEFAULT 0");
         Ok(Self { db: Mutex::new(db), root })
     }
 
@@ -368,10 +384,16 @@ pub async fn save_highlight(
 ) -> Result<(), String> {
     let db = lib.db.lock().map_err(err)?;
     db.execute(
-        "INSERT INTO highlights (book_id, cfi, section, color, style, text, progress, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
-         ON CONFLICT(book_id, cfi) DO UPDATE SET color = excluded.color, style = excluded.style",
+        "INSERT INTO highlights (book_id, cfi, section, color, style, text, progress, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)
+         ON CONFLICT(book_id, cfi) DO UPDATE SET
+             color = excluded.color, style = excluded.style, updated_at = excluded.updated_at",
         params![book_id, cfi, section, color, style, text, progress.map(|p| p.clamp(0.0, 1.0)), now()],
+    )
+    .map_err(err)?;
+    db.execute(
+        "DELETE FROM tombstones WHERE book_id = ?1 AND kind = 'highlight' AND cfi = ?2",
+        params![book_id, cfi],
     )
     .map_err(err)?;
     Ok(())
@@ -400,6 +422,11 @@ pub async fn delete_highlight(lib: State<'_, Library>, book_id: String, cfi: Str
     db.execute(
         "DELETE FROM highlights WHERE book_id = ?1 AND cfi = ?2",
         params![book_id, cfi],
+    )
+    .map_err(err)?;
+    db.execute(
+        "INSERT OR REPLACE INTO tombstones (book_id, kind, cfi, deleted_at) VALUES (?1, 'highlight', ?2, ?3)",
+        params![book_id, cfi, now()],
     )
     .map_err(err)?;
     Ok(())
@@ -445,9 +472,14 @@ pub async fn save_bookmark(
 ) -> Result<(), String> {
     let db = lib.db.lock().map_err(err)?;
     db.execute(
-        "INSERT OR REPLACE INTO bookmarks (book_id, cfi, name, section, label, excerpt, progress, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        "INSERT OR REPLACE INTO bookmarks (book_id, cfi, name, section, label, excerpt, progress, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)",
         params![book_id, cfi, name, section, label, excerpt, progress.clamp(0.0, 1.0), now()],
+    )
+    .map_err(err)?;
+    db.execute(
+        "DELETE FROM tombstones WHERE book_id = ?1 AND kind = 'bookmark' AND cfi = ?2",
+        params![book_id, cfi],
     )
     .map_err(err)?;
     Ok(())
@@ -462,8 +494,8 @@ pub async fn rename_bookmark(
 ) -> Result<(), String> {
     let db = lib.db.lock().map_err(err)?;
     db.execute(
-        "UPDATE bookmarks SET name = ?3 WHERE book_id = ?1 AND cfi = ?2",
-        params![book_id, cfi, name],
+        "UPDATE bookmarks SET name = ?3, updated_at = ?4 WHERE book_id = ?1 AND cfi = ?2",
+        params![book_id, cfi, name, now()],
     )
     .map_err(err)?;
     Ok(())
@@ -475,6 +507,11 @@ pub async fn delete_bookmark(lib: State<'_, Library>, book_id: String, cfi: Stri
     db.execute(
         "DELETE FROM bookmarks WHERE book_id = ?1 AND cfi = ?2",
         params![book_id, cfi],
+    )
+    .map_err(err)?;
+    db.execute(
+        "INSERT OR REPLACE INTO tombstones (book_id, kind, cfi, deleted_at) VALUES (?1, 'bookmark', ?2, ?3)",
+        params![book_id, cfi, now()],
     )
     .map_err(err)?;
     Ok(())
@@ -492,6 +529,7 @@ pub async fn remove_book(lib: State<'_, Library>, id: String) -> Result<(), Stri
             .flatten();
         db.execute("DELETE FROM highlights WHERE book_id = ?1", [&id]).map_err(err)?;
         db.execute("DELETE FROM bookmarks WHERE book_id = ?1", [&id]).map_err(err)?;
+        db.execute("DELETE FROM tombstones WHERE book_id = ?1", [&id]).map_err(err)?;
         db.execute("DELETE FROM books WHERE id = ?1", [&id]).map_err(err)?;
         cover
     };

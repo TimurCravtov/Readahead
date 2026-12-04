@@ -1,0 +1,276 @@
+//! Google Drive as a sync target.
+//!
+//! The document is kept in the app's hidden "appDataFolder" on Drive, which needs
+//! only the `drive.appdata` scope: the app can see nothing else in the account,
+//! and the file does not show up in the user's Drive.
+//!
+//! Signing in uses the installed-app OAuth flow: the system browser opens Google's
+//! consent page, which sends the result back to a one-shot server on 127.0.0.1,
+//! protected with PKCE. The OAuth client (ID and secret) is the user's own, made
+//! in their Google Cloud project; for a desktop client Google does not treat the
+//! secret as confidential, but it is kept in the credential store all the same.
+
+use super::{Provider, FILE_NAME};
+use crate::library::err;
+use async_trait::async_trait;
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+use rand::{distr::Alphanumeric, Rng};
+use reqwest::{Client, Url};
+use serde::Deserialize;
+use sha2::{Digest, Sha256};
+use std::time::Duration;
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::TcpListener,
+    time::timeout,
+};
+
+const AUTH_URL: &str = "https://accounts.google.com/o/oauth2/v2/auth";
+const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
+const FILES_URL: &str = "https://www.googleapis.com/drive/v3/files";
+const UPLOAD_URL: &str = "https://www.googleapis.com/upload/drive/v3/files";
+const SCOPE: &str = "https://www.googleapis.com/auth/drive.appdata";
+const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(300);
+
+#[derive(Deserialize)]
+struct TokenResponse {
+    access_token: String,
+    refresh_token: Option<String>,
+}
+
+fn random(n: usize) -> String {
+    rand::rng().sample_iter(Alphanumeric).take(n).map(char::from).collect()
+}
+
+fn http() -> Client {
+    Client::builder().timeout(Duration::from_secs(60)).build().expect("HTTP client")
+}
+
+/// Explain a failed Google response in a sentence a person can act on.
+async fn failure(what: &str, res: reqwest::Response) -> String {
+    let status = res.status();
+    let body = res.text().await.unwrap_or_default();
+    let reason = serde_json::from_str::<serde_json::Value>(&body)
+        .ok()
+        .and_then(|v| {
+            v["error_description"]
+                .as_str()
+                .or_else(|| v["error"]["message"].as_str())
+                .or_else(|| v["error"].as_str())
+                .map(str::to_string)
+        })
+        .unwrap_or_default();
+    if body.contains("invalid_grant") {
+        return "Google no longer accepts this sign-in. Disconnect and connect again.".into();
+    }
+    format!("{what} failed ({status}){}", if reason.is_empty() { String::new() } else { format!(": {reason}") })
+}
+
+/// Run the browser sign-in and return a refresh token.
+pub async fn authorize(client_id: &str, client_secret: &str) -> Result<String, String> {
+    let verifier = random(64);
+    let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
+    let state = random(24);
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.map_err(err)?;
+    let redirect = format!("http://127.0.0.1:{}", listener.local_addr().map_err(err)?.port());
+
+    let url = Url::parse_with_params(
+        AUTH_URL,
+        [
+            ("client_id", client_id),
+            ("redirect_uri", &redirect),
+            ("response_type", "code"),
+            ("scope", SCOPE),
+            ("code_challenge", &challenge),
+            ("code_challenge_method", "S256"),
+            ("state", &state),
+            // Ask for a refresh token every time, even if this app was authorised before.
+            ("access_type", "offline"),
+            ("prompt", "consent"),
+        ],
+    )
+    .map_err(err)?;
+    open::that(url.as_str()).map_err(|e| format!("Could not open the browser: {e}"))?;
+
+    let code = timeout(SIGN_IN_TIMEOUT, wait_for_code(&listener, &state))
+        .await
+        .map_err(|_| "Signing in took too long. Try again.".to_string())??;
+
+    let res = http()
+        .post(TOKEN_URL)
+        .form(&[
+            ("code", code.as_str()),
+            ("client_id", client_id),
+            ("client_secret", client_secret),
+            ("redirect_uri", &redirect),
+            ("grant_type", "authorization_code"),
+            ("code_verifier", &verifier),
+        ])
+        .send()
+        .await
+        .map_err(err)?;
+    if !res.status().is_success() {
+        return Err(failure("Signing in", res).await);
+    }
+    let token: TokenResponse = res.json().await.map_err(err)?;
+    token
+        .refresh_token
+        .ok_or_else(|| "Google did not return a refresh token. Remove the app's access in your Google account and try again.".into())
+}
+
+/// Serve the browser's redirect and return the authorisation code from it.
+async fn wait_for_code(listener: &TcpListener, state: &str) -> Result<String, String> {
+    loop {
+        let (mut socket, _) = listener.accept().await.map_err(err)?;
+        let mut buf = vec![0u8; 8192];
+        let n = socket.read(&mut buf).await.map_err(err)?;
+        let request = String::from_utf8_lossy(&buf[..n]);
+        // "GET /?code=...&state=... HTTP/1.1"
+        let path = request.lines().next().and_then(|l| l.split_whitespace().nth(1)).unwrap_or("/");
+        let params: Vec<(String, String)> = Url::parse(&format!("http://127.0.0.1{path}"))
+            .map(|u| u.query_pairs().map(|(k, v)| (k.into_owned(), v.into_owned())).collect())
+            .unwrap_or_default();
+        let get = |k: &str| params.iter().find(|(key, _)| key == k).map(|(_, v)| v.clone());
+
+        // Browsers also ask for /favicon.ico and the like; those carry neither.
+        if get("code").is_none() && get("error").is_none() {
+            let _ = socket.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").await;
+            continue;
+        }
+        let result = if get("state").as_deref() != Some(state) {
+            Err("The sign-in response did not match the request. Try again.".to_string())
+        } else if let Some(e) = get("error") {
+            Err(if e == "access_denied" { "Access was not granted.".into() } else { format!("Google refused: {e}") })
+        } else {
+            Ok(get("code").unwrap_or_default())
+        };
+        let message = if result.is_ok() { "Signed in. You can close this tab and go back to Readahead." } else { "Signing in did not work. You can close this tab." };
+        let body = format!(
+            "<!doctype html><meta charset=utf-8><title>Readahead</title>\
+             <body style=\"font:16px system-ui;margin:4rem auto;max-width:28rem\"><p>{message}</p>"
+        );
+        let _ = socket
+            .write_all(
+                format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                )
+                .as_bytes(),
+            )
+            .await;
+        return result;
+    }
+}
+
+pub struct Drive {
+    client_id: String,
+    client_secret: String,
+    refresh_token: String,
+    http: Client,
+}
+
+impl Drive {
+    pub fn new(client_id: String, client_secret: String, refresh_token: String) -> Self {
+        Self { client_id, client_secret, refresh_token, http: http() }
+    }
+
+    async fn access_token(&self) -> Result<String, String> {
+        let res = self
+            .http
+            .post(TOKEN_URL)
+            .form(&[
+                ("client_id", self.client_id.as_str()),
+                ("client_secret", &self.client_secret),
+                ("refresh_token", &self.refresh_token),
+                ("grant_type", "refresh_token"),
+            ])
+            .send()
+            .await
+            .map_err(|e| format!("Could not reach Google: {e}"))?;
+        if !res.status().is_success() {
+            return Err(failure("Signing in to Google", res).await);
+        }
+        Ok(res.json::<TokenResponse>().await.map_err(err)?.access_token)
+    }
+
+    /// The id of the sync file in the app's hidden folder, if it exists.
+    async fn find(&self, token: &str) -> Result<Option<String>, String> {
+        let res = self
+            .http
+            .get(FILES_URL)
+            .bearer_auth(token)
+            .query(&[
+                ("spaces", "appDataFolder"),
+                ("q", &format!("name = '{FILE_NAME}' and trashed = false")),
+                ("fields", "files(id)"),
+                ("pageSize", "1"),
+            ])
+            .send()
+            .await
+            .map_err(|e| format!("Could not reach Google Drive: {e}"))?;
+        if !res.status().is_success() {
+            return Err(failure("Looking for the sync file", res).await);
+        }
+        let v: serde_json::Value = res.json().await.map_err(err)?;
+        Ok(v["files"][0]["id"].as_str().map(str::to_string))
+    }
+}
+
+#[async_trait]
+impl Provider for Drive {
+    async fn read(&self) -> Result<Option<Vec<u8>>, String> {
+        let token = self.access_token().await?;
+        let Some(id) = self.find(&token).await? else { return Ok(None) };
+        let res = self
+            .http
+            .get(format!("{FILES_URL}/{id}"))
+            .bearer_auth(&token)
+            .query(&[("alt", "media")])
+            .send()
+            .await
+            .map_err(|e| format!("Could not reach Google Drive: {e}"))?;
+        if !res.status().is_success() {
+            return Err(failure("Downloading the sync file", res).await);
+        }
+        Ok(Some(res.bytes().await.map_err(err)?.to_vec()))
+    }
+
+    async fn write(&self, data: Vec<u8>) -> Result<(), String> {
+        let token = self.access_token().await?;
+        let res = match self.find(&token).await? {
+            Some(id) => self
+                .http
+                .patch(format!("{UPLOAD_URL}/{id}"))
+                .bearer_auth(&token)
+                .query(&[("uploadType", "media")])
+                .header("Content-Type", "application/json")
+                .body(data),
+            None => {
+                // A new file needs its name and folder, so it is a two-part upload.
+                let boundary = random(24);
+                let mut body = format!(
+                    "--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n\
+                     {{\"name\":\"{FILE_NAME}\",\"parents\":[\"appDataFolder\"]}}\r\n\
+                     --{boundary}\r\nContent-Type: application/json\r\n\r\n"
+                )
+                .into_bytes();
+                body.extend_from_slice(&data);
+                body.extend_from_slice(format!("\r\n--{boundary}--").as_bytes());
+                self.http
+                    .post(UPLOAD_URL)
+                    .bearer_auth(&token)
+                    .query(&[("uploadType", "multipart")])
+                    .header("Content-Type", format!("multipart/related; boundary={boundary}"))
+                    .body(body)
+            }
+        }
+        .send()
+        .await
+        .map_err(|e| format!("Could not reach Google Drive: {e}"))?;
+        if !res.status().is_success() {
+            return Err(failure("Uploading the sync file", res).await);
+        }
+        Ok(())
+    }
+}

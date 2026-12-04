@@ -14,6 +14,7 @@
   import BookCard from './BookCard.svelte'
   import Icon from './Icon.svelte'
   import SettingsPanel from './SettingsPanel.svelte'
+  import { sync, autoSync } from './sync.svelte'
 
   let { onOpen }: { onOpen: (b: Book) => void } = $props()
 
@@ -132,8 +133,14 @@
     say(`Removed “${book.title}”`)
   }
 
+  // A sync that brought in other devices' progress and notes: show it.
+  $effect(() => {
+    if (sync.changes) refresh()
+  })
+
   onMount(() => {
     refresh()
+    autoSync()
     // Drop book files anywhere on the window to import them.
     const unlisten = getCurrentWebview().onDragDropEvent((e) => {
       const p = e.payload

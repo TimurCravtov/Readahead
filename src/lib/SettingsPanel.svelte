@@ -16,6 +16,7 @@
     type LayoutName,
   } from './settings.svelte'
   import Icon, { type IconName } from './Icon.svelte'
+  import SyncSection from './SyncSection.svelte'
 
   /** Fixed-layout books (comics) have no text to reflow, so only the theme applies. */
   let { fixedLayout = false, placement = 'above' }: { fixedLayout?: boolean; placement?: 'above' | 'below' } = $props()
@@ -187,6 +188,9 @@
       />
     </label>
   </section>
+
+  <!-- Syncing is about the library, not one book, so it is only offered from the library. -->
+  {#if placement === 'below'}<SyncSection />{/if}
 </div>
 
 <style>

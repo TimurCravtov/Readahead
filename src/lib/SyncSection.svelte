@@ -1,0 +1,94 @@
+<script lang="ts">
+  import { open } from '@tauri-apps/plugin-dialog'
+  import { sync, syncNow, connectFolder, connectGoogleDrive, disconnectSync, loadSyncStatus } from './sync.svelte'
+  import { onMount } from 'svelte'
+
+  let choosing = $state<'folder' | 'gdrive' | null>(null)
+  let clientId = $state('')
+  let clientSecret = $state('')
+
+  onMount(() => {
+    loadSyncStatus().catch(() => {})
+  })
+
+  const st = $derived(sync.status)
+  const label = $derived(st?.provider === 'gdrive' ? 'Google Drive' : st?.provider === 'folder' ? 'Folder' : '')
+
+  function ago(t: number) {
+    const s = Math.max(0, Math.round((Date.now() - t) / 1000))
+    if (s < 60) return 'just now'
+    if (s < 3600) return `${Math.round(s / 60)} min ago`
+    if (s < 86400) return `${Math.round(s / 3600)} h ago`
+    return new Date(t).toLocaleDateString()
+  }
+
+  async function pickFolder() {
+    const dir = await open({ directory: true, title: 'Choose a folder to sync through' })
+    if (typeof dir === 'string') {
+      await connectFolder(dir)
+      if (!sync.error) choosing = null
+    }
+  }
+
+  async function connectDrive() {
+    await connectGoogleDrive(clientId, clientSecret)
+    if (!sync.error) {
+      choosing = null
+      clientSecret = ''
+    }
+  }
+</script>
+
+<section>
+  <h3>Sync</h3>
+  {#if st?.provider}
+    <p class="line"><strong>{label}</strong>{#if st.provider === 'folder'}<span class="path" title={st.folder}> · {st.folder}</span>{/if}</p>
+    <p class="note">{st.lastSync ? `Synced ${ago(st.lastSync)}` : 'Not synced yet'}. Reading position, highlights and bookmarks follow you between devices; the books themselves don't.</p>
+    <div class="actions">
+      <button class="primary" onclick={syncNow} disabled={sync.busy}>{sync.busy ? 'Syncing…' : 'Sync now'}</button>
+      <button onclick={disconnectSync} disabled={sync.busy}>Disconnect</button>
+    </div>
+  {:else if choosing === 'gdrive'}
+    <p class="note">
+      Google needs an OAuth client of your own: in Google Cloud Console enable the Drive API, then create an
+      OAuth client ID of type “Desktop app” and paste its ID and secret here. Readahead only ever sees its own
+      hidden folder in your Drive.
+    </p>
+    <input placeholder="Client ID" bind:value={clientId} spellcheck="false" autocomplete="off" />
+    <input placeholder="Client secret" type="password" bind:value={clientSecret} autocomplete="off" />
+    <div class="actions">
+      <button class="primary" onclick={connectDrive} disabled={sync.busy || !clientId.trim() || !clientSecret.trim()}>
+        {sync.busy ? 'Waiting for the browser…' : 'Sign in with Google'}
+      </button>
+      <button onclick={() => (choosing = null)} disabled={sync.busy}>Back</button>
+    </div>
+  {:else}
+    <p class="note">Keep reading position, highlights and bookmarks in step across your devices.</p>
+    <div class="actions">
+      <button onclick={() => (choosing = 'gdrive')}>Google Drive</button>
+      <button onclick={pickFolder} disabled={sync.busy}>Folder…</button>
+    </div>
+  {/if}
+  {#if sync.error}<p class="error" role="alert">{sync.error}</p>{/if}
+</section>
+
+<style>
+  p { margin: 0 0 0.5rem; }
+  .line { display: flex; min-width: 0; }
+  .path { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+  .note { color: var(--muted); font-size: 0.78rem; line-height: 1.4; }
+  .actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+  button {
+    padding: 0.4rem 0.75rem; border-radius: 8px; font-size: 0.8rem;
+    border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  button:disabled { opacity: 0.5; cursor: default; }
+  button.primary { border-color: var(--accent); color: var(--accent); }
+  input {
+    width: 100%; box-sizing: border-box; margin-bottom: 0.4rem; padding: 0.4rem 0.55rem; border-radius: 8px;
+    border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent); background: transparent; color: var(--fg); font: inherit; font-size: 0.8rem;
+  }
+  input:focus { outline: none; border-color: var(--accent); }
+  .error { color: var(--accent); font-size: 0.78rem; margin: 0.5rem 0 0; }
+</style>

@@ -1,4 +1,5 @@
 mod library;
+mod sync;
 
 use tauri::Manager;
 use tauri_plugin_window_state::StateFlags;
@@ -55,6 +56,11 @@ pub fn run() {
             library::save_bookmark,
             library::delete_bookmark,
             library::rename_bookmark,
+            sync::sync_status,
+            sync::sync_use_folder,
+            sync::sync_connect_gdrive,
+            sync::sync_disconnect,
+            sync::sync_now,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Readahead");
