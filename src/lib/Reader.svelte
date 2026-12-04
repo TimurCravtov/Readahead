@@ -754,7 +754,7 @@
   // Either way the zoom is toward the pointer: the text (or the spot of the page)
   // under it stays under it.
   let pageZoom: number | null = null // null: fit the page
-  const ZOOM_STEP = 1.06
+  const ZOOM_STEP = 1.12 // per step of a fixed page; a wheel notch is about three steps (≈1.4×)
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
   // One zoom at a time: each waits for the previous layout to settle. Steps that
   // arrive meanwhile are added up and applied together.
