@@ -1,5 +1,9 @@
 <script lang="ts" module>
-  export type PanelTab = 'bookmarks' | 'notes'
+  export type PanelTab = 'bookmarks' | 'notes' | 'search'
+  export interface SearchGroup {
+    label: string
+    items: { cfi: string; excerpt: { pre: string; match: string; post: string } }[]
+  }
 </script>
 
 <script lang="ts">
@@ -12,12 +16,20 @@
     bookmarks,
     highlights,
     bookmarked,
+    query,
+    searching,
+    results,
+    renameCfi,
+    pageOf,
     onTab,
     onClose,
     onToggleBookmark,
     onJump,
     onDeleteBookmark,
+    onRename,
+    onRenameShown,
     onDeleteHighlight,
+    onQuery,
   }: {
     tab: PanelTab
     /** Both lists arrive in book order. */
@@ -25,75 +37,213 @@
     highlights: Highlight[]
     /** Whether the page on screen is bookmarked. */
     bookmarked: boolean
+    /** The book search: what was typed, whether it is still running, what it found. */
+    query: string
+    searching: boolean
+    results: SearchGroup[]
+    /** A bookmark that was just made, to be named straight away. */
+    renameCfi: string | null
+    /** "p. 12" for a 0..1 position in the book, or '' if unknown. */
+    pageOf: (progress: number | null) => string
     onTab: (t: PanelTab) => void
     onClose: () => void
     onToggleBookmark: () => void
     onJump: (cfi: string) => void
     onDeleteBookmark: (cfi: string) => void
+    onRename: (cfi: string, name: string) => void
+    onRenameShown: () => void
     onDeleteHighlight: (cfi: string) => void
+    onQuery: (q: string) => void
   } = $props()
+
+  // Bookmarks and notes are filtered here; the Search tab searches the whole book.
+  let filter = $state({ bookmarks: '', notes: '' })
+  let editing = $state<string | null>(null)
+  let draft = $state('')
+
+  const matches = (needle: string, ...fields: (string | undefined)[]) => {
+    const n = needle.trim().toLowerCase()
+    return !n || fields.some((f) => f?.toLowerCase().includes(n))
+  }
+  const shownBookmarks = $derived(
+    bookmarks.filter((b) => matches(filter.bookmarks, b.name, b.label, b.excerpt)),
+  )
+  const shownHighlights = $derived(highlights.filter((h) => matches(filter.notes, h.text)))
+  const found = $derived(results.reduce((n, g) => n + g.items.length, 0))
+
+  const pos = (progress: number | null) => {
+    if (progress == null) return ''
+    const page = pageOf(progress)
+    return `${page ? page + ' · ' : ''}${Math.round(progress * 100)}%`
+  }
+
+  function startRename(b: Bookmark) {
+    editing = b.cfi
+    draft = b.name
+  }
+  function finishRename(save: boolean) {
+    const cfi = editing
+    editing = null
+    const name = draft.trim()
+    if (save && cfi && name) onRename(cfi, name)
+  }
+
+  // A bookmark that has just been made opens with its name ready to type over.
+  $effect(() => {
+    if (!renameCfi) return
+    const b = bookmarks.find((x) => x.cfi === renameCfi)
+    if (b && tab === 'bookmarks') {
+      startRename(b)
+      onRenameShown()
+    }
+  })
+
+  const focusSelect = (el: HTMLInputElement) => {
+    el.focus()
+    el.select()
+  }
+  const focus = (el: HTMLInputElement) => el.focus()
+  const TABS: { id: PanelTab; label: string }[] = [
+    { id: 'bookmarks', label: 'Bookmarks' },
+    { id: 'notes', label: 'Notes' },
+    { id: 'search', label: 'Search' },
+  ]
 </script>
 
-<aside class="panel" aria-label="Bookmarks and notes">
+<aside class="panel" aria-label="Bookmarks, notes and search">
   <header>
     <div class="tabs" role="tablist">
-      <button role="tab" aria-selected={tab === 'bookmarks'} class:active={tab === 'bookmarks'} onclick={() => onTab('bookmarks')}>
-        Bookmarks <span class="count">{bookmarks.length}</span>
-      </button>
-      <button role="tab" aria-selected={tab === 'notes'} class:active={tab === 'notes'} onclick={() => onTab('notes')}>
-        Notes <span class="count">{highlights.length}</span>
-      </button>
+      {#each TABS as t}
+        <button role="tab" aria-selected={tab === t.id} class:active={tab === t.id} onclick={() => onTab(t.id)}>
+          {t.label}
+          {#if t.id === 'bookmarks'}<span class="count">{bookmarks.length}</span>
+          {:else if t.id === 'notes'}<span class="count">{highlights.length}</span>{/if}
+        </button>
+      {/each}
     </div>
     <button class="close" aria-label="Close" onclick={onClose}><Icon name="close" size={16} /></button>
   </header>
 
   <div class="body">
-    {#if tab === 'bookmarks'}
+    {#if tab === 'search'}
+      <label class="field">
+        <Icon name="search" size={15} />
+        <input
+          type="search"
+          placeholder="Search in this book"
+          value={query}
+          oninput={(e) => onQuery(e.currentTarget.value)}
+          use:focus
+        />
+      </label>
+      {#if query.trim().length < 2}
+        <p class="empty">Type at least two letters to search the whole book.</p>
+      {:else}
+        <p class="status">
+          {found} {found === 1 ? 'result' : 'results'}{searching ? ' · searching…' : ''}
+        </p>
+        {#each results as g (g.label + g.items[0]?.cfi)}
+          <h3>{g.label || 'Untitled section'}</h3>
+          <ul>
+            {#each g.items as r (r.cfi)}
+              <li>
+                <button class="item" onclick={() => onJump(r.cfi)}>
+                  <span class="text snippet">{r.excerpt.pre}<mark>{r.excerpt.match}</mark>{r.excerpt.post}</span>
+                </button>
+              </li>
+            {/each}
+          </ul>
+        {/each}
+        {#if !found && !searching}<p class="empty">Nothing found.</p>{/if}
+      {/if}
+    {:else if tab === 'bookmarks'}
       <button class="add" class:on={bookmarked} onclick={onToggleBookmark}>
         <Icon name="bookmark" size={16} filled={bookmarked} />
         {bookmarked ? 'Remove bookmark from this page' : 'Bookmark this page'}
         <kbd>Ctrl D</kbd>
       </button>
-
       {#if bookmarks.length}
+        <label class="field">
+          <Icon name="search" size={15} />
+          <input type="search" placeholder="Search bookmarks" bind:value={filter.bookmarks} />
+        </label>
+      {/if}
+
+      {#if shownBookmarks.length}
         <ul>
-          {#each bookmarks as b (b.cfi)}
+          {#each shownBookmarks as b (b.cfi)}
             <li>
-              <button class="item" onclick={() => onJump(b.cfi)}>
-                <span class="head">
-                  <span class="label">{b.label || 'Bookmark'}</span>
-                  <span class="pct">{Math.round(b.progress * 100)}%</span>
+              {#if editing === b.cfi}
+                <input
+                  class="rename"
+                  aria-label="Bookmark name"
+                  bind:value={draft}
+                  use:focusSelect
+                  onblur={() => finishRename(true)}
+                  onkeydown={(e) => {
+                    e.stopPropagation()
+                    if (e.key === 'Enter') e.currentTarget.blur()
+                    else if (e.key === 'Escape') finishRename(false)
+                  }}
+                />
+              {:else}
+                <button class="item" onclick={() => onJump(b.cfi)}>
+                  <span class="head">
+                    <span class="label">{b.name || b.label || 'Bookmark'}</span>
+                    <span class="pct">{pos(b.progress)}</span>
+                  </span>
+                  {#if b.label && b.label !== b.name}<span class="chapter">{b.label}</span>{/if}
+                  {#if b.excerpt}<span class="text">{b.excerpt}</span>{/if}
+                </button>
+                <span class="row-actions">
+                  <button class="del" aria-label="Rename bookmark" title="Rename" onclick={() => startRename(b)}>
+                    <Icon name="pencil" size={15} />
+                  </button>
+                  <button class="del" aria-label="Remove bookmark" title="Remove" onclick={() => onDeleteBookmark(b.cfi)}>
+                    <Icon name="trash" size={15} />
+                  </button>
                 </span>
-                {#if b.excerpt}<span class="text">{b.excerpt}</span>{/if}
-              </button>
-              <button class="del" aria-label="Remove bookmark" title="Remove" onclick={() => onDeleteBookmark(b.cfi)}>
-                <Icon name="trash" size={15} />
-              </button>
+              {/if}
             </li>
           {/each}
         </ul>
+      {:else if bookmarks.length}
+        <p class="empty">No bookmark matches “{filter.bookmarks}”.</p>
       {:else}
         <p class="empty">No bookmarks yet. Bookmark a page to come back to it later.</p>
       {/if}
-    {:else if highlights.length}
-      <ul>
-        {#each highlights as h (h.cfi)}
-          <li>
-            <button class="item" onclick={() => onJump(h.cfi)}>
-              <span
-                class="text quote"
-                class:underline={h.style === 'underline'}
-                style="--c: {colorValue(h.color)}"
-              >{h.text}</span>
-            </button>
-            <button class="del" aria-label="Remove highlight" title="Remove" onclick={() => onDeleteHighlight(h.cfi)}>
-              <Icon name="trash" size={15} />
-            </button>
-          </li>
-        {/each}
-      </ul>
     {:else}
-      <p class="empty">No notes yet. Select some text to highlight or underline it.</p>
+      {#if highlights.length}
+        <label class="field">
+          <Icon name="search" size={15} />
+          <input type="search" placeholder="Search notes" bind:value={filter.notes} />
+        </label>
+      {/if}
+      {#if shownHighlights.length}
+        <ul>
+          {#each shownHighlights as h (h.cfi)}
+            <li>
+              <button class="item" onclick={() => onJump(h.cfi)}>
+                <span
+                  class="text quote"
+                  class:underline={h.style === 'underline'}
+                  style="--c: {colorValue(h.color)}"
+                >{h.text}</span>
+                {#if pos(h.progress)}<span class="pct where">{pos(h.progress)}</span>{/if}
+              </button>
+              <span class="row-actions">
+                <button class="del" aria-label="Remove highlight" title="Remove" onclick={() => onDeleteHighlight(h.cfi)}>
+                  <Icon name="trash" size={15} />
+                </button>
+              </span>
+            </li>
+          {/each}
+        </ul>
+      {:else if highlights.length}
+        <p class="empty">No note matches “{filter.notes}”.</p>
+      {:else}
+        <p class="empty">No notes yet. Select some text to highlight or underline it.</p>
+      {/if}
     {/if}
   </div>
 </aside>
@@ -131,7 +281,7 @@
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.2rem; }
   li { position: relative; }
   .item {
-    display: flex; flex-direction: column; gap: 0.2rem; width: 100%; padding: 0.55rem 2.2rem 0.55rem 0.7rem;
+    display: flex; flex-direction: column; gap: 0.2rem; width: 100%; padding: 0.55rem 3.4rem 0.55rem 0.7rem;
     border: none; border-radius: 10px; text-align: left; font-size: 0.85rem; color: var(--fg);
   }
   .item:hover { background: color-mix(in srgb, var(--fg) 7%, transparent); color: var(--fg); }
@@ -147,12 +297,29 @@
   .quote:not(.underline) { background: color-mix(in srgb, var(--c) 32%, transparent); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
   .quote.underline { text-decoration: underline; text-decoration-color: var(--c); text-decoration-thickness: 2px; text-underline-offset: 3px; padding-left: 0; }
 
+  .row-actions { position: absolute; top: 0.4rem; right: 0.35rem; display: flex; gap: 1px; opacity: 0; transition: opacity 100ms ease; }
+  li:hover .row-actions, .row-actions:focus-within { opacity: 1; }
   .del {
-    position: absolute; top: 0.45rem; right: 0.4rem; display: grid; place-items: center; width: 26px; height: 26px; padding: 0;
-    border: none; border-radius: 7px; opacity: 0; transition: opacity 100ms ease;
+    display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: none; border-radius: 7px;
   }
-  li:hover .del, .del:focus-visible { opacity: 1; }
-  .del:hover { background: color-mix(in srgb, #e5484d 16%, transparent); color: #e5484d; }
+  .del:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
+  .del[aria-label^='Remove']:hover { background: color-mix(in srgb, #e5484d 16%, transparent); color: #e5484d; }
 
+  .field {
+    display: flex; align-items: center; gap: 0.5rem; padding: 0 0.65rem; margin-bottom: 0.6rem; height: 34px; border-radius: 10px;
+    border: 1px solid color-mix(in srgb, var(--muted) 35%, transparent); color: var(--muted);
+  }
+  .field:focus-within { border-color: var(--accent); }
+  .field input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; color: var(--fg); font: inherit; font-size: 0.85rem; }
+  .rename {
+    width: 100%; box-sizing: border-box; padding: 0.5rem 0.7rem; border-radius: 10px; font: inherit; font-size: 0.85rem; font-weight: 600;
+    color: var(--fg); background: transparent; border: 1px solid var(--accent); outline: none;
+  }
+  .chapter { font-size: 0.75rem; color: var(--muted); }
+  .where { align-self: flex-start; }
+  .status { margin: 0 0.2rem 0.4rem; font-size: 0.78rem; color: var(--muted); }
+  h3 { margin: 0.8rem 0.2rem 0.25rem; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+  .snippet { color: var(--fg); }
+  .snippet mark { background: color-mix(in srgb, var(--accent) 30%, transparent); color: inherit; border-radius: 2px; padding: 0 1px; }
   .empty { margin: 2rem 1rem; text-align: center; color: var(--muted); font-size: 0.85rem; line-height: 1.5; }
 </style>

@@ -13,17 +13,19 @@
   import ProgressBar from './ProgressBar.svelte'
   import SettingsPanel from './SettingsPanel.svelte'
   import HighlightToolbar from './HighlightToolbar.svelte'
-  import AnnotationsPanel, { type PanelTab } from './AnnotationsPanel.svelte'
-  import { deleteBookmark, listBookmarks, saveBookmark, type Bookmark } from './bookmarks'
+  import AnnotationsPanel, { type PanelTab, type SearchGroup } from './AnnotationsPanel.svelte'
+  import { deleteBookmark, listBookmarks, renameBookmark, saveBookmark, type Bookmark } from './bookmarks'
   import {
     colorValue,
     deleteHighlight,
     listHighlights,
     saveHighlight,
+    setHighlightProgress,
     type Highlight,
     type HighlightColor,
     type HighlightStyle,
   } from './highlights'
+  import { exitFullscreen, fullscreen, toggleFullscreen } from './fullscreen.svelte'
   import { settings, updateSettings, marginValues, type ReaderSettings } from './settings.svelte'
 
   let { book, onBack }: { book: Book; onBack: () => void } = $props()
@@ -121,6 +123,7 @@
         color,
         style: t.style,
         text: t.text ?? '',
+        progress: lastDetail?.fraction ?? null,
         createdAt: Date.now(),
       }
       highlights = [...highlights.filter((x) => x.cfi !== h.cfi), h]
@@ -211,6 +214,7 @@
     }
     const b: Bookmark = {
       cfi: CFI.collapse(d.cfi),
+      name: d.tocItem?.label?.trim() || `Page ${page ? page.current + 1 : ''}`.trim(),
       section: d.section?.current ?? 0,
       label: d.tocItem?.label ?? '',
       excerpt: (d.range?.toString() ?? '').replace(/\s+/g, ' ').trim().slice(0, 140),
@@ -218,7 +222,74 @@
       createdAt: Date.now(),
     }
     bookmarks = [...bookmarks, b]
+    // Open the list with the new bookmark's name ready to type over.
+    drawer = 'bookmarks'
+    renameCfi = b.cfi
     await saveBookmark(book.id, b)
+  }
+
+  /** A bookmark just made, which the panel opens for naming. */
+  let renameCfi = $state<string | null>(null)
+
+  async function rename(cfi: string, name: string) {
+    bookmarks = bookmarks.map((b) => (b.cfi === cfi ? { ...b, name } : b))
+    await renameBookmark(book.id, cfi, name)
+  }
+
+  /** "p. 12" for a 0..1 position, from the current page count. */
+  function pageOf(progress: number | null): string {
+    if (progress == null || !page || page.total <= 0) return ''
+    const n = Math.min(page.total, Math.max(1, Math.round(progress * page.total)))
+    return `p. ${page.estimated ? '~' : ''}${n}`
+  }
+
+  // Search the whole book. Results are marked in the text until the search is cleared.
+  let searchQuery = $state('')
+  let searching = $state(false)
+  let results = $state<SearchGroup[]>([])
+  let searchToken = 0
+  let searchTimer: ReturnType<typeof setTimeout> | undefined
+
+  function onQuery(q: string) {
+    searchQuery = q
+    clearTimeout(searchTimer)
+    searchTimer = setTimeout(() => runSearch(q.trim()), 300)
+  }
+
+  async function runSearch(q: string) {
+    const v = view
+    const token = ++searchToken
+    results = []
+    v?.clearSearch()
+    if (!v || q.length < 2) {
+      searching = false
+      return
+    }
+    searching = true
+    try {
+      for await (const r of v.search({ query: q })) {
+        if (token !== searchToken) return // a newer search took over
+        const item = r as { label?: string; subitems?: SearchGroup['items'] }
+        if (item.subitems) results = [...results, { label: item.label ?? '', items: item.subitems }]
+      }
+    } catch (err) {
+      console.warn('Search failed', err)
+    }
+    if (token === searchToken) searching = false
+  }
+
+  function clearSearch() {
+    searchToken++
+    clearTimeout(searchTimer)
+    searchQuery = ''
+    results = []
+    searching = false
+    view?.clearSearch()
+  }
+
+  function openSearch() {
+    if (drawer === 'search') drawer = null
+    else drawer = 'search'
   }
 
   async function removeBookmark(cfi: string) {
@@ -592,6 +663,7 @@
     v.addEventListener('load', (e) => {
       const { doc, index } = (e as CustomEvent<{ doc: Document; index: number }>).detail
       doc.addEventListener('keydown', onKey)
+      doc.addEventListener('keydown', (ev) => ev.key === 'F11' && toggleFullscreen())
       // Offer to highlight when a selection is finished with the mouse or the keyboard.
       doc.addEventListener('mouseup', (ev) => {
         const at = { x: toWindow(ev)[0], y: toWindow(ev)[1] }
@@ -637,6 +709,16 @@
     highlights = await listHighlights(book.id)
     bookmarks = await listBookmarks(book.id)
     await v.init({ lastLocation: book.location, showTextStart: !book.location })
+    // Highlights saved before positions were tracked: use where their chapter starts.
+    const starts = v.getSectionFractions()
+    for (const h of highlights) {
+      if (h.progress != null) continue
+      const p = starts[h.section]
+      if (p == null) continue
+      h.progress = p
+      setHighlightProgress(book.id, h.cfi, p).catch(console.error)
+    }
+    highlights = [...highlights]
   }
 
   function onKey(e: KeyboardEvent) {
@@ -650,8 +732,14 @@
     }
     // Ctrl+D: bookmark this page (or remove its bookmark).
     if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'd') {
+      if ((e.target as Element | null)?.closest?.('input, textarea')) return
       e.preventDefault()
       toggleBookmark()
+      return
+    }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'f') {
+      e.preventDefault()
+      drawer = 'search'
       return
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return
@@ -662,6 +750,8 @@
     if (e.key === 'Escape') {
       if (toolbar) closeToolbar()
       else if (drawer) drawer = null
+      else if (searchQuery) clearSearch()
+      else if (fullscreen.on) exitFullscreen()
       else if (note) closeNote()
       else if (settingsOpen) closeSettings()
       else onBack()
@@ -709,6 +799,16 @@
     {/if}
     <button
       class="ghost nav"
+      class:on={drawer === 'search'}
+      aria-pressed={drawer === 'search'}
+      onclick={openSearch}
+      title="Search in book (Ctrl+F)"
+      aria-label="Search"
+    >
+      <Icon name="search" />
+    </button>
+    <button
+      class="ghost nav"
       class:on={bookmarked}
       aria-pressed={drawer === 'bookmarks'}
       onclick={() => toggleDrawer('bookmarks')}
@@ -752,6 +852,14 @@
       bookmarks={sortedBookmarks}
       highlights={sortedHighlights}
       {bookmarked}
+      query={searchQuery}
+      {searching}
+      {results}
+      {renameCfi}
+      {pageOf}
+      onQuery={onQuery}
+      onRename={rename}
+      onRenameShown={() => (renameCfi = null)}
       onTab={(t) => (drawer = t)}
       onClose={() => (drawer = null)}
       onToggleBookmark={toggleBookmark}

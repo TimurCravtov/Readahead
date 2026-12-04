@@ -62,6 +62,9 @@ export interface FoliateView extends HTMLElement {
   addAnnotation(annotation: { value: string; [key: string]: unknown }): Promise<unknown>
   deleteAnnotation(annotation: { value: string }): Promise<unknown>
   getCFI(index: number, range?: Range): string
+  /** Yields { progress } while it works, { label, subitems } per chapter with matches, then 'done'. */
+  search(opts: { query: string; matchCase?: boolean; matchWholeWords?: boolean }): AsyncGenerator<unknown>
+  clearSearch(): void
   goToFraction(fraction: number): Promise<void>
   getSectionFractions(): number[]
   resolveNavigation(target: string | number): { index?: number } | null
