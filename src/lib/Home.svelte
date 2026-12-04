@@ -14,7 +14,7 @@
   import BookCard from './BookCard.svelte'
   import Icon from './Icon.svelte'
   import SettingsPanel from './SettingsPanel.svelte'
-  import { sync, autoSync } from './sync.svelte'
+  import { sync, autoSync, syncNow } from './sync.svelte'
 
   let { onOpen }: { onOpen: (b: Book) => void } = $props()
 
@@ -122,18 +122,25 @@
   }
 
   async function remove(book: Book) {
-    const ok = await ask(`Remove “${book.title}” from your library? Reading progress will be lost.`, {
-      title: 'Remove book',
-      kind: 'warning',
-      okLabel: 'Remove',
-    })
+    const synced = !!sync.status?.provider
+    const ok = await ask(
+      synced
+        ? `Remove “${book.title}” from your library on all your devices? It is also deleted from sync, along with its reading progress, highlights and bookmarks.`
+        : `Remove “${book.title}” from your library? Reading progress will be lost.`,
+      {
+        title: synced ? 'Remove book everywhere' : 'Remove book',
+        kind: 'warning',
+        okLabel: synced ? 'Remove everywhere' : 'Remove',
+      },
+    )
     if (!ok) return
     await removeBook(book.id)
     await refresh()
     say(`Removed “${book.title}”`)
+    if (synced) syncNow() // send the removal out now rather than at the next sync
   }
 
-  // A sync that brought in other devices' progress and notes: show it.
+  // A sync may have brought in books, progress or notes from other devices: show them.
   $effect(() => {
     if (sync.changes) refresh()
   })
