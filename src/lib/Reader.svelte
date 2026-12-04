@@ -754,14 +754,23 @@
   // Either way the zoom is toward the pointer: the text (or the spot of the page)
   // under it stays under it.
   let pageZoom: number | null = null // null: fit the page
-  const ZOOM_STEP = 1.12 // per step of a fixed page; a wheel notch is about three steps (≈1.4×)
+  const ZOOM_STEP = 1.06 // per step of a fixed page; a wheel notch is about three steps
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
   // One zoom at a time: each waits for the previous layout to settle. Steps that
   // arrive meanwhile are added up and applied together.
   let zoomChain: Promise<unknown> = Promise.resolve()
   let queued: { steps: number; at?: ZoomPoint } | null = null
 
+  let textSteps = 0 // fractions of a step not yet applied to the font size
+
   function zoomSteps(steps: number, at?: ZoomPoint) {
+    if (view?.isFixedLayout) return zoomPageSmoothly(steps, at ?? centre())
+    // Font sizes are whole pixels: gather fractions (a trackpad pinch) until they make one.
+    textSteps += steps
+    const whole = Math.trunc(textSteps)
+    if (!whole) return
+    textSteps -= whole
+    steps = whole
     if (queued) {
       queued.steps += steps
       queued.at = at ?? queued.at
@@ -783,6 +792,7 @@
         const v = view
         if (!v) return
         if (v.isFixedLayout) {
+          pageTarget = null
           pageZoom = null
           v.renderer.setAttribute('zoom', 'fit-page')
         } else {
@@ -801,8 +811,7 @@
   async function doZoom(steps: number, at: ZoomPoint = centre()) {
     const v = view
     if (!v) return
-    if (v.isFixedLayout) await zoomPage(v, steps, at)
-    else await zoomText(v, steps, at)
+    await zoomText(v, steps, at)
   }
 
   /** The text under a window point, as a range in its book frame. */
@@ -832,6 +841,42 @@
     }
   }
 
+
+  // Fixed pages glide to the new scale instead of jumping: each gesture moves a
+  // target, and every frame closes part of the distance to it. A frame only
+  // resizes the page in CSS (the sharp redraw comes once it stops), so it is cheap.
+  let pageTarget: number | null = null
+  let pageAt: ZoomPoint = { x: 0, y: 0 }
+  let gliding = 0
+  const GLIDE = 0.3 // share of the remaining distance covered per frame (~150 ms to settle)
+
+  /** The scale the page is shown at (pdf.js records it on the page). */
+  function shownZoom(v: FoliateView): number {
+    if (pageZoom != null) return pageZoom
+    const doc = v.renderer.getContents?.()[0]?.doc
+    return parseFloat(doc?.documentElement.style.getPropertyValue('--scale-factor') ?? '') / devicePixelRatio || 1
+  }
+
+  function zoomPageSmoothly(steps: number, at: ZoomPoint) {
+    const v = view
+    if (!v) return
+    pageTarget = Math.min(6, Math.max(0.3, (pageTarget ?? shownZoom(v)) * ZOOM_STEP ** steps))
+    pageAt = at
+    gliding ||= requestAnimationFrame(glide)
+  }
+
+  function glide() {
+    gliding = 0
+    const v = view
+    if (!v?.isFixedLayout || pageTarget == null) return
+    const now = shownZoom(v)
+    const ratio = pageTarget / now
+    const done = Math.abs(ratio - 1) < 0.002
+    setPageZoom(v, done ? pageTarget : now * ratio ** GLIDE, pageAt)
+    if (done) pageTarget = null
+    else gliding = requestAnimationFrame(glide)
+  }
+
   /** On-screen box of the page being shown. */
   function pageBox(v: FoliateView): DOMRect | null {
     for (const { doc } of v.renderer.getContents?.() ?? []) {
@@ -841,16 +886,13 @@
     return null
   }
 
-  async function zoomPage(v: FoliateView, steps: number, at: ZoomPoint) {
+  /** Show the page at `zoom`, keeping the spot under `at` where it is. */
+  function setPageZoom(v: FoliateView, zoom: number, at: ZoomPoint) {
     const r = v.renderer
-    // The scale the page has now (pdf.js records it on the page): zoom starts from what you see.
-    const doc = r.getContents?.()[0]?.doc
-    const shown = parseFloat(doc?.documentElement.style.getPropertyValue('--scale-factor') ?? '') / devicePixelRatio
     const before = pageBox(v)
     const spot = before && { u: (at.x - before.left) / before.width, v: (at.y - before.top) / before.height }
-    pageZoom = Math.min(6, Math.max(0.3, (pageZoom ?? (shown || 1)) * ZOOM_STEP ** steps))
-    // The page is resized at once (its sharp redraw follows later), so it can be measured straight away.
-    r.setAttribute('zoom', String(pageZoom))
+    pageZoom = zoom
+    r.setAttribute('zoom', String(zoom))
     // The page grew or shrank around its own corner; scroll so the same spot is under the pointer.
     const after = pageBox(v)
     if (spot && after) {
@@ -865,6 +907,7 @@
     open().catch((e) => (error = String(e)))
     return () => {
       offZoom()
+      cancelAnimationFrame(gliding)
       offTheme()
       settleToken++
       closeNote()
@@ -1031,8 +1074,10 @@
       return
     }
     if ((e.ctrlKey || e.metaKey) && !e.altKey) {
-      if (e.key === '=' || e.key === '+') zoomSteps(1)
-      else if (e.key === '-') zoomSteps(-1)
+      // A key press is a wheel notch on a page, one pixel of type in a text book.
+      const step = view?.isFixedLayout ? 3 : 1
+      if (e.key === '=' || e.key === '+') zoomSteps(step)
+      else if (e.key === '-') zoomSteps(-step)
       else if (e.key === '0') resetZoom()
       else return
       e.preventDefault()
