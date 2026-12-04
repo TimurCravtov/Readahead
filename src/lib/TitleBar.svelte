@@ -5,7 +5,21 @@
   import logo from '../assets/logo.png'
   import { fullscreen, toggleFullscreen } from './fullscreen.svelte'
 
-  let { title = '', leading, actions }: { title?: string; leading?: Snippet; actions?: Snippet } = $props()
+  let {
+    title = '',
+    leading,
+    actions,
+    reveal = false,
+    onleave,
+  }: {
+    title?: string
+    leading?: Snippet
+    actions?: Snippet
+    /** In full screen: show the bar now (the reader's controls are up), whether or not the pointer is at the top. */
+    reveal?: boolean
+    /** The pointer left the bar. */
+    onleave?: () => void
+  } = $props()
 
   // Only Windows runs undecorated (src-tauri/tauri.windows.conf.json);
   // macOS and Linux keep their native title bars.
@@ -24,9 +38,10 @@
   })
 </script>
 
-<!-- Full screen hides the bar; it slides back in when the pointer touches the top edge. -->
+<!-- Full screen hides the bar; it slides back in when the pointer touches the top edge, or when `reveal` is set. -->
 {#if fullscreen.on}<div class="edge"></div>{/if}
-<div class="shell" class:fs={fullscreen.on}>
+<!-- svelte-ignore a11y_no_static_element_interactions (the handler only reports the pointer leaving) -->
+<div class="shell" class:fs={fullscreen.on} class:reveal onpointerleave={onleave}>
 {#if custom}
   <div class="titlebar" class:maximized data-tauri-drag-region>
     {#if leading}<div class="leading">{@render leading()}</div>{/if}
@@ -69,7 +84,7 @@
     transform: translateY(-100%); transition: transform 160ms ease;
   }
   .edge { position: fixed; top: 0; left: 0; right: 0; height: 6px; z-index: 61; }
-  .edge:hover + .shell.fs, .shell.fs:hover, .shell.fs:focus-within { transform: none; }
+  .edge:hover + .shell.fs, .shell.fs:hover, .shell.fs:focus-within, .shell.fs.reveal { transform: none; }
   :global(.ghost.nav) { width: 30px; padding: 0; justify-content: center; }
   .titlebar,
   .toolbar {
