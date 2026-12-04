@@ -14,3 +14,7 @@ READAHEAD_GOOGLE_CLIENT_ID=... READAHEAD_GOOGLE_CLIENT_SECRET=... npm run tauri 
 ```
 
 Or put them in a `.env` at the project root (git-ignored): the client ID on the first line and the secret on the second, or as `KEY=value` lines. (For a desktop app Google does not treat the secret as confidential.) Builds without them still work: the app asks for your own client under "Advanced".
+
+## Website
+
+A short feature overview is in [`docs/web`](docs/web/index.html), a static page you can publish with GitHub Pages (Settings, Pages, deploy from the `docs` folder).
