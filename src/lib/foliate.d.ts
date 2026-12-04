@@ -19,6 +19,8 @@ export interface FoliateRelocate {
   time?: { section: number; total: number }
   tocItem?: { label: string; href: string }
   cfi: string
+  /** The text on screen. */
+  range?: Range
 }
 
 export interface TocItem {

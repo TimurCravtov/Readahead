@@ -24,6 +24,8 @@
     marker: '<path d="M14.5 4.5l5 5-9 9H5.5v-5z"/><path d="M4 21h9"/>',
     underline: '<path d="M7 4.5v7a5 5 0 0 0 10 0v-7"/><path d="M5 20h14"/>',
     copy: '<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 9V6.5a2 2 0 0 0-2-2H6.5a2 2 0 0 0-2 2V13a2 2 0 0 0 2 2H9"/>',
+    bookmark: '<path d="M7.5 4.5h9a1.5 1.5 0 0 1 1.5 1.5v14l-6-4.2L6 20V6a1.5 1.5 0 0 1 1.5-1.5z"/>',
+    notes: '<path d="M5 7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v8.5L14.5 20H8a3 3 0 0 1-3-3z"/><path d="M14.5 20v-2.5a2 2 0 0 1 2-2H19"/><path d="M9 9h6M9 12.5h3.5"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     play: '<path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.8l-10-6.5A1 1 0 0 0 8 5.5z"/>',
     upload: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M5 15v2.5A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5V15"/>',
@@ -32,14 +34,14 @@
 </script>
 
 <script lang="ts">
-  let { name, size = 16 }: { name: IconName; size?: number } = $props()
+  let { name, size = 16, filled = false }: { name: IconName; size?: number; filled?: boolean } = $props()
 </script>
 
 <svg
   width={size}
   height={size}
   viewBox="0 0 24 24"
-  fill="none"
+  fill={filled ? 'currentColor' : 'none'}
   stroke="currentColor"
   stroke-width="1.5"
   stroke-linecap="round"

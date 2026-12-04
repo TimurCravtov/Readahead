@@ -3,6 +3,7 @@
   import '../../vendor/foliate-js/view.js'
   import { FootnoteHandler } from '../../vendor/foliate-js/footnotes.js'
   import { Overlayer } from '../../vendor/foliate-js/overlayer.js'
+  import * as CFI from '../../vendor/foliate-js/epubcfi.js'
   import type { FoliateView, FoliateRelocate, PageInfo, TocItem } from './foliate'
   import { ScreenPages, pageInfoFrom, formatPage, formatPercent } from './pageinfo'
   import { bookCSS, onThemeChange } from './bookStyles'
@@ -12,6 +13,8 @@
   import ProgressBar from './ProgressBar.svelte'
   import SettingsPanel from './SettingsPanel.svelte'
   import HighlightToolbar from './HighlightToolbar.svelte'
+  import AnnotationsPanel, { type PanelTab } from './AnnotationsPanel.svelte'
+  import { deleteBookmark, listBookmarks, saveBookmark, type Bookmark } from './bookmarks'
   import {
     colorValue,
     deleteHighlight,
@@ -37,7 +40,7 @@
   // Highlights. Selecting text opens a toolbar to highlight or underline it in one
   // of five colours; clicking an existing highlight opens the same toolbar to
   // change or remove it. They are stored per book and redrawn when it opens.
-  let highlights: Highlight[] = []
+  let highlights = $state<Highlight[]>([])
   type Anchor = { left: number; right: number; top: number; bottom: number }
   let toolbar = $state<{
     mode: 'new' | 'edit'
@@ -151,13 +154,85 @@
     await draw(next)
   }
 
+  async function removeHighlightAt(cfi: string) {
+    highlights = highlights.filter((x) => x.cfi !== cfi)
+    await view?.deleteAnnotation({ value: cfi })
+    await deleteHighlight(book.id, cfi)
+  }
+
   async function removeHighlight() {
     const t = toolbar
     if (!t) return
     closeToolbar()
-    highlights = highlights.filter((x) => x.cfi !== t.cfi)
-    await view?.deleteAnnotation({ value: t.cfi })
-    await deleteHighlight(book.id, t.cfi)
+    await removeHighlightAt(t.cfi)
+  }
+
+  // Bookmarks and notes. The title bar's two buttons open one side panel on
+  // either tab. A bookmark is the address of the first character on a page, and
+  // a page counts as bookmarked when a bookmark falls within the text on screen.
+  let bookmarks = $state<Bookmark[]>([])
+  let drawer = $state<PanelTab | null>(null)
+  let here = $state<{ cfi: string } | null>(null)
+
+  const byBook = <T extends { cfi: string }>(xs: T[]) =>
+    [...xs].sort((a, b) => {
+      try {
+        return CFI.compare(a.cfi, b.cfi)
+      } catch {
+        return 0
+      }
+    })
+  const sortedBookmarks = $derived(byBook(bookmarks))
+  const sortedHighlights = $derived(byBook(highlights))
+
+  const pageBookmarks = $derived.by(() => {
+    if (!here) return []
+    const start: string = CFI.collapse(here.cfi)
+    const end: string = CFI.collapse(here.cfi, true)
+    return bookmarks.filter((b) => {
+      try {
+        // A page with no extent (comics) matches only its own address.
+        return start === end ? b.cfi === start : CFI.compare(b.cfi, start) >= 0 && CFI.compare(b.cfi, end) < 0
+      } catch {
+        return false
+      }
+    })
+  })
+  const bookmarked = $derived(pageBookmarks.length > 0)
+
+  async function toggleBookmark() {
+    const d = lastDetail
+    if (!d) return
+    if (pageBookmarks.length) {
+      const gone = pageBookmarks.map((b) => b.cfi)
+      bookmarks = bookmarks.filter((b) => !gone.includes(b.cfi))
+      await Promise.all(gone.map((cfi) => deleteBookmark(book.id, cfi)))
+      return
+    }
+    const b: Bookmark = {
+      cfi: CFI.collapse(d.cfi),
+      section: d.section?.current ?? 0,
+      label: d.tocItem?.label ?? '',
+      excerpt: (d.range?.toString() ?? '').replace(/\s+/g, ' ').trim().slice(0, 140),
+      progress: d.fraction,
+      createdAt: Date.now(),
+    }
+    bookmarks = [...bookmarks, b]
+    await saveBookmark(book.id, b)
+  }
+
+  async function removeBookmark(cfi: string) {
+    bookmarks = bookmarks.filter((b) => b.cfi !== cfi)
+    await deleteBookmark(book.id, cfi)
+  }
+
+  function toggleDrawer(tab: PanelTab) {
+    drawer = drawer === tab ? null : tab
+  }
+
+  async function jumpTo(cfi: string) {
+    drawer = null
+    await view?.goTo(cfi) // recorded in the history, so Back returns here
   }
 
   function copySelection() {
@@ -280,10 +355,11 @@
   /** Left quarter: previous page. Right quarter: next page. Middle: show or hide controls. */
   function onZoneClick(x: number) {
     // A click on the page just closes an open note, toolbar or the settings panel.
-    if (note || settingsOpen || toolbar) {
+    if (note || settingsOpen || toolbar || drawer) {
       closeNote()
       closeSettings()
       closeToolbar()
+      drawer = null
       return
     }
     const r = stage.getBoundingClientRect()
@@ -351,6 +427,7 @@
     if (!v) return
     page = pageInfoFrom(detail, v.isFixedLayout, v.renderer, screens)
     chapter = detail.tocItem?.label ?? ''
+    here = { cfi: detail.cfi }
     queueSave({
       location: detail.cfi,
       progress: page && page.total > 0 ? (page.current + 1) / page.total : detail.fraction,
@@ -558,6 +635,7 @@
     applySettings(settings)
     screens = new ScreenPages(v.book.sections)
     highlights = await listHighlights(book.id)
+    bookmarks = await listBookmarks(book.id)
     await v.init({ lastLocation: book.location, showTextStart: !book.location })
   }
 
@@ -570,6 +648,12 @@
       e.preventDefault()
       return
     }
+    // Ctrl+D: bookmark this page (or remove its bookmark).
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'd') {
+      e.preventDefault()
+      toggleBookmark()
+      return
+    }
     if (e.ctrlKey || e.metaKey || e.altKey) return
     // Let the settings panel's own controls (text size slider, buttons) keep their keys.
     const target = e.target as Element | null
@@ -577,6 +661,7 @@
     if (e.key === ' ' && target?.closest?.('button')) return
     if (e.key === 'Escape') {
       if (toolbar) closeToolbar()
+      else if (drawer) drawer = null
       else if (note) closeNote()
       else if (settingsOpen) closeSettings()
       else onBack()
@@ -622,6 +707,26 @@
         <Icon name="redo" />
       </button>
     {/if}
+    <button
+      class="ghost nav"
+      class:on={bookmarked}
+      aria-pressed={drawer === 'bookmarks'}
+      onclick={() => toggleDrawer('bookmarks')}
+      title="Bookmarks (Ctrl+D bookmarks this page)"
+      aria-label="Bookmarks"
+    >
+      <Icon name="bookmark" filled={bookmarked} />
+    </button>
+    <button
+      class="ghost nav"
+      class:on={drawer === 'notes'}
+      aria-pressed={drawer === 'notes'}
+      onclick={() => toggleDrawer('notes')}
+      title="Notes"
+      aria-label="Notes"
+    >
+      <Icon name="notes" />
+    </button>
   {/snippet}
 </TitleBar>
 <div
@@ -641,6 +746,20 @@
     <div class="host" bind:this={host}></div>
   </div>
   {#if error}<p class="error">{error}</p>{/if}
+  {#if drawer}
+    <AnnotationsPanel
+      tab={drawer}
+      bookmarks={sortedBookmarks}
+      highlights={sortedHighlights}
+      {bookmarked}
+      onTab={(t) => (drawer = t)}
+      onClose={() => (drawer = null)}
+      onToggleBookmark={toggleBookmark}
+      onJump={jumpTo}
+      onDeleteBookmark={removeBookmark}
+      onDeleteHighlight={removeHighlightAt}
+    />
+  {/if}
   <div class="note" class:open={!!note} class:raised={controlsVisible} aria-hidden={!note} role="region" aria-label="Note">
     <div class="note-head">
       <span class="note-label">{note?.label ?? ''}</span>
@@ -715,6 +834,7 @@
 <style>
   /* overflow: hidden keeps the off-screen controls from making the page scrollable. */
   :global(.ghost.nav) { width: 30px; padding: 0; justify-content: center; }
+  :global(.ghost.nav.on) { color: var(--accent); }
   .stage { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; overflow: hidden; }
   .reader { flex: 1; min-height: 0; position: relative; }
   .host { position: absolute; inset: 0; }
