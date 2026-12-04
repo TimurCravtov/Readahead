@@ -34,6 +34,14 @@ export interface FoliateView extends HTMLElement {
     toc?: TocItem[] | null
   }
   isFixedLayout: boolean
+  /** Where you have jumped from: links, footnotes and other jumps are recorded; page turns are not. */
+  history: {
+    back(): void
+    forward(): void
+    readonly canGoBack: boolean
+    readonly canGoForward: boolean
+    addEventListener(type: 'index-change', listener: () => void): void
+  }
   renderer: HTMLElement & {
     atEnd?: boolean
     scrolled?: boolean

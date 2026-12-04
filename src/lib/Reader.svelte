@@ -23,6 +23,9 @@
   let settingsOpen = $state(false)
   /** Comics and other fixed-layout books can't change font or layout. */
   let fixedLayout = $state(false)
+  // Jumping (footnote "Go to note", links) records where you were so you can come back.
+  let canGoBack = $state(false)
+  let canGoForward = $state(false)
 
   // Footnotes: clicking a note marker (^1, a superscript link, an epub noteref)
   // opens the note in a panel at the bottom instead of jumping to the notes page.
@@ -311,6 +314,10 @@
     v.style.cssText = 'display:block;width:100%;height:100%'
     host.append(v)
     view = v
+    v.history.addEventListener('index-change', () => {
+      canGoBack = v.history.canGoBack
+      canGoForward = v.history.canGoForward
+    })
     v.addEventListener('relocate', (e) => {
       const detail = (e as CustomEvent<FoliateRelocate>).detail
       // Readest also skips late relocates that carry no location.
@@ -356,6 +363,14 @@
   }
 
   function onKey(e: KeyboardEvent) {
+    // Alt+Left / Alt+Right: back and forward through where you have jumped from.
+    if (e.altKey && !e.ctrlKey && !e.metaKey) {
+      if (e.key === 'ArrowLeft') view?.history.back()
+      else if (e.key === 'ArrowRight') view?.history.forward()
+      else return
+      e.preventDefault()
+      return
+    }
     if (e.ctrlKey || e.metaKey || e.altKey) return
     // Let the settings panel's own controls (text size slider, buttons) keep their keys.
     const target = e.target as Element | null
@@ -378,10 +393,29 @@
   }
 </script>
 
-<svelte:window onkeydown={onKey} onresize={onResize} />
+<!-- Mouse side buttons (3 = back, 4 = forward) navigate like Alt+Left / Alt+Right. -->
+<svelte:window
+  onkeydown={onKey}
+  onresize={onResize}
+  onmouseup={(e) => {
+    if (e.button === 3 || e.button === 4) {
+      e.preventDefault()
+      if (e.button === 3) view?.history.back()
+      else view?.history.forward()
+    }
+  }}
+/>
 
 <TitleBar title={book.title}>
   {#snippet actions()}
+    {#if canGoBack || canGoForward}
+      <button class="ghost nav" disabled={!canGoBack} onclick={() => view?.history.back()} title="Go back (Alt+Left)" aria-label="Go back">
+        <Icon name="undo" />
+      </button>
+      <button class="ghost nav" disabled={!canGoForward} onclick={() => view?.history.forward()} title="Go forward (Alt+Right)" aria-label="Go forward">
+        <Icon name="redo" />
+      </button>
+    {/if}
     <button class="ghost" onclick={onBack} title="Back to library (Esc)">
       <Icon name="back" />
       <span>Library</span>
@@ -465,6 +499,7 @@
 
 <style>
   /* overflow: hidden keeps the off-screen controls from making the page scrollable. */
+  :global(.ghost.nav) { width: 30px; padding: 0; justify-content: center; }
   .stage { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; overflow: hidden; }
   .reader { flex: 1; min-height: 0; position: relative; }
   .host { position: absolute; inset: 0; }
