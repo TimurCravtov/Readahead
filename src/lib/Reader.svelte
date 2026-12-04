@@ -664,8 +664,17 @@
       const { doc, index } = (e as CustomEvent<{ doc: Document; index: number }>).detail
       doc.addEventListener('keydown', onKey)
       doc.addEventListener('keydown', (ev) => ev.key === 'F11' && toggleFullscreen())
+      // Dragging a selection to the edge must not flip the page: hold it still
+      // until the button is released.
+      doc.addEventListener('mousedown', (ev) => {
+        if (ev.button === 0) v.renderer.pinScroll?.(true)
+      })
+      const unpin = () => v.renderer.pinScroll?.(false)
+      doc.addEventListener('dragend', unpin)
+      doc.addEventListener('blur', unpin)
       // Offer to highlight when a selection is finished with the mouse or the keyboard.
       doc.addEventListener('mouseup', (ev) => {
+        unpin()
         const at = { x: toWindow(ev)[0], y: toWindow(ev)[1] }
         pointer = at
         setTimeout(() => offerHighlight(doc, index, at), 0)
@@ -773,6 +782,7 @@
   onkeydown={onKey}
   onresize={onResize}
   onmouseup={(e) => {
+    view?.renderer.pinScroll?.(false) // a selection drag that ended outside the book
     if (e.button === 3 || e.button === 4) {
       e.preventDefault()
       if (e.button === 3) view?.history.back()

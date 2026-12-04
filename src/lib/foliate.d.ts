@@ -47,6 +47,8 @@ export interface FoliateView extends HTMLElement {
   renderer: HTMLElement & {
     atEnd?: boolean
     scrolled?: boolean
+    /** Readahead patch: hold the page still (paginated flow) while a selection is dragged. */
+    pinScroll?(on: boolean): void
     /** Re-run the layout after changing an attribute that doesn't do so itself. */
     render?(): void
     /** Jump to a section; a numeric `anchor` is a 0..1 position inside it. */

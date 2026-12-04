@@ -556,6 +556,16 @@ export class Paginator extends HTMLElement {
         this.#footer = this.#root.getElementById('footer')
 
         this.#observer.observe(this.#container)
+        // Readahead patch: while a text selection is being dragged, the browser
+        // autoscrolls the page when the pointer nears an edge, which flips the
+        // page. pinScroll() holds the position until the drag ends.
+        this.#container.addEventListener('scroll', () => {
+            const pin = this.#pin
+            if (!pin) return
+            const c = this.#container
+            if (c.scrollLeft !== pin.left) c.scrollLeft = pin.left
+            if (c.scrollTop !== pin.top) c.scrollTop = pin.top
+        })
         this.#container.addEventListener('scroll', () => this.dispatchEvent(new Event('scroll')))
         this.#container.addEventListener('scroll', debounce(() => {
             if (this.scrolled) {
@@ -762,6 +772,12 @@ export class Paginator extends HTMLElement {
         }))
         this.#scrollToAnchor(this.#anchor)
     }
+    #pin = null
+    /** Hold the current page still (paginated flow only) while a selection is dragged; pass false to release. */
+    pinScroll(on) {
+        const c = this.#container
+        this.#pin = on && !this.scrolled ? { left: c.scrollLeft, top: c.scrollTop } : null
+    }
     get scrolled() {
         return this.getAttribute('flow') === 'scrolled'
     }
@@ -892,6 +908,7 @@ export class Paginator extends HTMLElement {
         return this.#scrollToPage(Math.floor(offset / this.size) + (this.#rtl ? -1 : 1), reason)
     }
     async #scrollTo(offset, reason, smooth) {
+        this.#pin = null // a real page turn always wins over a pinned drag
         const element = this.#container
         const { scrollProp, size } = this
         if (element[scrollProp] === offset) {
