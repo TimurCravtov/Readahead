@@ -46,6 +46,16 @@ CREATE TABLE IF NOT EXISTS highlights (
     created_at INTEGER NOT NULL,
     PRIMARY KEY (book_id, cfi)
 );
+CREATE TABLE IF NOT EXISTS bookmarks (
+    book_id    TEXT NOT NULL,
+    cfi        TEXT NOT NULL,
+    section    INTEGER NOT NULL,
+    label      TEXT NOT NULL DEFAULT '',
+    excerpt    TEXT NOT NULL DEFAULT '',
+    progress   REAL NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (book_id, cfi)
+);
 ";
 
 const SUPPORTED: &[&str] = &["epub", "mobi", "azw3", "azw", "fb2", "fbz", "cbz"];
@@ -85,6 +95,21 @@ pub struct Highlight {
     /// "highlight" (filled) or "underline".
     style: String,
     text: String,
+    created_at: i64,
+}
+
+/// A bookmarked page. `cfi` is foliate's address of the page's first character.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Bookmark {
+    cfi: String,
+    section: i64,
+    /// Chapter title at the time, for display.
+    label: String,
+    /// The first words on the page, for display.
+    excerpt: String,
+    /// 0..1 through the book.
+    progress: f64,
     created_at: i64,
 }
 
@@ -342,6 +367,63 @@ pub async fn delete_highlight(lib: State<'_, Library>, book_id: String, cfi: Str
 }
 
 #[tauri::command]
+pub async fn list_bookmarks(lib: State<'_, Library>, book_id: String) -> Result<Vec<Bookmark>, String> {
+    let db = lib.db.lock().map_err(err)?;
+    let mut stmt = db
+        .prepare(
+            "SELECT cfi, section, label, excerpt, progress, created_at FROM bookmarks
+             WHERE book_id = ?1 ORDER BY created_at",
+        )
+        .map_err(err)?;
+    let rows = stmt
+        .query_map([&book_id], |r| {
+            Ok(Bookmark {
+                cfi: r.get(0)?,
+                section: r.get(1)?,
+                label: r.get(2)?,
+                excerpt: r.get(3)?,
+                progress: r.get(4)?,
+                created_at: r.get(5)?,
+            })
+        })
+        .map_err(err)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(err)?;
+    Ok(rows)
+}
+
+#[tauri::command]
+pub async fn save_bookmark(
+    lib: State<'_, Library>,
+    book_id: String,
+    cfi: String,
+    section: i64,
+    label: String,
+    excerpt: String,
+    progress: f64,
+) -> Result<(), String> {
+    let db = lib.db.lock().map_err(err)?;
+    db.execute(
+        "INSERT OR REPLACE INTO bookmarks (book_id, cfi, section, label, excerpt, progress, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        params![book_id, cfi, section, label, excerpt, progress.clamp(0.0, 1.0), now()],
+    )
+    .map_err(err)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn delete_bookmark(lib: State<'_, Library>, book_id: String, cfi: String) -> Result<(), String> {
+    let db = lib.db.lock().map_err(err)?;
+    db.execute(
+        "DELETE FROM bookmarks WHERE book_id = ?1 AND cfi = ?2",
+        params![book_id, cfi],
+    )
+    .map_err(err)?;
+    Ok(())
+}
+
+#[tauri::command]
 pub async fn remove_book(lib: State<'_, Library>, id: String) -> Result<(), String> {
     let format = lib.format_of(&id)?;
     let cover: Option<String> = {
@@ -352,6 +434,7 @@ pub async fn remove_book(lib: State<'_, Library>, id: String) -> Result<(), Stri
             .map_err(err)?
             .flatten();
         db.execute("DELETE FROM highlights WHERE book_id = ?1", [&id]).map_err(err)?;
+        db.execute("DELETE FROM bookmarks WHERE book_id = ?1", [&id]).map_err(err)?;
         db.execute("DELETE FROM books WHERE id = ?1", [&id]).map_err(err)?;
         cover
     };
