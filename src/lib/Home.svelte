@@ -14,6 +14,7 @@
   import BookCard from './BookCard.svelte'
   import Icon from './Icon.svelte'
   import SettingsPanel from './SettingsPanel.svelte'
+  import SyncStatus from './SyncStatus.svelte'
   import { sync, autoSync, syncNow } from './sync.svelte'
 
   let { onOpen }: { onOpen: (b: Book) => void } = $props()
@@ -176,6 +177,7 @@
     <button class="add-outline" onclick={pickFiles} title="Add books" aria-label="Add books">
       <Icon name="plus" size={18} />
     </button>
+    <SyncStatus />
     <button
       class="ghost nav"
       class:on={settingsOpen}
