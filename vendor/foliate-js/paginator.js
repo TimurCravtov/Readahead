@@ -752,7 +752,10 @@ export class Paginator extends HTMLElement {
         return { height, width, margin, gap, columnWidth }
     }
     render() {
-        if (!this.#view) return
+        // Readahead patch: the resize observer can fire before the chapter has
+        // loaded (for example when a footnote view is attached); there is
+        // nothing to lay out yet, and the load itself renders when it finishes.
+        if (!this.#view?.document) return
         this.#view.render(this.#beforeRender({
             vertical: this.#vertical,
             rtl: this.#rtl,
