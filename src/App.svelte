@@ -2,12 +2,14 @@
   import { invoke } from '@tauri-apps/api/core'
   import { open } from '@tauri-apps/plugin-dialog'
   import '../vendor/foliate-js/view.js'
-  import type { FoliateView, FoliateRelocate } from './lib/foliate'
+  import type { FoliateView, FoliateRelocate, PageInfo } from './lib/foliate'
+  import { pageInfoFrom, formatPage, formatPercent } from './lib/pageinfo'
 
   let host = $state<HTMLDivElement>()
   let view = $state<FoliateView | null>(null)
   let title = $state('')
-  let progress = $state(0)
+  let chapter = $state('')
+  let page = $state<PageInfo | null>(null)
   let error = $state('')
 
   const filters = [
@@ -21,7 +23,7 @@
     try {
       // Raw binary over IPC (no JSON number-array overhead).
       const bytes = await invoke<ArrayBuffer>('read_book', { path })
-      const name = path.split(/[\/]/).pop() ?? 'book'
+      const name = path.split(/[\\/]/).pop() ?? 'book'
       await openFile(new File([bytes], name))
     } catch (e) {
       error = String(e)
@@ -33,8 +35,15 @@
     view = document.createElement('foliate-view') as FoliateView
     view.style.cssText = 'display:block;width:100%;height:100%'
     host!.append(view)
-    view.addEventListener('relocate', (e) => {
-      progress = (e as CustomEvent<FoliateRelocate>).detail.fraction
+    page = null
+    chapter = ''
+    const v = view
+    v.addEventListener('relocate', (e) => {
+      const detail = (e as CustomEvent<FoliateRelocate>).detail
+      // Readest also skips late relocates that carry no location.
+      if (!detail.location && !v.isFixedLayout) return
+      page = pageInfoFrom(detail, v.isFixedLayout, v.renderer.atEnd ?? false)
+      chapter = detail.tocItem?.label ?? ''
     })
     await view.open(file)
     const t = view.book.metadata?.title
@@ -55,7 +64,6 @@
   <header>
     <strong>Readiohead</strong>
     <span class="title">{title}</span>
-    <span class="pct">{view ? `${Math.round(progress * 100)}%` : ''}</span>
     <button onclick={pickBook}>Open book…</button>
   </header>
   {#if error}<p class="error">{error}</p>{/if}
@@ -63,13 +71,23 @@
     <div class="host" bind:this={host}></div>
     {#if !view}<p class="empty">Open an EPUB, MOBI, AZW3, FB2 or CBZ file to start reading.</p>{/if}
   </div>
+  {#if view}
+    <footer>
+      <span class="chapter">{chapter}</span>
+      <span class="num">{formatPage(page)}</span>
+      <span class="num pct">{formatPercent(page)}</span>
+    </footer>
+  {/if}
 </main>
 
 <style>
   main { display: flex; flex-direction: column; height: 100%; }
   header { display: flex; align-items: center; gap: 1rem; padding: 0.5rem 1rem; border-bottom: 1px solid color-mix(in srgb, var(--muted) 35%, transparent); }
   .title { flex: 1; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pct { color: var(--muted); font-variant-numeric: tabular-nums; }
+  footer { display: flex; align-items: center; gap: 1rem; padding: 0.3rem 1rem; font-size: 0.8rem; color: var(--muted); }
+  .chapter { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .num { font-variant-numeric: tabular-nums; }
+  .pct { min-width: 3.5em; text-align: right; }
   .reader { flex: 1; min-height: 0; position: relative; }
   .host { position: absolute; inset: 0; }
   .empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); margin: 0; }
