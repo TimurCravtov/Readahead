@@ -4,6 +4,7 @@ export type ThemeName = 'system' | 'light' | 'dark' | 'sepia'
 export type FontName = 'book' | 'serif' | 'sans' | 'mono'
 export type LayoutName = 'scroll' | 'single' | 'double'
 export type AlignName = 'book' | 'left' | 'justify'
+export type HighlightStyleName = 'highlight' | 'underline'
 
 export interface ReaderSettings {
   theme: ThemeName
@@ -21,6 +22,8 @@ export interface ReaderSettings {
   /** First-line indent of each paragraph, in em. */
   indent: number | null
   align: AlignName
+  /** The style the highlight toolbar starts with. */
+  highlightStyle: HighlightStyleName
 }
 
 export const FONT_SIZE_MIN = 12
@@ -97,6 +100,7 @@ const defaults: ReaderSettings = { theme: 'system', font: 'book', fontSize: 18, 
   paragraphSpacing: null,
   indent: null,
   align: 'book',
+  highlightStyle: 'highlight',
 }
 
 function load(): ReaderSettings {
@@ -109,6 +113,7 @@ function load(): ReaderSettings {
     if (typeof saved.fontSize === 'number') s.fontSize = clampSize(saved.fontSize)
     if (typeof saved.margins === 'number') s.margins = clampMargin(saved.margins)
     if (ALIGNS.some((a) => a.id === saved.align)) s.align = saved.align!
+    if (saved.highlightStyle === 'highlight' || saved.highlightStyle === 'underline') s.highlightStyle = saved.highlightStyle
     s.lineHeight = clampOrNull(saved.lineHeight, LINE_HEIGHT)
     s.paragraphSpacing = clampOrNull(saved.paragraphSpacing, PARAGRAPH_SPACING)
     s.indent = clampOrNull(saved.indent, INDENT)

@@ -56,6 +56,10 @@ export interface FoliateView extends HTMLElement {
   open(file: File | string): Promise<void>
   init(opts: { lastLocation?: string | null; showTextStart?: boolean }): Promise<void>
   goTo(target: string | number): Promise<void>
+  /** `value` is a CFI; any other fields (colour, style) come back in "draw-annotation". */
+  addAnnotation(annotation: { value: string; [key: string]: unknown }): Promise<unknown>
+  deleteAnnotation(annotation: { value: string }): Promise<unknown>
+  getCFI(index: number, range?: Range): string
   goToFraction(fraction: number): Promise<void>
   getSectionFractions(): number[]
   resolveNavigation(target: string | number): { index?: number } | null

@@ -2,6 +2,7 @@
   import { onMount, untrack } from 'svelte'
   import '../../vendor/foliate-js/view.js'
   import { FootnoteHandler } from '../../vendor/foliate-js/footnotes.js'
+  import { Overlayer } from '../../vendor/foliate-js/overlayer.js'
   import type { FoliateView, FoliateRelocate, PageInfo, TocItem } from './foliate'
   import { ScreenPages, pageInfoFrom, formatPage, formatPercent } from './pageinfo'
   import { bookCSS, onThemeChange } from './bookStyles'
@@ -10,7 +11,17 @@
   import Icon from './Icon.svelte'
   import ProgressBar from './ProgressBar.svelte'
   import SettingsPanel from './SettingsPanel.svelte'
-  import { settings, marginValues, type ReaderSettings } from './settings.svelte'
+  import HighlightToolbar from './HighlightToolbar.svelte'
+  import {
+    colorValue,
+    deleteHighlight,
+    listHighlights,
+    saveHighlight,
+    type Highlight,
+    type HighlightColor,
+    type HighlightStyle,
+  } from './highlights'
+  import { settings, updateSettings, marginValues, type ReaderSettings } from './settings.svelte'
 
   let { book, onBack }: { book: Book; onBack: () => void } = $props()
 
@@ -23,6 +34,139 @@
   let settingsOpen = $state(false)
   /** Comics and other fixed-layout books can't change font or layout. */
   let fixedLayout = $state(false)
+  // Highlights. Selecting text opens a toolbar to highlight or underline it in one
+  // of five colours; clicking an existing highlight opens the same toolbar to
+  // change or remove it. They are stored per book and redrawn when it opens.
+  let highlights: Highlight[] = []
+  type Anchor = { left: number; right: number; top: number; bottom: number }
+  let toolbar = $state<{
+    mode: 'new' | 'edit'
+    anchor: Anchor
+    style: HighlightStyle
+    color: HighlightColor | null
+    doc: Document
+    cfi: string
+    /** Only for a new selection. */
+    index?: number
+    text?: string
+  } | null>(null)
+  /** When a click last landed on an existing highlight (so the page-click handler can stand aside). */
+  let highlightHitAt = 0
+
+  function closeToolbar() {
+    toolbar = null
+  }
+
+  /** Where the pointer last was, in window coordinates. */
+  let pointer = { x: 0, y: 0 }
+
+  /**
+   * Where to put the toolbar: above the line the pointer was on, centred on the
+   * pointer. A range's own coordinates are relative to the book's iframe, so the
+   * frame's offset is added. Without a pointer (keyboard selection) it goes at
+   * the end of the selection.
+   */
+  function anchorOf(doc: Document, range: Range, at?: { x: number; y: number }): Anchor | null {
+    const rects = Array.from(range.getClientRects())
+    if (!rects.length) return null
+    const f = doc.defaultView?.frameElement?.getBoundingClientRect()
+    const dx = f?.left ?? 0
+    const dy = f?.top ?? 0
+    const last = rects[rects.length - 1]!
+    if (!at) return { left: last.right + dx, right: last.right + dx, top: last.top + dy, bottom: last.bottom + dy }
+    const y = at.y - dy
+    const line = rects.reduce((best, r) =>
+      Math.abs((r.top + r.bottom) / 2 - y) < Math.abs((best.top + best.bottom) / 2 - y) ? r : best,
+    )
+    return { left: at.x, right: at.x, top: line.top + dy, bottom: line.bottom + dy }
+  }
+
+  /** Called after a mouse or keyboard selection finishes. */
+  function offerHighlight(doc: Document, index: number, at?: { x: number; y: number }) {
+    const v = view
+    const sel = doc.getSelection()
+    if (!v || !sel || sel.isCollapsed || sel.rangeCount === 0) return
+    const text = sel.toString().trim()
+    const range = sel.getRangeAt(0)
+    const anchor = anchorOf(doc, range, at)
+    if (!text || !anchor) return
+    note && closeNote()
+    toolbar = {
+      mode: 'new',
+      anchor,
+      style: settings.highlightStyle,
+      color: null,
+      doc,
+      cfi: v.getCFI(index, range),
+      index,
+      text,
+    }
+  }
+
+  async function draw(h: Highlight) {
+    await view?.addAnnotation({ value: h.cfi, color: h.color, style: h.style })
+  }
+
+  async function chooseColor(color: HighlightColor) {
+    const t = toolbar
+    const v = view
+    if (!t || !v) return
+    if (t.mode === 'new') {
+      const h: Highlight = {
+        cfi: t.cfi,
+        section: t.index ?? 0,
+        color,
+        style: t.style,
+        text: t.text ?? '',
+        createdAt: Date.now(),
+      }
+      highlights = [...highlights.filter((x) => x.cfi !== h.cfi), h]
+      t.doc.getSelection()?.removeAllRanges()
+      closeToolbar()
+      await saveHighlight(book.id, h)
+      await draw(h)
+    } else {
+      const h = highlights.find((x) => x.cfi === t.cfi)
+      if (!h) return
+      await restyle(h, { color })
+      closeToolbar()
+    }
+  }
+
+  async function chooseStyle(style: HighlightStyle) {
+    const t = toolbar
+    if (!t) return
+    updateSettings({ highlightStyle: style })
+    t.style = style
+    if (t.mode === 'edit') {
+      const h = highlights.find((x) => x.cfi === t.cfi)
+      if (h) await restyle(h, { style }) // stays open so the colour can be changed too
+    }
+  }
+
+  async function restyle(h: Highlight, patch: Partial<Pick<Highlight, 'color' | 'style'>>) {
+    const next = { ...h, ...patch }
+    highlights = highlights.map((x) => (x.cfi === h.cfi ? next : x))
+    await saveHighlight(book.id, next)
+    await draw(next)
+  }
+
+  async function removeHighlight() {
+    const t = toolbar
+    if (!t) return
+    closeToolbar()
+    highlights = highlights.filter((x) => x.cfi !== t.cfi)
+    await view?.deleteAnnotation({ value: t.cfi })
+    await deleteHighlight(book.id, t.cfi)
+  }
+
+  function copySelection() {
+    const text = toolbar?.text
+    if (text) navigator.clipboard?.writeText(text).catch(console.error)
+    toolbar?.doc.getSelection()?.removeAllRanges()
+    closeToolbar()
+  }
+
   // Jumping (footnote "Go to note", links) records where you were so you can come back.
   let canGoBack = $state(false)
   let canGoForward = $state(false)
@@ -135,10 +279,11 @@
 
   /** Left quarter: previous page. Right quarter: next page. Middle: show or hide controls. */
   function onZoneClick(x: number) {
-    // A click on the page just closes an open note or the settings panel.
-    if (note || settingsOpen) {
+    // A click on the page just closes an open note, toolbar or the settings panel.
+    if (note || settingsOpen || toolbar) {
       closeNote()
       closeSettings()
+      closeToolbar()
       return
     }
     const r = stage.getBoundingClientRect()
@@ -248,7 +393,7 @@
   }
 
   /** Push the theme, font and layout settings into the open book. */
-  function applySettings(s: ReaderSettings) {
+  function applySettings(s: Omit<ReaderSettings, 'highlightStyle'>) {
     const r = view?.renderer
     if (!view || !r) return
     r.setStyles?.(bookCSS(s))
@@ -301,6 +446,7 @@
       offTheme()
       settleToken++
       closeNote()
+      closeToolbar()
       clearTimeout(hideTimer)
       flush()
       view?.close()
@@ -323,7 +469,34 @@
       // Readest also skips late relocates that carry no location.
       if (!detail.location && !v.isFixedLayout) return
       if (note) closeNote() // the page moved on
+      closeToolbar()
       settle(detail)
+    })
+    // Foliate asks us to draw each stored highlight once its chapter is on screen.
+    v.addEventListener('create-overlay', (e) => {
+      const { index } = (e as CustomEvent<{ index: number }>).detail
+      for (const h of highlights) if (h.section === index) draw(h).catch(console.error)
+    })
+    v.addEventListener('draw-annotation', (e) => {
+      const { draw: paint, annotation } = (
+        e as CustomEvent<{
+          draw: (shape: unknown, options: object) => void
+          annotation: { color: string; style: HighlightStyle }
+        }>
+      ).detail
+      const color = colorValue(annotation.color)
+      if (annotation.style === 'underline') paint(Overlayer.underline, { color, width: 2 })
+      else paint(Overlayer.highlight, { color })
+    })
+    v.addEventListener('show-annotation', (e) => {
+      highlightHitAt = Date.now()
+      const { value, range } = (e as CustomEvent<{ value: string; range: Range }>).detail
+      const h = highlights.find((x) => x.cfi === value)
+      const doc = range.commonAncestorContainer.ownerDocument
+      const anchor = doc && anchorOf(doc, range, pointer)
+      if (!h || !doc || !anchor) return
+      note && closeNote()
+      toolbar = { mode: 'edit', anchor, style: h.style, color: h.color, doc, cfi: h.cfi }
     })
     v.addEventListener('link', (e) => {
       const { href } = (e as CustomEvent<{ href: string }>).detail
@@ -331,34 +504,60 @@
       footnotes.handle(v.book, e)?.catch((err: unknown) => {
         // Couldn't pull the note out of its chapter: follow the link instead.
         console.warn('Could not show footnote', err)
-        closeNote()
+        // Keep the half-built note view until the next note: tearing it down now
+        // would break its pending work. The panel stays hidden meanwhile.
+        note = null
         v.goTo(href)
       })
     })
     // Keys pressed while the book itself has focus (after a click or a text
     // selection) go to the iframe, not the window, so forward them.
     v.addEventListener('load', (e) => {
-      const { doc } = (e as CustomEvent<{ doc: Document }>).detail
+      const { doc, index } = (e as CustomEvent<{ doc: Document; index: number }>).detail
       doc.addEventListener('keydown', onKey)
+      // Offer to highlight when a selection is finished with the mouse or the keyboard.
+      doc.addEventListener('mouseup', (ev) => {
+        const at = { x: toWindow(ev)[0], y: toWindow(ev)[1] }
+        pointer = at
+        setTimeout(() => offerHighlight(doc, index, at), 0)
+      })
+      doc.addEventListener('keyup', (ev) => {
+        if (ev.shiftKey || ev.key.startsWith('Arrow')) offerHighlight(doc, index)
+      })
+      doc.addEventListener('selectionchange', () => {
+        if (toolbar?.mode === 'new' && doc.getSelection()?.isCollapsed) closeToolbar()
+      })
       // Pointer events inside the iframe have iframe-relative coordinates;
       // add the frame's own offset to get window coordinates.
       const toWindow = (ev: MouseEvent): [number, number] => {
         const r = doc.defaultView?.frameElement?.getBoundingClientRect()
         return [ev.clientX + (r?.left ?? 0), ev.clientY + (r?.top ?? 0)]
       }
-      doc.addEventListener('mousemove', (ev) => onPoint(...toWindow(ev)))
+      doc.addEventListener('mousemove', (ev) => {
+        const [x, y] = toWindow(ev)
+        pointer = { x, y }
+        onPoint(x, y)
+      })
       doc.addEventListener('click', (ev) => {
+        const [px, py] = toWindow(ev)
+        pointer = { x: px, y: py } // where a clicked highlight's toolbar goes
         // Leave links, double-clicks and text selections alone.
         if (ev.defaultPrevented || ev.detail > 1) return
         if ((ev.target as Element | null)?.closest?.('a, button, input, select, textarea, summary')) return
         if (doc.getSelection()?.isCollapsed === false) return
-        onZoneClick(toWindow(ev)[0])
+        const x = toWindow(ev)[0]
+        // Foliate reports a click on a highlight in its own listener, which runs
+        // just after this one: wait for it, and leave highlight clicks to the toolbar.
+        setTimeout(() => {
+          if (Date.now() - highlightHitAt > 100) onZoneClick(x)
+        }, 0)
       })
     })
     await v.open(file)
     fixedLayout = v.isFixedLayout
     applySettings(settings)
     screens = new ScreenPages(v.book.sections)
+    highlights = await listHighlights(book.id)
     await v.init({ lastLocation: book.location, showTextStart: !book.location })
   }
 
@@ -377,7 +576,8 @@
     if (target?.closest?.('input, select, textarea')) return
     if (e.key === ' ' && target?.closest?.('button')) return
     if (e.key === 'Escape') {
-      if (note) closeNote()
+      if (toolbar) closeToolbar()
+      else if (note) closeNote()
       else if (settingsOpen) closeSettings()
       else onBack()
       return
@@ -498,6 +698,19 @@
     {#if settingsOpen}<SettingsPanel {fixedLayout} />{/if}
   </div>
 </div>
+
+{#if toolbar}
+  <HighlightToolbar
+    anchor={toolbar.anchor}
+    mode={toolbar.mode}
+    style={toolbar.style}
+    color={toolbar.color}
+    onStyle={chooseStyle}
+    onColor={chooseColor}
+    onCopy={copySelection}
+    onDelete={removeHighlight}
+  />
+{/if}
 
 <style>
   /* overflow: hidden keeps the off-screen controls from making the page scrollable. */
