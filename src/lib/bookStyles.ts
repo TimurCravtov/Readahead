@@ -17,14 +17,29 @@ function isDark(hex: string): boolean {
  * black text, so the overrides are !important. Images and SVGs keep their
  * own colors.
  */
-export function bookCSS(s: Pick<ReaderSettings, 'font' | 'fontSize'>): string {
+export function bookCSS(
+  s: Pick<ReaderSettings, 'font' | 'fontSize'>,
+  /** `note`: styling for the footnote panel's own view. */
+  opts: { note?: boolean } = {},
+): string {
   const root = getComputedStyle(document.documentElement)
   const bg = root.getPropertyValue('--bg').trim()
   const fg = root.getPropertyValue('--fg').trim()
   const accent = root.getPropertyValue('--accent').trim()
   const stack = FONTS.find((f) => f.id === s.font)?.stack
 
-  return `
+  // EPUBs keep footnote text in <aside> elements that the reader is expected
+  // to hide from the page; the footnote panel shows them instead. (@namespace
+  // has to come first in a stylesheet.)
+  const hideNotes = opts.note
+    ? ''
+    : `@namespace epub "http://www.idpf.org/2007/ops";
+    aside[epub|type~="endnote"], aside[epub|type~="footnote"],
+    aside[epub|type~="note"], aside[epub|type~="rearnote"] {
+      display: none !important;
+    }`
+
+  return `${hideNotes}
     html {
       color-scheme: ${isDark(bg) ? 'dark' : 'light'};
       font-size: ${s.fontSize}px !important;

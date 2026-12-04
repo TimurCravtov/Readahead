@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte'
   import '../../vendor/foliate-js/view.js'
+  import { FootnoteHandler } from '../../vendor/foliate-js/footnotes.js'
   import type { FoliateView, FoliateRelocate, PageInfo, TocItem } from './foliate'
   import { ScreenPages, pageInfoFrom, formatPage, formatPercent } from './pageinfo'
   import { bookCSS, onThemeChange } from './bookStyles'
@@ -22,6 +23,57 @@
   let settingsOpen = $state(false)
   /** Comics and other fixed-layout books can't change font or layout. */
   let fixedLayout = $state(false)
+
+  // Footnotes: clicking a note marker (^1, a superscript link, an epub noteref)
+  // opens the note in a panel at the bottom instead of jumping to the notes page.
+  let note = $state<{ label: string; href: string } | null>(null)
+  let noteHost: HTMLDivElement
+  let noteView: FoliateView | null = null
+  const footnotes = new FootnoteHandler()
+  const NOTE_LABELS: Record<string, string> = {
+    footnote: 'Footnote',
+    endnote: 'Endnote',
+    note: 'Note',
+    biblioentry: 'Reference',
+    definition: 'Definition',
+  }
+
+  function closeNote() {
+    note = null
+    noteView?.close()
+    noteView?.remove()
+    noteView = null
+  }
+
+  // The note is rendered by a second, small foliate view. It must be attached
+  // to the page before it can load, so that happens in "before-render".
+  footnotes.addEventListener('before-render', (e: Event) => {
+    const { view: nv } = (e as CustomEvent<{ view: FoliateView }>).detail
+    closeNote()
+    noteView = nv
+    nv.style.cssText = 'display:block;width:100%;height:100%'
+    noteHost.replaceChildren(nv)
+    const r = nv.renderer
+    r.setAttribute('flow', 'scrolled')
+    r.setAttribute('gap', '3%')
+    r.setAttribute('max-inline-size', '760px')
+    r.setStyles?.(bookCSS({ font: settings.font, fontSize: Math.max(12, Math.round(settings.fontSize * 0.85)) }, { note: true }))
+    // Links inside a note do nothing, so a back-link can't carry the panel off to another chapter.
+    nv.addEventListener('link', (ev) => ev.preventDefault())
+    nv.addEventListener('load', (ev) => {
+      const { doc } = (ev as CustomEvent<{ doc: Document }>).detail
+      doc.addEventListener('keydown', (k) => k.key === 'Escape' && closeNote())
+    })
+  })
+  footnotes.addEventListener('render', (e: Event) => {
+    const { view: nv, type, href } = (e as CustomEvent<{ view: FoliateView; type: string | null; href: string }>).detail
+    if (nv !== noteView) return
+    note = { label: NOTE_LABELS[type ?? ''] ?? 'Note', href }
+  })
+  function goToNote() {
+    const href = note?.href
+    if (href) view?.goTo(href) // the relocation closes the panel
+  }
 
   // Progress is saved at most once a second, and once more on the way out.
   let pending: Parameters<typeof saveProgress>[1] | null = null
@@ -80,8 +132,9 @@
 
   /** Left quarter: previous page. Right quarter: next page. Middle: show or hide controls. */
   function onZoneClick(x: number) {
-    // A click on the page just closes the settings panel.
-    if (settingsOpen) {
+    // A click on the page just closes an open note or the settings panel.
+    if (note || settingsOpen) {
+      closeNote()
       closeSettings()
       return
     }
@@ -240,6 +293,7 @@
     return () => {
       offTheme()
       settleToken++
+      closeNote()
       clearTimeout(hideTimer)
       flush()
       view?.close()
@@ -257,7 +311,18 @@
       const detail = (e as CustomEvent<FoliateRelocate>).detail
       // Readest also skips late relocates that carry no location.
       if (!detail.location && !v.isFixedLayout) return
+      if (note) closeNote() // the page moved on
       settle(detail)
+    })
+    v.addEventListener('link', (e) => {
+      const { href } = (e as CustomEvent<{ href: string }>).detail
+      // handle() returns nothing for ordinary links, which then navigate as usual.
+      footnotes.handle(v.book, e)?.catch((err: unknown) => {
+        // Couldn't pull the note out of its chapter: follow the link instead.
+        console.warn('Could not show footnote', err)
+        closeNote()
+        v.goTo(href)
+      })
     })
     // Keys pressed while the book itself has focus (after a click or a text
     // selection) go to the iframe, not the window, so forward them.
@@ -293,7 +358,8 @@
     if (target?.closest?.('input, select, textarea')) return
     if (e.key === ' ' && target?.closest?.('button')) return
     if (e.key === 'Escape') {
-      if (settingsOpen) closeSettings()
+      if (note) closeNote()
+      else if (settingsOpen) closeSettings()
       else onBack()
       return
     }
@@ -335,6 +401,14 @@
     <div class="host" bind:this={host}></div>
   </div>
   {#if error}<p class="error">{error}</p>{/if}
+  <div class="note" class:open={!!note} class:raised={controlsVisible} aria-hidden={!note} role="region" aria-label="Note">
+    <div class="note-head">
+      <span class="note-label">{note?.label ?? ''}</span>
+      <button class="ghost" onclick={goToNote}>Go to note</button>
+      <button class="close" aria-label="Close note" onclick={closeNote}><Icon name="close" size={16} /></button>
+    </div>
+    <div class="note-body" bind:this={noteHost}></div>
+  </div>
   <footer class:faded={controlsVisible}>
     <span class="chapter">{chapter}</span>
     <span class="num">{formatPage(page)}</span>
@@ -395,6 +469,25 @@
   .num { font-variant-numeric: tabular-nums; }
   .pct { min-width: 3.5em; text-align: right; }
   .error { position: absolute; top: 0.5rem; left: 1rem; right: 1rem; z-index: 5; margin: 0; color: #c0392b; }
+  /* The note panel covers the footer. It is always laid out (just invisible)
+     so its view has a real size to load into. */
+  .note {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 8; height: 200px;
+    display: flex; flex-direction: column;
+    background: var(--bg); border-top: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
+    box-shadow: 0 -10px 28px rgb(0 0 0 / 0.1);
+    visibility: hidden; opacity: 0; transform: translateY(12px);
+    transition: opacity 150ms ease, transform 150ms ease, bottom 150ms ease, visibility 0s 150ms;
+  }
+  .note.open { visibility: visible; opacity: 1; transform: none; transition-delay: 0s; }
+  .note.raised { bottom: 64px; } /* stay clear of the controls bar */
+  .note-head { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.75rem 0.1rem 1rem; }
+  .note-label { flex: 1; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .note-head .close {
+    display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: none; border-radius: 7px;
+  }
+  .note-head .close:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
+  .note-body { flex: 1; min-height: 0; position: relative; }
   footer { transition: opacity 150ms ease; }
   footer.faded { opacity: 0; }
 
