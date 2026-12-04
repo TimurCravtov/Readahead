@@ -26,6 +26,8 @@ export interface ReaderSettings {
   highlightStyle: HighlightStyleName
   /** Show the time and battery level while in full screen. */
   fullscreenInfo: boolean
+  /** The animation when the page turns. */
+  pageTurn: PageTurnName
 }
 
 export const FONT_SIZE_MIN = 12
@@ -35,6 +37,16 @@ export const DEFAULT_FONT_SIZE = 18
 export const LINE_HEIGHT = { min: 1, max: 2.5, step: 0.05, start: 1.5 }
 export const PARAGRAPH_SPACING = { min: 0, max: 2.5, step: 0.1, start: 0.8 }
 export const INDENT = { min: 0, max: 4, step: 0.25, start: 1.5 }
+
+/** How a page turn looks: the time the slide takes (0: the page just changes). */
+export type PageTurnName = 'off' | 'fast' | 'normal' | 'slow'
+
+export const PAGE_TURNS: { id: PageTurnName; label: string; ms: number }[] = [
+  { id: 'off', label: 'Off', ms: 0 },
+  { id: 'fast', label: 'Fast', ms: 150 },
+  { id: 'normal', label: 'Normal', ms: 300 },
+  { id: 'slow', label: 'Slow', ms: 500 },
+]
 
 export const ALIGNS: { id: AlignName; label: string }[] = [
   { id: 'book', label: 'Book' },
@@ -105,6 +117,7 @@ const defaults: ReaderSettings = { theme: 'system', font: 'book', fontSize: DEFA
   align: 'book',
   highlightStyle: 'highlight',
   fullscreenInfo: true,
+  pageTurn: 'normal',
 }
 
 function load(): ReaderSettings {
@@ -119,6 +132,7 @@ function load(): ReaderSettings {
     if (ALIGNS.some((a) => a.id === saved.align)) s.align = saved.align!
     if (saved.highlightStyle === 'highlight' || saved.highlightStyle === 'underline') s.highlightStyle = saved.highlightStyle
     if (typeof saved.fullscreenInfo === 'boolean') s.fullscreenInfo = saved.fullscreenInfo
+    if (PAGE_TURNS.some((p) => p.id === saved.pageTurn)) s.pageTurn = saved.pageTurn!
     s.lineHeight = clampOrNull(saved.lineHeight, LINE_HEIGHT)
     s.paragraphSpacing = clampOrNull(saved.paragraphSpacing, PARAGRAPH_SPACING)
     s.indent = clampOrNull(saved.indent, INDENT)

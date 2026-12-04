@@ -29,7 +29,7 @@
     type HighlightStyle,
   } from './highlights'
   import { exitFullscreen, fullscreen, toggleFullscreen } from './fullscreen.svelte'
-  import { settings, updateSettings, marginValues, DEFAULT_FONT_SIZE, type ReaderSettings } from './settings.svelte'
+  import { settings, updateSettings, marginValues, DEFAULT_FONT_SIZE, PAGE_TURNS, type ReaderSettings } from './settings.svelte'
 
   let { book, onBack }: { book: Book; onBack: () => void } = $props()
 
@@ -558,9 +558,14 @@
     if (!d.since) d.since = now
     if (now - d.since < DWELL) return
     d.turning = true
+    // A selection drag turns the page by itself while the pointer is held: no slide then,
+    // so the browser's own selection handling sees the new page at once.
+    const animated = r.hasAttribute('animated')
+    r.removeAttribute('animated')
     try {
       await (dir > 0 ? v.next() : v.prev())
     } finally {
+      if (animated) r.setAttribute('animated', '')
       r.pinScroll?.(true) // the turn released it; hold the new page
       d.since = Date.now() + (REPEAT - DWELL)
       d.turning = false
@@ -707,6 +712,13 @@
     const r = view?.renderer
     if (!view || !r) return
     r.setStyles?.(bookCSS(s))
+    const ms = PAGE_TURNS.find((p) => p.id === s.pageTurn)?.ms ?? 0
+    if (ms) {
+      r.setAttribute('animated', '')
+      r.setAttribute('animation-duration', String(ms))
+    } else {
+      r.removeAttribute('animated')
+    }
     if (view.isFixedLayout) return
     const flow = s.layout === 'scroll' ? 'scrolled' : 'paginated'
     const columns = s.layout === 'double' ? '2' : '1'
@@ -742,6 +754,7 @@
       paragraphSpacing: settings.paragraphSpacing,
       indent: settings.indent,
       align: settings.align,
+      pageTurn: settings.pageTurn,
     }
     untrack(() => {
       applySettings(s)

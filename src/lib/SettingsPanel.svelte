@@ -8,6 +8,7 @@
     FONT_SIZE_MIN,
     FONT_SIZE_MAX,
     ALIGNS,
+    PAGE_TURNS,
     LINE_HEIGHT,
     PARAGRAPH_SPACING,
     INDENT,
@@ -137,6 +138,22 @@
     </section>
 
     <section>
+      <h3>Page turn animation</h3>
+      <div class="aligns turns">
+        {#each PAGE_TURNS as p}
+          <button
+            class="align"
+            class:active={settings.pageTurn === p.id}
+            onclick={() => updateSettings({ pageTurn: p.id })}
+            aria-pressed={settings.pageTurn === p.id}
+          >
+            {p.label}
+          </button>
+        {/each}
+      </div>
+    </section>
+
+    <section>
       <h3>Margins</h3>
       <div class="margins">
         <span>None</span>
@@ -247,6 +264,7 @@
   .reset:disabled { visibility: hidden; }
   .row input[type='range'] { width: 100%; accent-color: var(--accent); }
   .aligns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.3rem; }
+  .aligns.turns { grid-template-columns: repeat(4, 1fr); }
   .align { padding: 0.4rem 0; border-radius: 8px; font-size: 0.8rem; background: color-mix(in srgb, var(--fg) 5%, transparent); }
   .align:hover { color: var(--accent); }
   .align.active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
