@@ -756,11 +756,25 @@
   let pageZoom: number | null = null // null: fit the page
   const ZOOM_STEP = 1.06
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
-  // One zoom at a time: each waits for the previous layout to settle.
+  // One zoom at a time: each waits for the previous layout to settle. Steps that
+  // arrive meanwhile are added up and applied together.
   let zoomChain: Promise<unknown> = Promise.resolve()
+  let queued: { steps: number; at?: ZoomPoint } | null = null
 
   function zoomSteps(steps: number, at?: ZoomPoint) {
-    zoomChain = zoomChain.then(() => doZoom(steps, at)).catch(console.error)
+    if (queued) {
+      queued.steps += steps
+      queued.at = at ?? queued.at
+      return
+    }
+    queued = { steps, at }
+    zoomChain = zoomChain
+      .then(() => {
+        const q = queued!
+        queued = null
+        if (q.steps) return doZoom(q.steps, q.at)
+      })
+      .catch(console.error)
   }
 
   function resetZoom() {
@@ -835,8 +849,8 @@
     const before = pageBox(v)
     const spot = before && { u: (at.x - before.left) / before.width, v: (at.y - before.top) / before.height }
     pageZoom = Math.min(6, Math.max(0.3, (pageZoom ?? (shown || 1)) * ZOOM_STEP ** steps))
+    // The page is resized at once (its sharp redraw follows later), so it can be measured straight away.
     r.setAttribute('zoom', String(pageZoom))
-    await sleep(60)
     // The page grew or shrank around its own corner; scroll so the same spot is under the pointer.
     const after = pageBox(v)
     if (spot && after) {

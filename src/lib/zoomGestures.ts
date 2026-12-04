@@ -2,13 +2,13 @@
  * Zoom gestures: Ctrl + mouse wheel, a trackpad pinch (which browsers report as
  * Ctrl + wheel) and a two-finger pinch on a touch screen. Each reports whole
  * steps, positive to zoom in; the caller decides what a step means (a font size,
- * a PDF scale). Steps are batched so a fast gesture re-lays out the book once
- * every few frames, not once per event.
+ * a PDF scale). Steps within a frame are sent together, and the reader adds up
+ * any that arrive while it is still applying the last zoom.
  */
 
 const WHEEL_STEP = 30 // wheel delta per step (a mouse notch is 100, so about 3 steps)
 const PINCH_STEP = 1.12 // finger spread ratio per step
-const BATCH_MS = 70
+const BATCH_MS = 16 // about a frame: the reader adds up whatever arrives while it is busy
 
 export interface ZoomPoint {
   x: number

@@ -14,22 +14,68 @@ const textLayerBuilderCSS = await fetchText(pdfjsPath('text_layer_builder.css'))
 // https://raw.githubusercontent.com/mozilla/pdf.js/refs/tags/v5.5.207/web/annotation_layer_builder.css
 const annotationLayerBuilderCSS = await fetchText(pdfjsPath('annotation_layer_builder.css'))
 
-const render = async (page, doc, zoom) => {
-    const scale = zoom * devicePixelRatio
-    doc.documentElement.style.transform = `scale(${1 / devicePixelRatio})`
-    doc.documentElement.style.transformOrigin = 'top left'
-    doc.documentElement.style.setProperty('--scale-factor', scale)
-    const viewport = page.getViewport({ scale })
+// Readahead patch: zooming is instant. The text and annotation layers are sized
+// in CSS from --scale-factor (pdf.js does that itself), and so is the canvas, so
+// a new scale only has to set the variable: what is on screen stretches at once.
+// The canvas is then redrawn sharp at the new scale once the zooming pauses, and
+// a redraw that a newer zoom makes stale is cancelled. The text and annotation
+// layers are built once per page instead of on every zoom.
+const REDRAW_DELAY = 150
+// Browsers refuse (or crawl on) huge canvases; past this the image is stretched instead.
+const MAX_CANVAS_PIXELS = 16_777_216
+const pageState = new WeakMap()
+
+const render = (page, doc, zoom) => {
+    const root = doc.documentElement
+    root.style.transform = `scale(${1 / devicePixelRatio})`
+    root.style.transformOrigin = 'top left'
+    root.style.setProperty('--scale-factor', zoom * devicePixelRatio)
+
+    let state = pageState.get(doc)
+    if (!state) pageState.set(doc, state = { timer: 0, task: null, token: 0, layers: false })
+    clearTimeout(state.timer)
+    state.task?.cancel()
+    const token = ++state.token
+    const first = !doc.querySelector('#canvas canvas')
+    return new Promise(resolve => {
+        state.timer = setTimeout(() => draw(page, doc, zoom, state, token).finally(resolve),
+            first ? 0 : REDRAW_DELAY)
+    })
+}
+
+const draw = async (page, doc, zoom, state, token) => {
+    const base = page.getViewport({ scale: 1 })
+    const fit = Math.sqrt(MAX_CANVAS_PIXELS / (base.width * base.height))
+    const viewport = page.getViewport({ scale: Math.min(zoom * devicePixelRatio, fit) })
 
     // the canvas must be in the `PDFDocument`'s `ownerDocument`
     // (`globalThis.document` by default); that's where the fonts are loaded
     const canvas = document.createElement('canvas')
     canvas.height = viewport.height
     canvas.width = viewport.width
-    const canvasContext = canvas.getContext('2d')
-    await page.render({ canvasContext, viewport }).promise
+    // Its size on the page follows the zoom, whatever scale it was drawn at.
+    Object.assign(canvas.style, {
+        display: 'block',
+        width: `calc(var(--scale-factor) * ${base.width}px)`,
+        height: `calc(var(--scale-factor) * ${base.height}px)`,
+    })
+    const task = page.render({ canvasContext: canvas.getContext('2d'), viewport })
+    state.task = task
+    try {
+        await task.promise
+    } catch {
+        return // cancelled by a newer zoom
+    }
+    if (token !== state.token) return
+    state.task = null
     doc.querySelector('#canvas').replaceChildren(doc.adoptNode(canvas))
+    if (state.layers) return
+    state.layers = true
+    // The layers size themselves from --scale-factor in CSS, so later zooms need no rebuild.
+    await renderLayers(page, doc, page.getViewport({ scale: zoom * devicePixelRatio }))
+}
 
+const renderLayers = async (page, doc, viewport) => {
     const container = doc.querySelector('.textLayer')
     const textLayer = new pdfjsLib.TextLayer({
         textContentSource: await page.streamTextContent(),
