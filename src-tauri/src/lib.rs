@@ -37,6 +37,9 @@ pub fn run() {
             library::save_cover,
             library::save_progress,
             library::remove_book,
+            library::list_highlights,
+            library::save_highlight,
+            library::delete_highlight,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Readahead");

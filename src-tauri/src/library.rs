@@ -36,6 +36,16 @@ CREATE TABLE IF NOT EXISTS books (
     page          INTEGER,
     total_pages   INTEGER
 );
+CREATE TABLE IF NOT EXISTS highlights (
+    book_id    TEXT NOT NULL,
+    cfi        TEXT NOT NULL,
+    section    INTEGER NOT NULL,
+    color      TEXT NOT NULL,
+    style      TEXT NOT NULL,
+    text       TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (book_id, cfi)
+);
 ";
 
 const SUPPORTED: &[&str] = &["epub", "mobi", "azw3", "azw", "fb2", "fbz", "cbz"];
@@ -62,6 +72,20 @@ pub struct Book {
     progress: f64,
     page: Option<i64>,
     total_pages: Option<i64>,
+}
+
+/// A highlighted passage. `cfi` is foliate's address of the selected range.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Highlight {
+    cfi: String,
+    /// Index of the chapter (spine item) the passage is in.
+    section: i64,
+    color: String,
+    /// "highlight" (filled) or "underline".
+    style: String,
+    text: String,
+    created_at: i64,
 }
 
 #[derive(Serialize)]
@@ -259,6 +283,65 @@ pub async fn save_progress(
 }
 
 #[tauri::command]
+pub async fn list_highlights(lib: State<'_, Library>, book_id: String) -> Result<Vec<Highlight>, String> {
+    let db = lib.db.lock().map_err(err)?;
+    let mut stmt = db
+        .prepare(
+            "SELECT cfi, section, color, style, text, created_at FROM highlights
+             WHERE book_id = ?1 ORDER BY created_at",
+        )
+        .map_err(err)?;
+    let rows = stmt
+        .query_map([&book_id], |r| {
+            Ok(Highlight {
+                cfi: r.get(0)?,
+                section: r.get(1)?,
+                color: r.get(2)?,
+                style: r.get(3)?,
+                text: r.get(4)?,
+                created_at: r.get(5)?,
+            })
+        })
+        .map_err(err)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(err)?;
+    Ok(rows)
+}
+
+/// Add a highlight, or change the colour and style of the one on the same passage.
+#[tauri::command]
+pub async fn save_highlight(
+    lib: State<'_, Library>,
+    book_id: String,
+    cfi: String,
+    section: i64,
+    color: String,
+    style: String,
+    text: String,
+) -> Result<(), String> {
+    let db = lib.db.lock().map_err(err)?;
+    db.execute(
+        "INSERT INTO highlights (book_id, cfi, section, color, style, text, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+         ON CONFLICT(book_id, cfi) DO UPDATE SET color = excluded.color, style = excluded.style",
+        params![book_id, cfi, section, color, style, text, now()],
+    )
+    .map_err(err)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn delete_highlight(lib: State<'_, Library>, book_id: String, cfi: String) -> Result<(), String> {
+    let db = lib.db.lock().map_err(err)?;
+    db.execute(
+        "DELETE FROM highlights WHERE book_id = ?1 AND cfi = ?2",
+        params![book_id, cfi],
+    )
+    .map_err(err)?;
+    Ok(())
+}
+
+#[tauri::command]
 pub async fn remove_book(lib: State<'_, Library>, id: String) -> Result<(), String> {
     let format = lib.format_of(&id)?;
     let cover: Option<String> = {
@@ -268,6 +351,7 @@ pub async fn remove_book(lib: State<'_, Library>, id: String) -> Result<(), Stri
             .optional()
             .map_err(err)?
             .flatten();
+        db.execute("DELETE FROM highlights WHERE book_id = ?1", [&id]).map_err(err)?;
         db.execute("DELETE FROM books WHERE id = ?1", [&id]).map_err(err)?;
         cover
     };
