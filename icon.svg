@@ -8,24 +8,23 @@
     </filter>
     <!-- One eye, drawn for the left page; the right page mirrors it. -->
     <g id="eye">
-      <path d="M148 252C160 222 184 200 206 200C233 200 253 224 254 252C253 281 233 301 206 301C182 301 160 282 148 252Z" fill="#f2b84b"/>
-      <path d="M205 211C213 218 216 234 215 252C215 270 212 285 205 292C197 285 194 270 194 252C194 234 197 218 205 211Z" fill="#1d1612"/>
+      <path d="M148 252C160 222 184 200 206 200C233 200 253 224 254 252C253 281 233 301 206 301C182 301 160 282 148 252Z" fill="#f6c453"/>
+      <path d="M205 211C213 218 216 234 215 252C215 270 212 285 205 292C197 285 194 270 194 252C194 234 197 218 205 211Z" fill="#1a1433"/>
     </g>
   </defs>
 
   <!-- Scaled up to fill the canvas: there is no tile around the mark. -->
   <g transform="translate(256 256) scale(1.4) translate(-256 -264)">
-    <g filter="url(#ink)" fill="none" stroke-linecap="round" stroke-linejoin="round">
-      <!-- The stack of pages behind: a second, lower outline on each side. -->
-      <path d="M112 174L100 330L252 380" stroke="#a8442a" stroke-width="8"/>
-      <path d="M400 174L412 330L260 380" stroke="#a8442a" stroke-width="8"/>
-      <path d="M126 322L254 372" stroke="#a8442a" stroke-width="6"/>
-      <path d="M386 322L258 372" stroke="#a8442a" stroke-width="6"/>
+    <g filter="url(#ink)" stroke-linecap="round" stroke-linejoin="round">
+      <!-- The stack of pages behind: solid, a step lower and wider on each side. -->
+      <path d="M256 384L102 332L114 172L254 214Z" fill="#4a3fb5" stroke="#4a3fb5" stroke-width="8"/>
+      <path d="M256 384L410 332L398 172L258 214Z" fill="#4a3fb5" stroke="#4a3fb5" stroke-width="8"/>
 
-      <!-- The open pages. -->
-      <path d="M256 366L118 308L134 148L254 194Z" stroke="#ec7a4c" stroke-width="11"/>
-      <path d="M256 366L394 308L378 148L258 194Z" stroke="#ec7a4c" stroke-width="11"/>
-      <path d="M256 194V368" stroke="#ec7a4c" stroke-width="9"/>
+      <!-- The open pages, solid. -->
+      <path d="M256 366L118 308L134 148L254 194Z" fill="#7c6cf0" stroke="#7c6cf0" stroke-width="11"/>
+      <path d="M256 366L394 308L378 148L258 194Z" fill="#7c6cf0" stroke="#7c6cf0" stroke-width="11"/>
+      <!-- Spine seam. -->
+      <path d="M256 196V366" fill="none" stroke="#4a3fb5" stroke-width="8"/>
     </g>
 
     <!-- Eyes, one on each page. -->
