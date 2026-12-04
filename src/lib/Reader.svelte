@@ -393,7 +393,8 @@
   // of the page or when the pointer nears the top or bottom edge, and hides
   // itself after a few idle seconds.
   const HIDE_AFTER_MS = 3000
-  const EDGE_BOTTOM = 100
+  /** As tall as the bar itself (30px row + border), so it only appears when the pointer is on the spot it will occupy. */
+  const EDGE_BOTTOM = 32
   const EDGE_TOP = 40
 
   function armHide() {
