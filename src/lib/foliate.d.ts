@@ -21,14 +21,23 @@ export interface FoliateRelocate {
   cfi: string
 }
 
+export interface TocItem {
+  label: string
+  href?: string
+  subitems?: TocItem[] | null
+}
+
 export interface FoliateView extends HTMLElement {
   book: {
     metadata?: { title?: string | Record<string, string>; author?: unknown }
     sections: { size?: number; linear?: string }[]
+    toc?: TocItem[] | null
   }
   isFixedLayout: boolean
   renderer: HTMLElement & {
     atEnd?: boolean
+    /** Jump to a section; a numeric `anchor` is a 0..1 position inside it. */
+    goTo(target: { index: number; anchor?: number }): Promise<void>
     page?: number
     pages?: number
     setStyles?: (css: string) => void
@@ -36,6 +45,7 @@ export interface FoliateView extends HTMLElement {
   open(file: File | string): Promise<void>
   init(opts: { lastLocation?: string | null; showTextStart?: boolean }): Promise<void>
   goTo(target: string | number): Promise<void>
+  resolveNavigation(target: string | number): { index?: number } | null
   prev(): Promise<void>
   next(): Promise<void>
   goLeft(): Promise<void>

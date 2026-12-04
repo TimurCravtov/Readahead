@@ -88,6 +88,27 @@ export class ScreenPages {
     return { counts, starts, total }
   }
 
+  /** First book page (zero-based) of chapter `index`, or null if it has no pages. */
+  startOf(index: number): number | null {
+    const { counts, starts } = this.#map()
+    return (counts[index] ?? 0) > 0 ? starts[index]! : null
+  }
+
+  /** The chapter and position inside it (0..1) where book page `page` (zero-based) lies. */
+  locate(page: number): { index: number; fraction: number } | null {
+    const { counts, starts, total } = this.#map()
+    if (total <= 0) return null
+    const target = Math.min(Math.max(0, page), total - 1)
+    for (let index = 0; index < counts.length; index++) {
+      const count = counts[index]!
+      const inChapter = target - starts[index]!
+      if (count > 0 && inChapter < count) {
+        return { index, fraction: count > 1 ? inChapter / (count - 1) : 0 }
+      }
+    }
+    return null
+  }
+
   /** Zero-based book page for screen `page` (zero-based) of chapter `spine`. */
   pageAt(spine: number, page: number, atEnd: boolean): PageInfo {
     const { counts, starts, total } = this.#map()
