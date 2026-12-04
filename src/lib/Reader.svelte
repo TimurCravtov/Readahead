@@ -898,14 +898,16 @@
       armHide()
     }}
   >
-    <ProgressBar
-      value={position}
-      {ticks}
-      onScrub={(v) => (scrub = v)}
-      onSeek={seek}
-    />
     <div class="labels">
       <span class="chapter">{chapter}</span>
+      <div class="track-slot">
+        <ProgressBar
+          value={position}
+          {ticks}
+          onScrub={(v) => (scrub = v)}
+          onSeek={seek}
+        />
+      </div>
       <span class="num">{formatPage(previewPage ?? page)}</span>
       <span class="num pct">{formatPercent(previewPage ?? page)}</span>
       <button
@@ -975,7 +977,7 @@
 
   .controls {
     position: absolute; left: 0; right: 0; bottom: 0; z-index: 10;
-    padding: 0.3rem 1rem 0.4rem;
+    padding: 0 0.9rem; /* one slim row, so the last line of text stays free to select */
     background: color-mix(in srgb, var(--bg) 92%, transparent);
     backdrop-filter: blur(10px);
     border-top: 1px solid color-mix(in srgb, var(--muted) 22%, transparent);
@@ -984,9 +986,12 @@
     transition: opacity 150ms ease, transform 150ms ease;
   }
   .controls.visible { opacity: 1; transform: none; pointer-events: auto; }
-  .labels { display: flex; align-items: center; gap: 1rem; font-size: 0.8rem; color: var(--muted); }
+  .labels { display: flex; align-items: center; gap: 0.75rem; height: 30px; font-size: 0.78rem; color: var(--muted); }
+  .labels .chapter { flex: 0 1 28%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .track-slot { flex: 1; min-width: 80px; }
+  .labels .num { white-space: nowrap; font-variant-numeric: tabular-nums; }
   .aa {
-    display: grid; place-items: center; width: 30px; height: 26px; padding: 0; margin: -2px -6px -2px 0;
+    display: grid; place-items: center; width: 28px; height: 24px; padding: 0; margin-right: -6px;
     border: none; border-radius: 8px; color: var(--fg);
   }
   .aa:hover, .aa.active { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
