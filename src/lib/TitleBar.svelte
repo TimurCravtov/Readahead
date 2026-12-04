@@ -83,7 +83,7 @@
     border-bottom: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
   }
   .toolbar { padding-right: 0.75rem; }
-  .logo { width: 20px; height: 20px; border-radius: 50%; }
+  .logo { width: 20px; height: 20px; }
   .app { font-weight: 600; font-size: 0.85rem; }
   .title { color: var(--muted); font-size: 0.85rem; }
   .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
