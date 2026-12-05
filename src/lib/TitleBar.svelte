@@ -129,7 +129,7 @@
   .actions, .leading { display: flex; align-items: center; gap: 0.25rem; }
   .titlebar :global(.ghost), .toolbar :global(.ghost) { height: 36px; font-size: 0.92rem; }
   .titlebar :global(.ghost svg), .toolbar :global(.ghost svg) { width: 20px; height: 20px; }
-  .leading { margin-left: -0.25rem; }
+  .leading { margin-left: -0.25rem; min-width: 0; }
 
   .controls { display: flex; align-self: stretch; gap: 2px; padding: 4px; }
   .controls button {

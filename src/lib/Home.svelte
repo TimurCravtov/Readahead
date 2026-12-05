@@ -15,7 +15,7 @@
   import TitleBar from './TitleBar.svelte'
   import Icon from './Icon.svelte'
   import PageHeader from './PageHeader.svelte'
-  import ContinueReading from './ContinueReading.svelte'
+  import ContinueChip from './ContinueChip.svelte'
   import LibraryControls from './LibraryControls.svelte'
   import BookShelf from './BookShelf.svelte'
   import EmptyLibrary from './EmptyLibrary.svelte'
@@ -163,6 +163,11 @@
 </script>
 
 <TitleBar brand={false} divider={false}>
+  {#snippet leading()}
+    {#if current && settings.showContinue}
+      <ContinueChip book={current} {onOpen} onHide={hideContinue} />
+    {/if}
+  {/snippet}
   {#snippet actions()}
     <button
       class="ghost nav"
@@ -213,9 +218,6 @@
     <EmptyLibrary onAdd={pickFiles} />
   {:else if loaded}
     <PageHeader />
-    {#if current && !query && settings.showContinue}
-      <ContinueReading book={current} {onOpen} onHide={hideContinue} />
-    {/if}
     <LibraryControls bind:filter bind:query bind:sort bind:layout {counts} />
     <BookShelf books={shown} {layout} {syncOn} canAdd={!query} {onOpen} onRemove={remove} onSync={setSync} onAdd={pickFiles} />
   {/if}
