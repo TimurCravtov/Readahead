@@ -37,7 +37,6 @@
     <span class="icon" aria-hidden="true">
       {#if phase === 'busy'}
         <Icon name="cloudSync" size={20} />
-        <span class="spin"><Icon name="refresh" size={9} /></span>
       {:else}
         <Icon name={phase === 'error' ? 'cloudAlert' : 'cloudCheck'} size={20} />
       {/if}
@@ -50,8 +49,8 @@
   .icon { position: relative; display: grid; place-items: center; }
   .sync.error { color: var(--accent); }
   .sync.busy { opacity: 1; }
-  /* The sync arrows turn inside the cloud while a sync runs. */
-  .spin { position: absolute; top: 9px; display: grid; place-items: center; animation: turn 1s linear infinite; }
+  /* The arrows inside the cloud turn while a sync runs. */
+  .busy :global(.sync-arrows) { transform-box: fill-box; transform-origin: center; animation: turn 1s linear infinite; }
   @keyframes turn { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .busy :global(.sync-arrows) { animation: none; } }
 </style>

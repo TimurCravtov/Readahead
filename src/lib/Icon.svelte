@@ -37,7 +37,9 @@
     cloudAlert: '<path d="M7.5 18.5h9a4 4 0 0 0 .8-7.92A5.5 5.5 0 0 0 6.7 9.6a4.5 4.5 0 0 0 .8 8.9z"/><path d="M12 11.6v2.6M12 16.3v.1"/>',
     cloudOff: '<path d="M7.5 18.5h9a4 4 0 0 0 .8-7.92A5.5 5.5 0 0 0 6.7 9.6a4.5 4.5 0 0 0 .8 8.9z"/><path d="M4 4l16 16"/>',
     cloudUp: '<path d="M7.5 18.5h9a4 4 0 0 0 .8-7.92A5.5 5.5 0 0 0 6.7 9.6a4.5 4.5 0 0 0 .8 8.9z"/><path d="M12 16.4v-4.6M10 13.6l2-2 2 2"/>',
-    cloudSync: '<path d="M7.5 18.5h9a4 4 0 0 0 .8-7.92A5.5 5.5 0 0 0 6.7 9.6a4.5 4.5 0 0 0 .8 8.9z"/>',
+    // The cloud with two small circling arrows in it (the arrows are a group so a sync can turn them).
+    cloudSync:
+      '<path d="M7.5 18.5h9a4 4 0 0 0 .8-7.92A5.5 5.5 0 0 0 6.7 9.6a4.5 4.5 0 0 0 .8 8.9z"/><g class="sync-arrows"><path d="M9.2 14a2.8 2.8 0 0 1 4.9-1.86L14.8 12.95M14.8 11.2v1.75h-1.75"/><path d="M14.8 14a2.8 2.8 0 0 1-4.9 1.86L9.2 15.05M9.2 16.8v-1.75h1.75"/></g>',
     refresh: '<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>',
     play: '<path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.8l-10-6.5A1 1 0 0 0 8 5.5z"/>',
     upload: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M5 15v2.5A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5V15"/>',
