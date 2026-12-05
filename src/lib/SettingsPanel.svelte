@@ -15,7 +15,7 @@
     MARGIN_MIN,
     MARGIN_MAX,
     currentPalette,
-    paletteOf,
+    customPalette,
     type CustomColors,
     type LayoutName,
     type ThemeName,
@@ -32,7 +32,7 @@
     const t = THEMES.find((x) => x.id === id)!
     if (id === 'system') return 'background: linear-gradient(135deg, #fbfaf7 50%, #121212 50%); color: #888'
     if (id === 'custom' && !settings.customTheme) return 'background: conic-gradient(#e5484d, #f5a524, #46a758, #3e8fd5, #8e4ec6, #e5484d); color: #fff'
-    const p = id === 'custom' ? paletteOf(settings)! : t.palette!
+    const p = id === 'custom' ? customPalette(settings.customTheme) : t.palette!
     return `background: ${p.bg}; color: ${p.fg}`
   }
 

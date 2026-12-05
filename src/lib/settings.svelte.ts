@@ -136,12 +136,15 @@ function mix(a: string, b: string, t: number): string {
   return '#' + p.map((x, i) => Math.round(x + (q[i]! - x) * t).toString(16).padStart(2, '0')).join('')
 }
 
+/** The custom theme's palette (light's colors until the reader has made one). */
+export function customPalette(c: CustomColors | null): Palette {
+  const { bg, fg, accent } = c ?? LIGHT
+  return palette(bg, fg, mix(bg, fg, 0.55), accent, isDark(bg))
+}
+
 /** The colors a theme gives the app; null for "system", which style.css handles. */
 export function paletteOf(s: Pick<ReaderSettings, 'theme' | 'customTheme'>): Palette | null {
-  if (s.theme === 'custom') {
-    const c = s.customTheme ?? { bg: LIGHT.bg, fg: LIGHT.fg, accent: LIGHT.accent }
-    return palette(c.bg, c.fg, mix(c.bg, c.fg, 0.55), c.accent, isDark(c.bg))
-  }
+  if (s.theme === 'custom') return customPalette(s.customTheme)
   return THEMES.find((t) => t.id === s.theme)?.palette ?? null
 }
 
