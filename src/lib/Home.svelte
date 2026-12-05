@@ -239,6 +239,9 @@
   .home { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 1.5rem 2rem 3rem; }
 
   .settings-pop { position: fixed; top: 44px; right: 0; width: 0; height: 0; z-index: 50; }
+  /* On a phone the panel fills the width under the bar (it is stretched between the left and right of this box, which
+     is otherwise zero wide: the panel then came out 2px wide, off the screen). */
+  :global(html.mobile) .settings-pop { left: 0.5rem; right: 0.5rem; width: auto; top: calc(env(safe-area-inset-top) + 52px); }
   :global(.ghost.nav.on) { color: var(--accent); }
 
   /* An outlined + : fills with the accent on hover. */
