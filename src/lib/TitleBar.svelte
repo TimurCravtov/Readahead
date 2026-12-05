@@ -10,6 +10,7 @@
     title = '',
     brand = true,
     divider = true,
+    fullscreenButton = true,
     leading,
     actions,
     reveal = false,
@@ -21,6 +22,8 @@
     brand?: boolean
     /** Draw a line under the bar (a page whose content starts with its own header can do without). */
     divider?: boolean
+    /** Show the full screen button (the reader has it in its settings instead). */
+    fullscreenButton?: boolean
     leading?: Snippet
     actions?: Snippet
     /** In full screen: show the bar now (the reader's controls are up), whether or not the pointer is at the top. */
@@ -62,9 +65,11 @@
     {/if}
     <span class="title" data-tauri-drag-region>{title}</span>
     <div class="actions">{@render actions?.()}</div>
-    <button class="ghost nav" onclick={toggleFullscreen} title={fullscreen.on ? 'Exit full screen (F11)' : 'Full screen (F11)'} aria-label="Full screen">
-      <Icon name={fullscreen.on ? 'exitFullscreen' : 'fullscreen'} />
-    </button>
+    {#if fullscreenButton}
+      <button class="ghost nav" onclick={toggleFullscreen} title={fullscreen.on ? 'Exit full screen (F11)' : 'Full screen (F11)'} aria-label="Full screen">
+        <Icon name={fullscreen.on ? 'exitFullscreen' : 'fullscreen'} />
+      </button>
+    {/if}
     <div class="controls">
       <button aria-label="Minimize" onclick={() => win.minimize()}>
         <Icon name="minimize" />
@@ -82,7 +87,7 @@
     {#if leading}<div class="leading">{@render leading()}</div>{/if}
     <span class="title">{title}</span>
     <div class="actions">{@render actions?.()}</div>
-    {#if !isMobile}
+    {#if !isMobile && fullscreenButton}
       <button class="ghost nav" onclick={toggleFullscreen} title={fullscreen.on ? 'Exit full screen (F11)' : 'Full screen (F11)'} aria-label="Full screen">
         <Icon name={fullscreen.on ? 'exitFullscreen' : 'fullscreen'} />
       </button>

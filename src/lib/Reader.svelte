@@ -1182,7 +1182,7 @@
   }}
 />
 
-<TitleBar title={book.author ? `${book.author} - ${book.title}` : book.title} reveal={controlsVisible} overlay onleave={armHide}>
+<TitleBar title={book.author ? `${book.author} - ${book.title}` : book.title} reveal={controlsVisible} overlay fullscreenButton={false} onleave={armHide}>
   {#snippet leading()}
     <button class="ghost" onclick={onBack} title="Back to library (Esc)">
       <Icon name="back" />
@@ -1349,15 +1349,15 @@
       <button
         class="aa"
         class:active={settingsOpen}
-        aria-label="Appearance: theme, font and layout"
+        aria-label="Settings"
         aria-expanded={settingsOpen}
-        title="Theme, font and layout"
+        title="Settings: theme, font, layout and full screen"
         onclick={() => {
           settingsOpen = !settingsOpen
           armHide()
         }}
       >
-        <Icon name="font" size={18} />
+        <Icon name="gear" size={18} />
       </button>
       </div>
     </div>

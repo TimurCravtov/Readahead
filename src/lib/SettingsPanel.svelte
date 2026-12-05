@@ -23,6 +23,8 @@
   import Icon, { type IconName } from './Icon.svelte'
   import SyncSection from './SyncSection.svelte'
   import UpdateSection from './UpdateSection.svelte'
+  import { fullscreen, toggleFullscreen } from './fullscreen.svelte'
+  import { isMobile } from './platform'
 
   /** Fixed-layout books (comics) have no text to reflow, so only the theme applies. */
   let { fixedLayout = false, placement = 'above' }: { fixedLayout?: boolean; placement?: 'above' | 'below' } = $props()
@@ -289,6 +291,13 @@
 
   <section>
     <h3>Full screen</h3>
+    {#if !isMobile}
+      <button class="fs" onclick={toggleFullscreen}>
+        <Icon name={fullscreen.on ? 'exitFullscreen' : 'fullscreen'} size={16} />
+        {fullscreen.on ? 'Exit full screen' : 'Enter full screen'}
+        <kbd>F11</kbd>
+      </button>
+    {/if}
     <label class="switch">
       <span>Show time and battery</span>
       <input
@@ -318,6 +327,13 @@
     color: var(--fg); font-size: 0.85rem; text-align: left;
   }
   .panel.below { bottom: auto; top: 0; max-height: calc(100vh - 100px); }
+  .fs {
+    display: flex; align-items: center; gap: 0.5rem; width: 100%; margin-bottom: 0.6rem; padding: 0.5rem 0.7rem;
+    border-radius: 8px; font-size: 0.85rem; color: var(--fg);
+    background: color-mix(in srgb, var(--fg) 6%, transparent);
+  }
+  .fs:hover { background: color-mix(in srgb, var(--fg) 11%, transparent); color: var(--fg); }
+  .fs kbd { margin-left: auto; font: inherit; font-size: 0.72rem; color: var(--muted); }
   .note { margin: 0; color: var(--muted); font-size: 0.78rem; }
   h3 { margin: 0 0 0.5rem; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
   button { border: 1px solid transparent; }
