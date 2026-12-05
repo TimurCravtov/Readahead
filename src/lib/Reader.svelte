@@ -402,9 +402,9 @@
   // of the page or when the pointer nears the top or bottom edge, and hides
   // itself after a few idle seconds.
   const HIDE_AFTER_MS = isMobile ? 6000 : 3000 // touching takes longer than pointing
-  /** As tall as the bar itself (30px row + border), so it only appears when the pointer is on the spot it will occupy. */
-  const EDGE_BOTTOM = 32
-  const EDGE_TOP = 40
+  /** As tall as the bar itself (38px row + border), so it only appears when the pointer is on the spot it will occupy. */
+  const EDGE_BOTTOM = 40
+  const EDGE_TOP = 46
 
   /** The bar came up because the pointer touched the edge (it goes as soon as the pointer leaves), not from a click (it idles away). */
   let hoverShown = false
@@ -1370,7 +1370,7 @@
 
 <style>
   /* overflow: hidden keeps the off-screen controls from making the page scrollable. */
-  :global(.ghost.nav) { width: 30px; padding: 0; justify-content: center; }
+  :global(.ghost.nav) { width: 36px; padding: 0; justify-content: center; }
   :global(.ghost.nav.on) { color: var(--accent); }
   .stage { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; overflow: hidden; }
   .reader { flex: 1; min-height: 0; position: relative; }
@@ -1391,7 +1391,7 @@
     transition: opacity 150ms ease, transform 150ms ease, bottom 150ms ease, visibility 0s 150ms;
   }
   .note.open { visibility: visible; opacity: 1; transform: none; transition-delay: 0s; }
-  .note.raised { bottom: 64px; } /* stay clear of the controls bar */
+  .note.raised { bottom: 72px; } /* stay clear of the controls bar */
   .note-head { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.75rem 0.1rem 1rem; }
   .note-label { flex: 1; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
   .note-head .close {
@@ -1416,14 +1416,14 @@
   /* Three parts: the chapter and history at the left, the progress line exactly in the middle, the page and settings at the right. */
   .labels {
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 520px) minmax(0, 1fr);
-    align-items: center; gap: 0.75rem; height: 30px; font-size: 0.78rem; color: var(--muted);
+    align-items: center; gap: 0.75rem; height: 38px; font-size: 0.85rem; color: var(--muted);
   }
   .side { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
   .side.right { justify-content: flex-end; }
   .labels .chapter { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .hist { display: flex; gap: 2px; margin-right: -0.25rem; }
   .hist button {
-    display: grid; place-items: center; width: 26px; height: 24px; padding: 0;
+    display: grid; place-items: center; width: 34px; height: 30px; padding: 0;
     border: none; border-radius: 8px; color: var(--fg);
   }
   .hist button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
@@ -1431,9 +1431,11 @@
   .track-slot { min-width: 0; }
   .labels .num { white-space: nowrap; font-variant-numeric: tabular-nums; }
   .aa {
-    display: grid; place-items: center; width: 28px; height: 24px; padding: 0; margin-right: -6px;
+    display: grid; place-items: center; width: 36px; height: 30px; padding: 0; margin-right: -6px;
     border: none; border-radius: 8px; color: var(--fg);
   }
+  .hist :global(svg) { width: 20px; height: 20px; }
+  .aa :global(svg) { width: 22px; height: 22px; }
   .aa:hover, .aa.active { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
 
   /* Phones: full-width bar in two rows (the progress line on its own row, then chapter, history, page, text settings) with big buttons. */

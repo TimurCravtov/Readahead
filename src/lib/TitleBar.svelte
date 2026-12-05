@@ -100,31 +100,33 @@
   @media (hover: hover) { .shell.overlay:hover { transform: none; box-shadow: 0 6px 20px rgb(0 0 0 / 0.12); } }
   .edge { position: fixed; top: 0; left: 0; right: 0; height: 6px; z-index: 61; }
   .edge:hover + .shell.fs, .shell.fs:hover, .shell.fs:focus-within, .shell.fs.reveal { transform: none; }
-  :global(.ghost.nav) { width: 30px; padding: 0; justify-content: center; }
+  :global(.ghost.nav) { width: 36px; padding: 0; justify-content: center; }
   .titlebar,
   .toolbar {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    height: 40px;
+    height: 46px;
     flex-shrink: 0;
     padding-left: 0.75rem;
     user-select: none;
     border-bottom: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
   }
   .toolbar { padding-right: 0.75rem; }
-  .logo { width: 20px; height: 20px; }
-  .app { font-weight: 600; font-size: 0.85rem; }
-  .title { color: var(--muted); font-size: 0.85rem; }
+  .logo { width: 22px; height: 22px; }
+  .app { font-weight: 600; font-size: 0.92rem; }
+  .title { color: var(--muted); font-size: 0.92rem; }
   .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .actions, .leading { display: flex; gap: 0.25rem; }
+  .titlebar :global(.ghost), .toolbar :global(.ghost) { height: 36px; font-size: 0.92rem; }
+  .titlebar :global(.ghost svg), .toolbar :global(.ghost svg) { width: 20px; height: 20px; }
   .leading { margin-left: -0.25rem; }
 
   .controls { display: flex; align-self: stretch; gap: 2px; padding: 4px; }
   .controls button {
     display: grid;
     place-items: center;
-    width: 40px;
+    width: 46px;
     padding: 0;
     border: none;
     border-radius: 8px;
@@ -137,6 +139,7 @@
   .controls .close:hover { background: #e5484d; color: #fff; }
   .controls .close:active { background: #c93c41; color: #fff; }
 
+  :global(html.mobile) .toolbar :global(.ghost) { height: 44px; font-size: 1rem; }
   :global(html.mobile) .toolbar { height: 52px; padding-left: 0.4rem; padding-right: 0.4rem; gap: 0.25rem; }
   :global(html.mobile) .title { font-size: 0.95rem; }
   :global(html.mobile) .actions { gap: 0; }
