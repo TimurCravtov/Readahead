@@ -1,0 +1,88 @@
+# Updates and releases
+
+Pushing a `v*.*.*` tag builds a signed Windows installer and a signed Android APK, publishes them as a
+GitHub Release and uploads a `latest.json` that the apps read to learn about new versions.
+
+- `.github/workflows/release.yml` builds and publishes (the Windows job creates a draft release, the Android
+  job adds the APK and the Android link to `latest.json`, the last job un-drafts it).
+- `.github/workflows/ci.yml` type-checks, builds the frontend and runs the Rust tests on every push and pull request.
+- `.github/workflows/pages.yml` publishes `website/` to GitHub Pages.
+- `src-tauri/src/updater.rs`, `src/lib/updater.svelte.ts`, `UpdateSection.svelte` (Settings) and
+  `UpdateBanner.svelte` (library) are the in-app side.
+
+How an app updates:
+
+- **Windows**: `tauri-plugin-updater` reads `latest.json`, checks the minisign signature against the public key in
+  `tauri.conf.json`, downloads the installer, installs and restarts.
+- **Android**: the app reads the same `latest.json`, finds the top-level `android.url` and opens the APK download in the
+  browser; Android installs it over the old one (same signing key, so the library is kept).
+  The link sits beside `platforms`, not inside it, because the desktop updater requires a signature in every entry of
+  `platforms` and would reject the manifest.
+
+---
+
+## One-time setup
+
+### 1. Updater signing key (Windows)
+
+Already generated: `C:\Users\<you>\.tauri\readahead.key` (private, never commit) and `readahead.key.pub`.
+The public key is in `src-tauri/tauri.conf.json` under `plugins.updater.pubkey`. To make a new pair:
+
+```sh
+npx tauri signer generate -w C:/Users/<you>/.tauri/readahead.key
+```
+
+then paste the new `.pub` contents into `tauri.conf.json`. Apps already installed keep trusting the old key, so
+**do not lose or replace the key** once people have the app.
+
+### 2. Android keystore
+
+Releases must be signed with the same keystore as the APK people already installed, or they cannot update in place.
+It is `C:\Users\<you>\.android\readahead-release.jks` (back it up). Its passwords are in the git-ignored
+`src-tauri/gen/android/keystore.properties`, which the Gradle project reads when it exists. The workflow writes that
+file from the secrets below.
+
+### 3. GitHub secrets (Settings → Secrets and variables → Actions)
+
+| Secret | Value |
+|---|---|
+| `TAURI_SIGNING_PRIVATE_KEY` | contents of `readahead.key` |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | its password (empty if none) |
+| `ANDROID_KEYSTORE_BASE64` | the `.jks` file, base64 (`base64 -w0 readahead-release.jks`) |
+| `ANDROID_KEYSTORE_PASSWORD` | `storePassword` from `keystore.properties` |
+| `ANDROID_KEY_ALIAS` | `keyAlias` (`readahead`) |
+| `ANDROID_KEY_PASSWORD` | `keyPassword` |
+| `READAHEAD_GOOGLE_CLIENT_ID` | line 1 of the git-ignored `.env` |
+| `READAHEAD_GOOGLE_CLIENT_SECRET` | line 2 of `.env` |
+
+The Google pair is built into the app (`src-tauri/build.rs`); without it, Google Drive sync in the released app asks
+users for their own client.
+
+### 4. GitHub Pages
+
+Settings → Pages → Source → **GitHub Actions**.
+
+---
+
+## Cutting a release
+
+1. Bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` (keep them equal).
+2. Commit, then tag and push:
+   ```sh
+   git tag v0.2.0
+   git push origin main --tags
+   ```
+3. Wait for the **Release** workflow. It can also be started by hand (Actions → Release → Run workflow), which uses
+   the version in `package.json` as the tag.
+
+## Local builds
+
+`createUpdaterArtifacts` is on, so a local `tauri build` needs the signing key in the environment:
+
+```powershell
+$env:TAURI_SIGNING_PRIVATE_KEY = Get-Content $env:USERPROFILE\.tauri\readahead.key -Raw
+$env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = "<password>"
+npx tauri build
+```
+
+(The dev server and the Android build do not need it.)

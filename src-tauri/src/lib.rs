@@ -1,5 +1,6 @@
 mod library;
 mod sync;
+mod updater;
 
 use tauri::Manager;
 #[cfg(desktop)]
@@ -31,7 +32,7 @@ pub fn run() {
     // Remember size, position (and so the monitor), maximized and full screen.
     // Decorations are left out: the window is frameless on Windows by config.
     #[cfg(desktop)]
-    let builder = builder.plugin(
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build()).plugin(
         tauri_plugin_window_state::Builder::default()
             .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED | StateFlags::FULLSCREEN)
             .build(),
@@ -45,7 +46,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             library::import_book,
-            library::import_book_bytes,
+            library::import_book_uri,
             library::list_books,
             library::read_library_book,
             library::set_book_meta,
@@ -68,6 +69,9 @@ pub fn run() {
             sync::sync_cancel_sign_in,
             sync::sync_restore_excluded,
             sync::sync_now,
+            updater::update_current_version,
+            updater::update_check,
+            updater::update_install,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Readahead");

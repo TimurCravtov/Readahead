@@ -1,0 +1,158 @@
+# Builds signed Windows (NSIS + Tauri updater) and Android (signed APK) releases
+# and publishes them to GitHub Releases with a unified `latest.json` manifest.
+#
+# See docs/updates.md for the required GitHub Actions secrets and one-time setup.
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build Windows
+    runs-on: windows-latest
+    outputs:
+      release_tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Determine release tag
+        id: tag
+        shell: pwsh
+        run: |
+          $tag = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}" } else { "v" + (Get-Content package.json | ConvertFrom-Json).version }
+          echo "tag=$tag" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build Tauri Windows release & updater artifacts
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          READAHEAD_GOOGLE_CLIENT_ID: ${{ secrets.READAHEAD_GOOGLE_CLIENT_ID }}
+          READAHEAD_GOOGLE_CLIENT_SECRET: ${{ secrets.READAHEAD_GOOGLE_CLIENT_SECRET }}
+        with:
+          tagName: ${{ steps.tag.outputs.tag }}
+          releaseName: 'Readahead ${{ steps.tag.outputs.tag }}'
+          releaseBody: 'See the assets below to download Readahead for Windows or Android.'
+          releaseDraft: true
+          prerelease: false
+          includeUpdaterJson: true
+
+  build-android:
+    name: Build Android APK
+    needs: build-windows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK and platform
+        run: |
+          sdkmanager --install "ndk;27.3.13750724" "platforms;android-37"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.3.13750724" >> $GITHUB_ENV
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.3.13750724" >> $GITHUB_ENV
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      # The Gradle project signs the release build when keystore.properties exists
+      # (src-tauri/gen/android/app/build.gradle.kts); it is git-ignored, so write it here.
+      - name: Write the signing config
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/release.jks"
+            echo "storePassword=$KEYSTORE_PASS"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASS"
+          } > src-tauri/gen/android/keystore.properties
+
+      - name: Build Android APK
+        env:
+          READAHEAD_GOOGLE_CLIENT_ID: ${{ secrets.READAHEAD_GOOGLE_CLIENT_ID }}
+          READAHEAD_GOOGLE_CLIENT_SECRET: ${{ secrets.READAHEAD_GOOGLE_CLIENT_SECRET }}
+        run: npx tauri android build --apk --target aarch64
+
+      - name: Check the APK is signed and name it
+        env:
+          TAG: ${{ needs.build-windows.outputs.release_tag }}
+        run: |
+          APK_IN=$(find src-tauri/gen/android/app/build/outputs/apk -name "*release*.apk" | head -n 1)
+          echo "Found APK: $APK_IN"
+          "$ANDROID_HOME"/build-tools/*/apksigner verify "$APK_IN"
+          OUT_APK="Readahead-${TAG}-android-arm64.apk"
+          cp "$APK_IN" "$OUT_APK"
+          rm -f "$RUNNER_TEMP/release.jks" src-tauri/gen/android/keystore.properties
+          echo "APK_NAME=$OUT_APK" >> $GITHUB_ENV
+
+      - name: Upload APK and add Android entry to latest.json
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.build-windows.outputs.release_tag }}
+        run: |
+          gh release upload "$TAG" "$APK_NAME" --clobber
+
+          # Download latest.json generated by tauri-action, add the Android APK URL, and re-upload.
+          # The link goes beside "platforms", not in it: the desktop updater needs a signature in every
+          # platforms entry and would reject the whole manifest.
+          gh release download "$TAG" -p "latest.json" -O latest.json
+          APK_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/${APK_NAME}"
+          jq --arg url "$APK_URL" '.android = { url: $url }' latest.json > latest.updated.json
+          mv latest.updated.json latest.json
+          gh release upload "$TAG" latest.json --clobber
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-windows, build-android]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.build-windows.outputs.release_tag }}
+        run: gh release edit "$TAG" --draft=false

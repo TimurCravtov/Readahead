@@ -30,6 +30,7 @@ tokio = { version = "1", features = ["net", "io-util", "time", "rt"] }
 # (on Android the Google sign-in is kept in the app's private database instead).
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 keyring = { version = "3", features = ["windows-native", "apple-native", "sync-secret-service"] }
+tauri-plugin-updater = "2"
 tauri-plugin-window-state = "2"
 
 # Small, fast release binaries.

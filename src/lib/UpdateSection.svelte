@@ -1,0 +1,77 @@
+<script lang="ts">
+  import { onMount } from 'svelte'
+  import { updater, loadCurrentVersion, checkForUpdates, installUpdate } from './updater.svelte'
+
+  onMount(() => {
+    loadCurrentVersion()
+  })
+
+  const installLabel = $derived(
+    updater.installing
+      ? updater.progress !== null
+        ? `Downloading… ${updater.progress}%`
+        : updater.available?.mode === 'in-app'
+          ? 'Installing…'
+          : 'Opening download…'
+      : updater.available?.mode === 'in-app'
+        ? `Update to v${updater.available.version}`
+        : `Download v${updater.available?.version ?? ''}`,
+  )
+</script>
+
+<section>
+  <h3>Updates</h3>
+  <p class="note">
+    Current version: <strong>{updater.currentVersion ? `v${updater.currentVersion}` : '—'}</strong>
+  </p>
+
+  {#if updater.available}
+    <p class="line">
+      <strong>v{updater.available.version}</strong> is available.
+    </p>
+    {#if updater.available.notes}
+      <p class="note notes">{updater.available.notes}</p>
+    {/if}
+    <div class="actions">
+      <button class="primary" onclick={installUpdate} disabled={updater.installing}>
+        {installLabel}
+      </button>
+      <a class="btn-link" href={updater.available.releaseUrl} target="_blank" rel="noreferrer">
+        Release notes
+      </a>
+    </div>
+  {:else}
+    <div class="actions">
+      <button onclick={() => checkForUpdates()} disabled={updater.checking}>
+        {updater.checking ? 'Checking…' : 'Check for updates'}
+      </button>
+    </div>
+    {#if updater.upToDate}
+      <p class="note">You’re on the latest version.</p>
+    {/if}
+  {/if}
+
+  {#if updater.error}
+    <p class="error" role="alert">{updater.error}</p>
+  {/if}
+</section>
+
+<style>
+  p { margin: 0 0 0.5rem; }
+  .line { font-size: 0.85rem; }
+  .note { color: var(--muted); font-size: 0.78rem; line-height: 1.4; }
+  .notes { white-space: pre-line; max-height: 8rem; overflow-y: auto; }
+  .actions { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.5rem; }
+  button, .btn-link {
+    padding: 0.4rem 0.75rem; border-radius: 8px; font-size: 0.8rem;
+    border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
+    text-decoration: none; color: inherit;
+  }
+  button.primary {
+    background: var(--accent, currentColor);
+    color: var(--bg, #fff);
+    border-color: transparent;
+  }
+  button:disabled { opacity: 0.55; cursor: default; }
+  .error { color: #c44; font-size: 0.78rem; }
+</style>

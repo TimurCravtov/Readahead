@@ -2,8 +2,11 @@
   import { onMount } from 'svelte'
   import { onBackButtonPress } from '@tauri-apps/api/app'
   import { getCurrentWindow } from '@tauri-apps/api/window'
+  import { listen } from '@tauri-apps/api/event'
   import Home from './lib/Home.svelte'
   import Reader from './lib/Reader.svelte'
+  import UpdateBanner from './lib/UpdateBanner.svelte'
+  import { autoCheckForUpdates } from './lib/updater.svelte'
   import type { Book } from './lib/library'
 
   // The book being read, or null for the library.
@@ -12,13 +15,20 @@
   // Android's back button: the same as Esc in the reader (which closes whatever is open, then
   // leaves the book); from the library it leaves the app.
   onMount(() => {
+    autoCheckForUpdates()
     if (!/Android/i.test(navigator.userAgent)) return
+    // Google's sign-in page opens as a Custom Tab over the app (see MainActivity.kt).
+    const signIn = listen<string>('open-sign-in-page', (e) => {
+      const browser = (window as unknown as { ReadaheadBrowser?: { open(url: string): void } }).ReadaheadBrowser
+      browser ? browser.open(e.payload) : window.open(e.payload)
+    })
     const listener = onBackButtonPress(() => {
       if (reading) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
       else getCurrentWindow().close()
     })
     return () => {
       listener.then((l) => l.unregister())
+      signIn.then((off) => off())
     }
   })
 </script>
@@ -29,6 +39,7 @@
       <Reader book={reading} onBack={() => (reading = null)} />
     {/key}
   {:else}
+    <UpdateBanner />
     <Home onOpen={(b) => (reading = b)} />
   {/if}
 </main>
