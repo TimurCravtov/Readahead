@@ -33,6 +33,13 @@ export interface Highlight {
 export const listHighlights = (bookId: string) =>
   invoke<Highlight[]>('list_highlights', { bookId })
 
+/** A highlight with the book it is in. */
+export interface NoteEntry extends Highlight {
+  bookId: string
+}
+
+export const listAllHighlights = () => invoke<NoteEntry[]>('list_all_highlights')
+
 export const saveHighlight = (bookId: string, h: Omit<Highlight, 'createdAt'>) =>
   invoke<void>('save_highlight', { bookId, ...h })
 

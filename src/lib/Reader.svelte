@@ -32,7 +32,7 @@
   import { exitFullscreen, fullscreen, toggleFullscreen } from './fullscreen.svelte'
   import { settings, updateSettings, marginValues, DEFAULT_FONT_SIZE, PAGE_TURNS, type ReaderSettings } from './settings.svelte'
 
-  let { book, onBack }: { book: Book; onBack: () => void } = $props()
+  let { book, startAt = null, onBack }: { book: Book; startAt?: string | null; onBack: () => void } = $props()
 
   let host: HTMLDivElement
   let view: FoliateView | null = null
@@ -1089,7 +1089,9 @@
     screens = new ScreenPages(v.book.sections)
     highlights = await listHighlights(book.id)
     bookmarks = await listBookmarks(book.id)
-    await v.init({ lastLocation: book.location, showTextStart: !book.location })
+    // `startAt`: a place picked elsewhere (a note in the library) wins over where the reader left off.
+    const where = startAt ?? book.location
+    await v.init({ lastLocation: where, showTextStart: !where })
     // Highlights saved before positions were tracked: use where their chapter starts.
     const starts = v.getSectionFractions()
     for (const h of highlights) {

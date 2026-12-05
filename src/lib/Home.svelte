@@ -17,10 +17,14 @@
   import Icon from './Icon.svelte'
   import SettingsPanel from './SettingsPanel.svelte'
   import SyncStatus from './SyncStatus.svelte'
+  import NotesPage from './NotesPage.svelte'
   import { sync, autoSync, syncNow, loadSyncStatus } from './sync.svelte'
   import { settings, updateSettings } from './settings.svelte'
 
-  let { onOpen }: { onOpen: (b: Book) => void } = $props()
+  let {
+    onOpen,
+    page = $bindable('library'),
+  }: { onOpen: (b: Book, at?: string) => void; page?: 'library' | 'notes' } = $props()
 
   type Sort = 'recent' | 'added' | 'title' | 'author' | 'progress'
   type Filter = 'all' | 'reading' | 'new' | 'finished'
@@ -198,6 +202,16 @@
 
 <TitleBar>
   {#snippet actions()}
+    <button
+      class="ghost nav"
+      class:on={page === 'notes'}
+      aria-pressed={page === 'notes'}
+      aria-label="All notes"
+      title="Notes from all books"
+      onclick={() => (page = page === 'notes' ? 'library' : 'notes')}
+    >
+      <Icon name="notes" />
+    </button>
     <button class="add-outline" onclick={pickFiles} title="Add books" aria-label="Add books">
       <Icon name="plus" size={18} />
     </button>
@@ -231,7 +245,9 @@
 {/if}
 
 <div class="home">
-  {#if loaded && books.length === 0}
+  {#if page === 'notes'}
+    <NotesPage {books} {onOpen} onBack={() => (page = 'library')} />
+  {:else if loaded && books.length === 0}
     <div class="empty">
       <div class="empty-icon"><Icon name="book" size={40} /></div>
       <h1>Your library is empty</h1>

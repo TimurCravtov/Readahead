@@ -1,0 +1,73 @@
+<script lang="ts">
+  import { onMount } from 'svelte'
+
+  let {
+    title,
+    message,
+    confirmLabel = 'Delete',
+    danger = true,
+    onConfirm,
+    onCancel,
+  }: {
+    title: string
+    message: string
+    confirmLabel?: string
+    /** Style the confirm button as destructive. */
+    danger?: boolean
+    onConfirm: () => void
+    onCancel: () => void
+  } = $props()
+
+  let cancelButton: HTMLButtonElement
+
+  // Focus starts on Cancel, so a stray Enter never deletes anything.
+  onMount(() => cancelButton.focus())
+
+  function keydown(e: KeyboardEvent) {
+    if (e.key === 'Escape') {
+      e.stopPropagation()
+      onCancel()
+    }
+  }
+</script>
+
+<svelte:window onkeydown={keydown} />
+
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+<div class="backdrop" onclick={onCancel}>
+  <div class="dialog" role="alertdialog" tabindex="-1" aria-modal="true" aria-label={title} onclick={(e) => e.stopPropagation()}>
+    <h2>{title}</h2>
+    <p>{message}</p>
+    <div class="buttons">
+      <button bind:this={cancelButton} onclick={onCancel}>Cancel</button>
+      <button class="confirm" class:danger onclick={onConfirm}>{confirmLabel}</button>
+    </div>
+  </div>
+</div>
+
+<style>
+  .backdrop {
+    position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 1rem;
+    background: rgb(0 0 0 / 0.45); backdrop-filter: blur(2px); animation: fade 120ms ease-out;
+  }
+  .dialog {
+    width: min(100%, 380px); padding: 1.2rem 1.2rem 1rem; border-radius: 16px; color: var(--fg);
+    background: color-mix(in srgb, var(--fg) 5%, var(--bg));
+    border: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
+    box-shadow: 0 20px 60px rgb(0 0 0 / 0.35); animation: pop 140ms ease-out;
+  }
+  h2 { margin: 0 0 0.5rem; font-size: 1.05rem; }
+  p { margin: 0 0 1.1rem; color: var(--muted); font-size: 0.9rem; line-height: 1.5; overflow-wrap: anywhere; }
+  .buttons { display: flex; justify-content: flex-end; gap: 0.5rem; }
+  button { padding: 0.5rem 1rem; border-radius: 9px; font-size: 0.9rem; border-color: color-mix(in srgb, var(--muted) 40%, transparent); }
+  .confirm { background: var(--accent); border-color: transparent; color: var(--bg); font-weight: 600; }
+  .confirm.danger { background: #e5484d; color: #fff; }
+  .confirm:hover { filter: brightness(1.08); color: #fff; border-color: transparent; }
+  .confirm:not(.danger):hover { color: var(--bg); }
+
+  :global(html.mobile) .dialog { width: min(100%, 440px); }
+  :global(html.mobile) button { min-height: 46px; font-size: 1rem; }
+
+  @keyframes fade { from { opacity: 0; } }
+  @keyframes pop { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
+</style>

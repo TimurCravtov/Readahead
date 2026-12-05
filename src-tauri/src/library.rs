@@ -121,6 +121,15 @@ pub struct Highlight {
     created_at: i64,
 }
 
+/// A highlight together with the book it belongs to, for the page of all notes.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteEntry {
+    book_id: String,
+    #[serde(flatten)]
+    highlight: Highlight,
+}
+
 /// A bookmarked page. `cfi` is foliate's address of the page's first character.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -450,6 +459,37 @@ pub async fn list_highlights(lib: State<'_, Library>, book_id: String) -> Result
                 text: r.get(4)?,
                 progress: r.get(5)?,
                 created_at: r.get(6)?,
+            })
+        })
+        .map_err(err)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(err)?;
+    Ok(rows)
+}
+
+/// The highlights of every book, newest first.
+#[tauri::command]
+pub async fn list_all_highlights(lib: State<'_, Library>) -> Result<Vec<NoteEntry>, String> {
+    let db = lib.db.lock().map_err(err)?;
+    let mut stmt = db
+        .prepare(
+            "SELECT book_id, cfi, section, color, style, text, progress, created_at FROM highlights
+             ORDER BY created_at DESC",
+        )
+        .map_err(err)?;
+    let rows = stmt
+        .query_map([], |r| {
+            Ok(NoteEntry {
+                book_id: r.get(0)?,
+                highlight: Highlight {
+                    cfi: r.get(1)?,
+                    section: r.get(2)?,
+                    color: r.get(3)?,
+                    style: r.get(4)?,
+                    text: r.get(5)?,
+                    progress: r.get(6)?,
+                    created_at: r.get(7)?,
+                },
             })
         })
         .map_err(err)?

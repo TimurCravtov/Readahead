@@ -55,6 +55,7 @@ pub fn run() {
             library::remove_book,
             library::set_book_sync,
             library::list_highlights,
+            library::list_all_highlights,
             library::save_highlight,
             library::delete_highlight,
             library::set_highlight_progress,

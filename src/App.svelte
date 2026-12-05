@@ -11,6 +11,10 @@
 
   // The book being read, or null for the library.
   let reading = $state<Book | null>(null)
+  // Where in the book to open it (a note picked in the library); null: where it was left off.
+  let startAt = $state<string | null>(null)
+  // The library's page survives reading a book, so Back from a note lands on the notes again.
+  let libraryPage = $state<'library' | 'notes'>('library')
 
   // Android's back button: the same as Esc in the reader (which closes whatever is open, then
   // leaves the book); from the library it leaves the app.
@@ -36,11 +40,17 @@
 <main>
   {#if reading}
     {#key reading.id}
-      <Reader book={reading} onBack={() => (reading = null)} />
+      <Reader book={reading} {startAt} onBack={() => (reading = null)} />
     {/key}
   {:else}
     <UpdateBanner />
-    <Home onOpen={(b) => (reading = b)} />
+    <Home
+      bind:page={libraryPage}
+      onOpen={(b, at) => {
+        reading = b
+        startAt = at ?? null
+      }}
+    />
   {/if}
 </main>
 
