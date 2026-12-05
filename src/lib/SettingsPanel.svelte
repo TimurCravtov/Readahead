@@ -35,11 +35,7 @@
   /** Fixed-layout books (comics) have no text to reflow, so only the theme applies. */
   let { fixedLayout = false, placement = 'above' }: { fixedLayout?: boolean; placement?: 'above' | 'below' } = $props()
 
-  // On a phone or a small window the panel is short and split into tabs, so the page behind it stays in view while a setting changes.
-  let winW = $state(window.innerWidth)
-  let winH = $state(window.innerHeight)
-  const compact = $derived(isMobile || winW < 720 || winH < 640)
-
+  // The settings are in tabs, in a panel of one fixed height, so the page behind it stays in view while a setting changes.
   const TABS: { id: Tab; label: string }[] = [
     { id: 'theme', label: 'Theme' },
     { id: 'font', label: 'Font' },
@@ -53,8 +49,8 @@
   $effect(() => {
     lastTab = tab
   })
-  /** Whether a group of settings is on show: all of them when there is room, else the chosen tab's. */
-  const show = (t: Tab) => !compact || active === t
+  /** Whether a group of settings is on show: only the chosen tab's. */
+  const show = (t: Tab) => active === t
 
   /** How a theme's swatch looks: its own colors; "System" is half light, half dark; an unmade custom theme a rainbow. */
   function swatch(id: ThemeName): string {
@@ -119,19 +115,15 @@
   </div>
 {/snippet}
 
-<svelte:window bind:innerWidth={winW} bind:innerHeight={winH} />
-
-<div class="panel" class:below={placement === 'below'} class:compact role="dialog" aria-label="Appearance">
-  {#if compact}
-    <div class="tabs" role="tablist">
-      {#each tabs as t}
-        <button role="tab" aria-selected={active === t.id} class:active={active === t.id} onclick={() => (tab = t.id)}>{t.label}</button>
-      {/each}
-    </div>
-  {/if}
+<div class="panel" class:below={placement === 'below'} role="dialog" aria-label="Appearance">
+  <div class="tabs" role="tablist">
+    {#each tabs as t}
+      <button role="tab" aria-selected={active === t.id} class:active={active === t.id} onclick={() => (tab = t.id)}>{t.label}</button>
+    {/each}
+  </div>
   <div class="body">
-  {#if placement === 'below' && !compact}<p class="note">These apply to every book you read.</p>{/if}
   {#if show('theme')}
+  {#if placement === 'below'}<p class="note">These apply to every book you read.</p>{/if}
   <section>
     <h3>Theme</h3>
     <div class="themes">
@@ -377,11 +369,11 @@
   .panel.below { bottom: auto; top: 0; max-height: calc(100vh - 100px); }
   .body { display: flex; flex-direction: column; gap: 1rem; }
 
-  /* Compact: a short panel of one fixed height (it does not grow or shrink from tab to tab) with tabs along its top;
+  /* A panel of one fixed height (it does not grow or shrink from tab to tab) with tabs along its top;
      only the chosen tab's settings scroll inside it. */
-  .panel.compact { overflow: hidden; padding: 0; gap: 0; height: min(44dvh, 340px); max-height: none; }
-  .panel.compact.below { height: min(70dvh, 520px); }
-  .panel.compact .body { flex: 1; min-height: 0; overflow-y: auto; padding: 0.8rem 0.9rem 1rem; }
+  .panel { overflow: hidden; padding: 0; gap: 0; height: min(58dvh, 440px); max-height: none; }
+  .panel.below { height: min(70dvh, 520px); }
+  .panel .body { flex: 1; min-height: 0; overflow-y: auto; padding: 0.8rem 0.9rem 1rem; }
   .tabs {
     display: flex; flex-shrink: 0; gap: 0.1rem; padding: 0.3rem 0.5rem 0; /* the tabs share the width: no sideways scrolling */
     border-bottom: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
@@ -393,13 +385,13 @@
   .tabs button:hover { color: var(--fg); }
   .tabs button.active { color: var(--accent); border-bottom-color: var(--accent); }
   /* Fonts as wrapping chips and smaller swatches, so a tab shows more at once. */
-  .panel.compact .fonts { flex-direction: row; flex-wrap: wrap; gap: 0.35rem; }
-  .panel.compact .font, :global(html.mobile) .panel.compact .font {
+  .panel .fonts { flex-direction: row; flex-wrap: wrap; gap: 0.35rem; }
+  .panel .font, :global(html.mobile) .panel .font {
     padding: 0.45rem 0.8rem; border-radius: 999px; font-size: 0.95rem; background: color-mix(in srgb, var(--fg) 6%, transparent);
   }
-  .panel.compact .font.active, :global(html.mobile) .panel.compact .font.active { background: color-mix(in srgb, var(--accent) 14%, transparent); }
-  .panel.compact .swatch, :global(html.mobile) .panel.compact .swatch { height: 40px; font-size: 1.05rem; }
-  .panel.compact .theme, :global(html.mobile) .panel.compact .theme { font-size: 0.78rem; }
+  .panel .font.active, :global(html.mobile) .panel .font.active { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .panel .swatch, :global(html.mobile) .panel .swatch { height: 40px; font-size: 1.05rem; }
+  .panel .theme, :global(html.mobile) .panel .theme { font-size: 0.78rem; }
   .fs {
     display: flex; align-items: center; gap: 0.5rem; width: 100%; margin-bottom: 0.6rem; padding: 0.5rem 0.7rem;
     border-radius: 8px; font-size: 0.85rem; color: var(--fg);
@@ -501,9 +493,9 @@
   :global(html.mobile) .align { padding: 0.8rem 0; font-size: 1rem; }
   :global(html.mobile) .layout { padding: 0.8rem 0.2rem; font-size: 0.95rem; }
   :global(html.mobile) .switch input { width: 3.2rem; height: 1.8rem; }
-  /* Phones, compact: shorter than the full sheet, so the page above it can be seen. */
-  :global(html.mobile) .panel.compact { padding: 0; gap: 0; height: min(46dvh, 380px); max-height: none; font-size: 1rem; }
-  :global(html.mobile) .panel.compact.below { height: min(70dvh, 560px); }
-  :global(html.mobile) .panel.compact .body { gap: 1.2rem; padding: 0.9rem 1rem 1.2rem; }
+  /* Phones: shorter than the full sheet, so the page above it can be seen. */
+  :global(html.mobile) .panel { padding: 0; gap: 0; height: min(46dvh, 380px); max-height: none; font-size: 1rem; }
+  :global(html.mobile) .panel.below { height: min(70dvh, 560px); }
+  :global(html.mobile) .panel .body { gap: 1.2rem; padding: 0.9rem 1rem 1.2rem; }
   :global(html.mobile) .tabs button { padding: 0.55rem 0; font-size: 0.95rem; }
 </style>
