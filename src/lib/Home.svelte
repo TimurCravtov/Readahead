@@ -354,7 +354,8 @@
 {/if}
 
 <style>
-  .home { flex: 1; min-height: 0; overflow-y: auto; padding: 1.5rem 2rem 3rem; }
+  /* The scrollbar's room is always reserved, so the page does not shift sideways when it grows tall enough to need one. */
+  .home { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 1.5rem 2rem 3rem; }
 
   .settings-pop { position: fixed; top: 44px; right: 0; width: 0; height: 0; z-index: 50; }
   :global(.ghost.nav.on) { color: var(--accent); }
