@@ -117,7 +117,8 @@
   .app { font-weight: 600; font-size: 0.92rem; }
   .title { color: var(--muted); font-size: 0.92rem; }
   .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .actions, .leading { display: flex; gap: 0.25rem; }
+  /* align-items: a button shorter than the row (the outlined +) sits in the middle of it, not at the top. */
+  .actions, .leading { display: flex; align-items: center; gap: 0.25rem; }
   .titlebar :global(.ghost), .toolbar :global(.ghost) { height: 36px; font-size: 0.92rem; }
   .titlebar :global(.ghost svg), .toolbar :global(.ghost svg) { width: 20px; height: 20px; }
   .leading { margin-left: -0.25rem; }
