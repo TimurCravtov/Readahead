@@ -58,32 +58,52 @@ export const coverUrl = (book: Book) =>
   book.coverPath ? convertFileSrc(book.coverPath) : null
 
 /**
- * Import a file: Rust copies it into the library, then we read its real
- * title, author and cover with foliate (which understands every format).
+ * Import a file: Rust copies it into the library, which is quick. The book is in the library from then on;
+ * its real title, author and cover are read afterwards by `readMetadata`.
  */
 export async function importBook(path: string): Promise<{ book: Book; isNew: boolean }> {
-  const result = await invoke<ImportResult>(isContentUri(path) ? 'import_book_uri' : 'import_book', isContentUri(path) ? { uri: path } : { path })
-  if (!result.isNew) return result
-  try {
-    const file = await readBookFile(result.book)
+  return invoke<ImportResult>(isContentUri(path) ? 'import_book_uri' : 'import_book', isContentUri(path) ? { uri: path } : { path })
+}
+
+/** Reading a book's metadata is given this long; a format that stalls (pdf.js in some webviews) must not hold anything up. */
+const METADATA_TIMEOUT_MS = 20_000
+
+/**
+ * Read a new book's real title, author and cover with foliate (which understands every format) and save them.
+ * Failing is fine: the book stays in the library under its file name.
+ */
+let metadataQueue: Promise<void> = Promise.resolve()
+
+/** One book at a time: a pile of imports must not parse a pile of books at once. */
+export function readMetadata(book: Book): Promise<void> {
+  const run = metadataQueue.then(() => readMetadataNow(book))
+  metadataQueue = run
+  return run
+}
+
+async function readMetadataNow(book: Book): Promise<void> {
+  const work = async () => {
+    const file = await readBookFile(book)
     const parsed = (file instanceof File ? await makeBook(file) : file) as unknown as ParsedBook
-    const title = formatLanguageMap(parsed.metadata?.title) || result.book.title
+    const title = formatLanguageMap(parsed.metadata?.title) || book.title
     const author = formatContributor(parsed.metadata?.author)
-    await invoke('set_book_meta', { id: result.book.id, title, author })
-    result.book.title = title
-    result.book.author = author
+    await invoke('set_book_meta', { id: book.id, title, author })
 
     const cover = await parsed.getCover?.()
     if (cover && cover.size > 0) {
-      result.book.coverPath = await invoke<string>('save_cover', await cover.arrayBuffer(), {
-        headers: { 'x-book-id': result.book.id, 'content-type': cover.type || 'image/jpeg' },
+      await invoke<string>('save_cover', await cover.arrayBuffer(), {
+        headers: { 'x-book-id': book.id, 'content-type': cover.type || 'image/jpeg' },
       })
     }
+  }
+  const timeout = new Promise<never>((_, reject) =>
+    setTimeout(() => reject(new Error('reading the metadata took too long')), METADATA_TIMEOUT_MS),
+  )
+  try {
+    await Promise.race([work(), timeout])
   } catch (e) {
-    // The book is imported either way; it just keeps its file name as title.
     console.warn('Could not read metadata', e)
   }
-  return result
 }
 
 type ImportResult = { book: Book; isNew: boolean }

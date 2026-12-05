@@ -5,6 +5,7 @@
   import {
     listBooks,
     importBook,
+    readMetadata,
     removeBook,
     isContentUri,
     setBookSync,
@@ -111,8 +112,10 @@
     const failed: string[] = []
     for (const path of files) {
       try {
-        const { isNew } = await importBook(path)
+        const { book, isNew } = await importBook(path)
         isNew ? added++ : existing++
+        // The book is in the library now; its title and cover follow when they have been read.
+        if (isNew) readMetadata(book).then(refresh, console.error)
       } catch (e) {
         console.error(e)
         failed.push(`${path.split(/[\\/]/).pop() ?? path} (${e instanceof Error ? e.message : e})`)
