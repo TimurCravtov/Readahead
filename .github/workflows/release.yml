@@ -127,7 +127,10 @@ jobs:
         run: |
           APK_IN=$(find src-tauri/gen/android/app/build/outputs/apk -name "*release*.apk" | head -n 1)
           echo "Found APK: $APK_IN"
-          "$ANDROID_HOME"/build-tools/*/apksigner verify "$APK_IN"
+          # Several build-tools versions are installed: use the newest.
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          "$APKSIGNER" verify --print-certs "$APK_IN" | grep -E "Signer #1 certificate DN|Verifies" || true
+          "$APKSIGNER" verify "$APK_IN"
           OUT_APK="Readahead-${TAG}-android-arm64.apk"
           cp "$APK_IN" "$OUT_APK"
           rm -f "$RUNNER_TEMP/release.jks" src-tauri/gen/android/keystore.properties
