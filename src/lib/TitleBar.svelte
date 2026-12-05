@@ -96,6 +96,8 @@
     transform: translateY(-100%); transition: transform 160ms ease;
   }
   .shell.overlay.reveal { transform: none; box-shadow: 0 6px 20px rgb(0 0 0 / 0.12); }
+  /* With a mouse, resting on the bar keeps it up. */
+  @media (hover: hover) { .shell.overlay:hover { transform: none; box-shadow: 0 6px 20px rgb(0 0 0 / 0.12); } }
   .edge { position: fixed; top: 0; left: 0; right: 0; height: 6px; z-index: 61; }
   .edge:hover + .shell.fs, .shell.fs:hover, .shell.fs:focus-within, .shell.fs.reveal { transform: none; }
   :global(.ghost.nav) { width: 30px; padding: 0; justify-content: center; }

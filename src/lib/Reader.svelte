@@ -1172,7 +1172,7 @@
   }}
 />
 
-<TitleBar title={book.author ? `${book.author} - ${book.title}` : book.title} reveal={controlsVisible} overlay={isMobile} onleave={armHide}>
+<TitleBar title={book.author ? `${book.author} - ${book.title}` : book.title} reveal={controlsVisible} overlay onleave={armHide}>
   {#snippet leading()}
     <button class="ghost" onclick={onBack} title="Back to library (Esc)">
       <Icon name="back" />
@@ -1314,6 +1314,7 @@
     }}
   >
     <div class="labels">
+      <div class="side left">
       <span class="chapter">{chapter}</span>
       <div class="hist">
         <button disabled={!canGoBack} onclick={() => view?.history.back()} title="Go back to where you were (Alt+Left)" aria-label="Go back">
@@ -1323,6 +1324,7 @@
           <Icon name="redo" size={16} />
         </button>
       </div>
+      </div>
       <div class="track-slot">
         <ProgressBar
           value={position}
@@ -1331,6 +1333,7 @@
           onSeek={seek}
         />
       </div>
+      <div class="side right">
       <span class="num">{formatPage(previewPage ?? page)}</span>
       <span class="num pct">{formatPercent(previewPage ?? page)}</span>
       <button
@@ -1346,6 +1349,7 @@
       >
         <Icon name="font" size={18} />
       </button>
+      </div>
     </div>
     {#if settingsOpen}<SettingsPanel {fixedLayout} />{/if}
   </div>
@@ -1409,8 +1413,14 @@
     transition: opacity 150ms ease, transform 150ms ease;
   }
   .controls.visible { opacity: 1; transform: none; pointer-events: auto; }
-  .labels { display: flex; align-items: center; gap: 0.75rem; height: 30px; font-size: 0.78rem; color: var(--muted); }
-  .labels .chapter { flex: 0 1 28%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Three parts: the chapter and history at the left, the progress line exactly in the middle, the page and settings at the right. */
+  .labels {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 520px) minmax(0, 1fr);
+    align-items: center; gap: 0.75rem; height: 30px; font-size: 0.78rem; color: var(--muted);
+  }
+  .side { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+  .side.right { justify-content: flex-end; }
+  .labels .chapter { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .hist { display: flex; gap: 2px; margin-right: -0.25rem; }
   .hist button {
     display: grid; place-items: center; width: 26px; height: 24px; padding: 0;
@@ -1418,7 +1428,7 @@
   }
   .hist button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
   .hist button:disabled { opacity: 0.3; cursor: default; }
-  .track-slot { flex: 1; min-width: 80px; }
+  .track-slot { min-width: 0; }
   .labels .num { white-space: nowrap; font-variant-numeric: tabular-nums; }
   .aa {
     display: grid; place-items: center; width: 28px; height: 24px; padding: 0; margin-right: -6px;
@@ -1428,7 +1438,8 @@
 
   /* Phones: full-width bar in two rows (the progress line on its own row, then chapter, history, page, text settings) with big buttons. */
   :global(html.mobile) .controls { padding: 0 0.6rem; }
-  :global(html.mobile) .labels { flex-wrap: wrap; height: auto; gap: 0 0.6rem; padding: 0.1rem 0 0.3rem; font-size: 0.95rem; }
+  :global(html.mobile) .labels { display: flex; flex-wrap: wrap; height: auto; gap: 0 0.6rem; padding: 0.1rem 0 0.3rem; font-size: 0.95rem; }
+  :global(html.mobile) .side { display: contents; }
   :global(html.mobile) .track-slot { order: -1; flex: 1 1 100%; }
   :global(html.mobile) .labels .chapter { flex: 1 1 0; }
   :global(html.mobile) .hist { gap: 0.25rem; margin-right: 0; }
