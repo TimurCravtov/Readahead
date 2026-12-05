@@ -46,6 +46,8 @@ export default defineConfig({
   ],
   clearScreen: false,
   server: {
+    // IPv4 loopback: `adb reverse` (the phone's dev app) reaches the dev server there, and `localhost` may mean IPv6 only.
+    host: '127.0.0.1',
     port: 1420,
     strictPort: true,
     watch: { ignored: ['**/src-tauri/**'] },
