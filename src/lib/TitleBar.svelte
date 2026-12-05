@@ -9,6 +9,7 @@
   let {
     title = '',
     brand = true,
+    divider = true,
     leading,
     actions,
     reveal = false,
@@ -18,6 +19,8 @@
     title?: string
     /** Show the app's logo and name at the left (a page that shows them itself turns this off). */
     brand?: boolean
+    /** Draw a line under the bar (a page whose content starts with its own header can do without). */
+    divider?: boolean
     leading?: Snippet
     actions?: Snippet
     /** In full screen: show the bar now (the reader's controls are up), whether or not the pointer is at the top. */
@@ -50,7 +53,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions (the handler only reports the pointer leaving) -->
 <div class="shell" class:fs={fullscreen.on && !overlay} class:overlay class:reveal onpointerleave={onleave}>
 {#if custom}
-  <div class="titlebar" class:maximized data-tauri-drag-region>
+  <div class="titlebar" class:maximized class:divider data-tauri-drag-region>
     {#if leading}<div class="leading">{@render leading()}</div>{/if}
     {#if brand}
       <img class="logo" src={logo} alt="" data-tauri-drag-region />
@@ -75,7 +78,7 @@
     </div>
   </div>
 {:else}
-  <div class="toolbar">
+  <div class="toolbar" class:divider>
     {#if leading}<div class="leading">{@render leading()}</div>{/if}
     <span class="title">{title}</span>
     <div class="actions">{@render actions?.()}</div>
@@ -115,8 +118,8 @@
     flex-shrink: 0;
     padding-left: 0.75rem;
     user-select: none;
-    border-bottom: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
   }
+  .divider { border-bottom: 1px solid color-mix(in srgb, var(--muted) 25%, transparent); }
   .toolbar { padding-right: 0.75rem; }
   .logo { width: 22px; height: 22px; }
   .app { font-weight: 600; font-size: 0.92rem; }

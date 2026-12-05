@@ -162,7 +162,7 @@
   })
 </script>
 
-<TitleBar brand={false}>
+<TitleBar brand={false} divider={false}>
   {#snippet actions()}
     <button
       class="ghost nav"
