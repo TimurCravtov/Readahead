@@ -8,7 +8,9 @@ export type ThemeName =
   | 'custom'
 /** The three colors a custom theme is made of; the muted gray is mixed from them. */
 export interface CustomColors { bg: string; fg: string; accent: string }
-export type FontName = 'book' | 'serif' | 'sans' | 'mono'
+export type FontName =
+  | 'book' | 'serif' | 'sans' | 'mono'
+  | 'literata' | 'source-serif' | 'lora' | 'atkinson' | 'opendyslexic'
 export type LayoutName = 'scroll' | 'single' | 'double'
 export type AlignName = 'book' | 'left' | 'justify'
 export type HighlightStyleName = 'highlight' | 'underline'
@@ -155,9 +157,22 @@ export function currentPalette(): Palette {
   return paletteOf(settings) ?? (matchMedia('(prefers-color-scheme: dark)').matches ? DARK : LIGHT)
 }
 
-/** `stack` is null for "Book default": the book's own font is left alone. */
-export const FONTS: { id: FontName; label: string; stack: string | null }[] = [
+/**
+ * `stack` is null for "Book default": the book's own font is left alone.
+ * `bundled` names the font files shipped with the app (see fonts.ts) that the stack starts with.
+ */
+export const FONTS: { id: FontName; label: string; stack: string | null; bundled?: string }[] = [
   { id: 'book', label: 'Book default', stack: null },
+  { id: 'literata', label: 'Literata', stack: "'Literata', Georgia, serif", bundled: 'Literata' },
+  { id: 'source-serif', label: 'Source Serif', stack: "'Source Serif 4', Georgia, serif", bundled: 'Source Serif 4' },
+  { id: 'lora', label: 'Lora', stack: "'Lora', Georgia, serif", bundled: 'Lora' },
+  {
+    id: 'atkinson',
+    label: 'Atkinson Hyperlegible',
+    stack: "'Atkinson Hyperlegible', system-ui, sans-serif",
+    bundled: 'Atkinson Hyperlegible',
+  },
+  { id: 'opendyslexic', label: 'OpenDyslexic', stack: "'OpenDyslexic', system-ui, sans-serif", bundled: 'OpenDyslexic' },
   {
     id: 'serif',
     label: 'Serif',

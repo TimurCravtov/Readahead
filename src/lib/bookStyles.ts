@@ -1,4 +1,5 @@
 import { FONTS, isDark, type ReaderSettings } from './settings.svelte'
+import { fontFaceCSS } from './fonts'
 
 type TextSettings = Partial<Pick<ReaderSettings, 'lineHeight' | 'paragraphSpacing' | 'indent' | 'align' | 'bookCss'>>
 
@@ -20,7 +21,10 @@ export function bookCSS(
   const bg = root.getPropertyValue('--bg').trim()
   const fg = root.getPropertyValue('--fg').trim()
   const accent = root.getPropertyValue('--accent').trim()
-  const stack = FONTS.find((f) => f.id === s.font)?.stack
+  const font = FONTS.find((f) => f.id === s.font)
+  const stack = font?.stack
+  // A bundled font is defined inside the page itself, since a book's pages are documents of their own.
+  const faces = font?.bundled ? fontFaceCSS([font.bundled]) : ''
 
   // EPUBs keep footnote text in <aside> elements that the reader is expected
   // to hide from the page; the footnote panel shows them instead. (@namespace
@@ -48,7 +52,8 @@ export function bookCSS(
       display: none !important;
     }`
 
-  return `${hideNotes}
+  return `${faces}
+    ${hideNotes}
     html {
       color-scheme: ${isDark(bg) ? 'dark' : 'light'};
       font-size: ${s.fontSize}px !important;

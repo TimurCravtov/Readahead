@@ -18,3 +18,11 @@ Or put them in a `.env` at the project root (git-ignored): the client ID on the 
 ## Website
 
 A short feature overview is in [`website`](website/index.html): a static page (plain HTML and CSS, no build step) that can be hosted anywhere. Open `website/index.html` to preview it.
+
+## Fonts
+
+Readahead ships these fonts, so text looks the same on every device. They are free software under the
+[SIL Open Font License 1.1](https://openfontlicense.org), taken from the [Fontsource](https://fontsource.org) packages:
+[Literata](https://fonts.google.com/specimen/Literata), [Source Serif 4](https://fonts.google.com/specimen/Source+Serif+4),
+[Lora](https://fonts.google.com/specimen/Lora), [Atkinson Hyperlegible](https://brailleinstitute.org/freefont) and
+[OpenDyslexic](https://opendyslexic.org). The list is in `src/lib/fonts.ts`.
