@@ -29,6 +29,7 @@
   import Icon, { type IconName } from './Icon.svelte'
   import SyncSection from './SyncSection.svelte'
   import UpdateSection from './UpdateSection.svelte'
+  import AboutDialog from './AboutDialog.svelte'
   import { fullscreen, toggleFullscreen } from './fullscreen.svelte'
   import { isMobile } from './platform'
 
@@ -48,6 +49,7 @@
     TABS.filter((t) => (t.id === 'sync' ? placement === 'below' : !fixedLayout || t.id === 'theme' || t.id === 'more')),
   )
   let tab = $state<Tab>(lastTab)
+  let aboutOpen = $state(false)
   const active = $derived(tabs.some((t) => t.id === tab) ? tab : 'theme')
   $effect(() => {
     lastTab = tab
@@ -349,11 +351,21 @@
   </section>
 
   <UpdateSection />
+
+  <section>
+    <h3>About</h3>
+    <button class="fs" onclick={() => (aboutOpen = true)}>
+      <Icon name="info" size={16} />
+      About Readahead
+    </button>
+  </section>
   {/if}
 
   {#if show('sync') && placement === 'below'}<SyncSection />{/if}
   </div>
 </div>
+
+{#if aboutOpen}<AboutDialog onClose={() => (aboutOpen = false)} />{/if}
 
 <style>
   .switch { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; cursor: pointer; }
