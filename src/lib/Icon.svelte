@@ -1,5 +1,7 @@
 <script lang="ts" module>
   // Rounded, 1.5px-stroke line icons on a 24px grid (round caps and joins).
+  // The cloud the sync icons share.
+  const CLOUD = '<path d="M7 19a4.5 4.5 0 0 1-.5-8.97 6 6 0 0 1 11.5 1.2A3.9 3.9 0 0 1 17 19z"/>'
   const paths = {
     minimize: '<path d="M6 12h12"/>',
     maximize: '<rect x="6" y="6" width="12" height="12" rx="3"/>',
@@ -34,13 +36,12 @@
     gear: '<path d="M10.69 4.92L10.94 2.66L13.06 2.66L13.31 4.92L16.08 6.07L17.85 4.64L19.36 6.15L17.93 7.92L19.08 10.69L21.34 10.94L21.34 13.06L19.08 13.31L17.93 16.08L19.36 17.85L17.85 19.36L16.08 17.93L13.31 19.08L13.06 21.34L10.94 21.34L10.69 19.08L7.92 17.93L6.15 19.36L4.64 17.85L6.07 16.08L4.92 13.31L2.66 13.06L2.66 10.94L4.92 10.69L6.07 7.92L4.64 6.15L6.15 4.64L7.92 6.07z"/><circle cx="12" cy="12" r="3"/>',
     sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
-    cloudCheck: '<path d="M7.5 18.5h9a4 4 0 0 0 .8-7.92A5.5 5.5 0 0 0 6.7 9.6a4.5 4.5 0 0 0 .8 8.9z"/><path d="M9.6 13.8l1.9 1.9 3.4-3.6"/>',
-    cloudAlert: '<path d="M7.5 18.5h9a4 4 0 0 0 .8-7.92A5.5 5.5 0 0 0 6.7 9.6a4.5 4.5 0 0 0 .8 8.9z"/><path d="M12 11.6v2.6M12 16.3v.1"/>',
-    cloudOff: '<path d="M7.5 18.5h9a4 4 0 0 0 .8-7.92A5.5 5.5 0 0 0 6.7 9.6a4.5 4.5 0 0 0 .8 8.9z"/><path d="M4 4l16 16"/>',
-    cloudUp: '<path d="M7.5 18.5h9a4 4 0 0 0 .8-7.92A5.5 5.5 0 0 0 6.7 9.6a4.5 4.5 0 0 0 .8 8.9z"/><path d="M12 16.4v-4.6M10 13.6l2-2 2 2"/>',
-    // The cloud with two small circling arrows in it (the arrows are a group so a sync can turn them).
-    cloudSync:
-      '<path d="M7.5 18.5h9a4 4 0 0 0 .8-7.92A5.5 5.5 0 0 0 6.7 9.6a4.5 4.5 0 0 0 .8 8.9z"/><g class="sync-arrows"><path d="M9.2 14a2.8 2.8 0 0 1 4.9-1.86L14.8 12.95M14.8 11.2v1.75h-1.75"/><path d="M14.8 14a2.8 2.8 0 0 1-4.9 1.86L9.2 15.05M9.2 16.8v-1.75h1.75"/></g>',
+    cloudCheck: `${CLOUD}<path d="M9.4 14.6l2.1 2.1 3.9-4.2"/>`,
+    cloudAlert: `${CLOUD}<path d="M12 12.2v3M12 17.2v.1"/>`,
+    cloudOff: `${CLOUD}<path d="M4 4l16 16"/>`,
+    cloudUp: `${CLOUD}<path d="M12 17.2v-4.6M10.2 14.2l1.8-1.8 1.8 1.8"/>`,
+    // Syncing: an arrow down and an arrow up. The two groups take turns fading (see SyncStatus).
+    cloudSync: `${CLOUD}<path class="sync-down" d="M10.2 12.7v4.4M8.7 15.6l1.5 1.5 1.5-1.5"/><path class="sync-up" d="M13.8 17.1v-4.4M12.3 14.2l1.5-1.5 1.5 1.5"/>`,
     refresh: '<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>',
     play: '<path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.8l-10-6.5A1 1 0 0 0 8 5.5z"/>',
     upload: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M5 15v2.5A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5V15"/>',

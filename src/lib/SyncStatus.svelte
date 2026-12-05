@@ -49,8 +49,9 @@
   .icon { position: relative; display: grid; place-items: center; }
   .sync.error { color: var(--accent); }
   .sync.busy { opacity: 1; }
-  /* The arrows inside the cloud turn while a sync runs. */
-  .busy :global(.sync-arrows) { transform-box: fill-box; transform-origin: center; animation: turn 1s linear infinite; }
-  @keyframes turn { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { .busy :global(.sync-arrows) { animation: none; } }
+  /* While a sync runs, the arrow down and the arrow up fade in turn. */
+  .busy :global(.sync-down) { animation: fade 1.1s ease-in-out infinite; }
+  .busy :global(.sync-up) { animation: fade 1.1s ease-in-out infinite 0.55s; }
+  @keyframes fade { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+  @media (prefers-reduced-motion: reduce) { .busy :global(.sync-down), .busy :global(.sync-up) { animation: none; } }
 </style>
