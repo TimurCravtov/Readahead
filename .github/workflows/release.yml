@@ -81,7 +81,9 @@ jobs:
         run: |
           SDKMANAGER=$(command -v sdkmanager || ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | tail -n 1)
           yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" --install "ndk;27.3.13750724" "platforms;android-37"
+          "$SDKMANAGER" --install "ndk;27.3.13750724"
+          # Gradle downloads these itself if this sdkmanager does not know them (the licenses are accepted above).
+          "$SDKMANAGER" --install "platforms;android-37.0" "build-tools;36.0.0" || echo "Leaving the platform to Gradle"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.3.13750724" >> $GITHUB_ENV
           echo "NDK_HOME=$ANDROID_HOME/ndk/27.3.13750724" >> $GITHUB_ENV
 
