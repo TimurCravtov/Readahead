@@ -235,7 +235,7 @@
       </button>
     </div>
   {:else if loaded}
-    {#if current && !query && filter === 'all'}
+    {#if current && !query}
       <section class="hero">
         <button class="hero-cover" onclick={() => onOpen(current)}>
           {#if coverUrl(current)}
