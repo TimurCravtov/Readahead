@@ -74,6 +74,17 @@ pub fn run() {
             updater::update_check,
             updater::update_install,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Readahead");
+        .build(tauri::generate_context!())
+        .expect("error while building Readahead")
+        .run(|_app, _event| {
+            // Phones: the Google sign-in needs to know when the app is back in front (see gdrive::IN_FRONT).
+            #[cfg(mobile)]
+            if let tauri::RunEvent::WindowEvent { event, .. } = &_event {
+                match event {
+                    tauri::WindowEvent::Suspended => sync::gdrive::set_in_front(false),
+                    tauri::WindowEvent::Resumed => sync::gdrive::set_in_front(true),
+                    _ => {}
+                }
+            }
+        });
 }

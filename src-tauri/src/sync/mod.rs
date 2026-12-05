@@ -11,7 +11,7 @@
 //! and a "Readahead" folder in Google Drive.
 
 mod folder;
-mod gdrive;
+pub(crate) mod gdrive;
 pub mod state;
 
 use crate::library::{err, now, Library, Removal};

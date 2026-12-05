@@ -13,7 +13,7 @@
 //! secret as confidential, but it is kept in the credential store all the same.
 
 use super::{Provider, FILE_NAME};
-use crate::library::err;
+use crate::library::{chain, err};
 use async_trait::async_trait;
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use rand::{distr::Alphanumeric, Rng};
@@ -51,6 +51,17 @@ static CANCEL: AtomicBool = AtomicBool::new(false);
 
 pub fn cancel_sign_in() {
     CANCEL.store(true, Ordering::SeqCst);
+}
+
+/// Whether the app is in front. Android (15 and later) blocks all network use, name lookups included, of an app in
+/// the background, and during the sign-in a phone shows Google's page in a browser tab on top of the app.
+#[cfg(mobile)]
+static IN_FRONT: AtomicBool = AtomicBool::new(true);
+
+/// Told by the app's event loop when Android pauses or resumes the activity.
+#[cfg(mobile)]
+pub fn set_in_front(in_front: bool) {
+    IN_FRONT.store(in_front, Ordering::SeqCst);
 }
 
 #[derive(Deserialize)]
@@ -115,21 +126,38 @@ pub async fn authorize(app: &tauri::AppHandle, client_id: &str, client_secret: &
     CANCEL.store(false, Ordering::SeqCst);
     open_sign_in_page(app, url.as_str())?;
 
-    let code = wait_for_code(&listener, &state).await?;
+    // On a phone, the redirect sends the browser on to this link, which opens the app again (closing the tab), so
+    // the app is in front, and allowed on the network, when it trades the code for a token.
+    #[cfg(mobile)]
+    let back_to_app = Some(format!("intent://signed-in#Intent;scheme=readahead;package={};end", app.config().identifier));
+    #[cfg(not(mobile))]
+    let back_to_app: Option<String> = None;
+    let code = wait_for_code(&listener, &state, back_to_app.as_deref()).await?;
+    #[cfg(mobile)]
+    wait_until_in_front().await?;
 
-    let res = http()
-        .post(TOKEN_URL)
-        .form(&[
-            ("code", code.as_str()),
-            ("client_id", client_id),
-            ("client_secret", client_secret),
-            ("redirect_uri", &redirect),
-            ("grant_type", "authorization_code"),
-            ("code_verifier", &verifier),
-        ])
-        .send()
-        .await
-        .map_err(err)?;
+    let mut attempt = 0;
+    let res = loop {
+        attempt += 1;
+        let sent = http()
+            .post(TOKEN_URL)
+            .form(&[
+                ("code", code.as_str()),
+                ("client_id", client_id),
+                ("client_secret", client_secret),
+                ("redirect_uri", &redirect),
+                ("grant_type", "authorization_code"),
+                ("code_verifier", &verifier),
+            ])
+            .send()
+            .await;
+        match sent {
+            Ok(res) => break res,
+            // Android lifts the block a moment after the app comes back; give that moment, not more.
+            Err(e) if cfg!(mobile) && e.is_connect() && attempt < 3 => tokio::time::sleep(Duration::from_secs(1)).await,
+            Err(e) => return Err(format!("Could not reach Google: {}", chain(&e))),
+        }
+    };
     if !res.status().is_success() {
         return Err(failure("Signing in", res).await);
     }
@@ -154,8 +182,25 @@ fn open_sign_in_page(app: &tauri::AppHandle, url: &str) -> Result<(), String> {
     }
 }
 
-/// Serve the browser's redirect and return the authorisation code from it.
-async fn wait_for_code(listener: &TcpListener, state: &str) -> Result<String, String> {
+/// Wait until the app is back in front (see `IN_FRONT`), for as long as a sign-in may take.
+#[cfg(mobile)]
+async fn wait_until_in_front() -> Result<(), String> {
+    let deadline = Instant::now() + SIGN_IN_TIMEOUT;
+    while !IN_FRONT.load(Ordering::SeqCst) {
+        if CANCEL.swap(false, Ordering::SeqCst) {
+            return Err("Sign-in cancelled.".into());
+        }
+        if Instant::now() >= deadline {
+            return Err("Signed in, but Readahead was not opened again to finish. Close the browser tab and try again.".into());
+        }
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+    Ok(())
+}
+
+/// Serve the browser's redirect and return the authorisation code from it. With `back_to_app` (a phone) a successful
+/// redirect is answered by sending the browser on to that link, which opens the app; otherwise with a page to read.
+async fn wait_for_code(listener: &TcpListener, state: &str, back_to_app: Option<&str>) -> Result<String, String> {
     let deadline = Instant::now() + SIGN_IN_TIMEOUT;
     loop {
         // Wake every half second to notice a cancel or the deadline.
@@ -198,6 +243,17 @@ async fn wait_for_code(listener: &TcpListener, state: &str) -> Result<String, St
         } else {
             Ok(get("code").unwrap_or_default())
         };
+        if let (Ok(_), Some(link)) = (&result, back_to_app) {
+            let _ = socket
+                .write_all(format!("HTTP/1.1 302 Found
+Location: {link}
+Content-Length: 0
+Connection: close
+
+").as_bytes())
+                .await;
+            return result;
+        }
         let message = if result.is_ok() { "Signed in. You can close this tab and go back to Readahead." } else { "Signing in did not work. You can close this tab." };
         let body = format!(
             "<!doctype html><meta charset=utf-8><title>Readahead</title>\
@@ -260,7 +316,7 @@ impl Drive {
             ])
             .send()
             .await
-            .map_err(|e| format!("Could not reach Google: {e}"))?;
+            .map_err(|e| format!("Could not reach Google: {}", chain(&e)))?;
         if !res.status().is_success() {
             return Err(failure("Signing in to Google", res).await);
         }
@@ -287,7 +343,7 @@ impl Drive {
             ])
             .send()
             .await
-            .map_err(|e| format!("Could not reach Google Drive: {e}"))?;
+            .map_err(|e| format!("Could not reach Google Drive: {}", chain(&e)))?;
         if !res.status().is_success() {
             return Err(failure("Looking for the Readahead folder", res).await);
         }
@@ -301,7 +357,7 @@ impl Drive {
                 .json(&serde_json::json!({ "name": FOLDER_NAME, "mimeType": FOLDER_MIME }))
                 .send()
                 .await
-                .map_err(|e| format!("Could not reach Google Drive: {e}"))?;
+                .map_err(|e| format!("Could not reach Google Drive: {}", chain(&e)))?;
             if !res.status().is_success() {
                 return Err(failure("Creating the Readahead folder", res).await);
             }
@@ -337,7 +393,7 @@ impl Drive {
                 .query(&query)
                 .send()
                 .await
-                .map_err(|e| format!("Could not reach Google Drive: {e}"))?;
+                .map_err(|e| format!("Could not reach Google Drive: {}", chain(&e)))?;
             if !res.status().is_success() {
                 return Err(failure("Listing the synced files", res).await);
             }
@@ -376,7 +432,7 @@ impl Drive {
             .timeout(BLOB_TIMEOUT)
             .send()
             .await
-            .map_err(|e| format!("Could not reach Google Drive: {e}"))?;
+            .map_err(|e| format!("Could not reach Google Drive: {}", chain(&e)))?;
         if !res.status().is_success() {
             return Err(failure(&format!("Downloading {name}"), res).await);
         }
@@ -401,7 +457,7 @@ impl Drive {
             .header("X-Upload-Content-Length", data.len())
             .send()
             .await
-            .map_err(|e| format!("Could not reach Google Drive: {e}"))?;
+            .map_err(|e| format!("Could not reach Google Drive: {}", chain(&e)))?;
         if !res.status().is_success() {
             return Err(failure(&format!("Uploading {name}"), res).await);
         }
@@ -420,7 +476,7 @@ impl Drive {
             .timeout(BLOB_TIMEOUT)
             .send()
             .await
-            .map_err(|e| format!("Could not upload {name}: {e}"))?;
+            .map_err(|e| format!("Could not upload {name}: {}", chain(&e)))?;
         if !res.status().is_success() {
             return Err(failure(&format!("Uploading {name}"), res).await);
         }
@@ -478,7 +534,7 @@ impl Provider for Drive {
             .bearer_auth(self.access_token().await?)
             .send()
             .await
-            .map_err(|e| format!("Could not reach Google Drive: {e}"))?;
+            .map_err(|e| format!("Could not reach Google Drive: {}", chain(&e)))?;
         if !res.status().is_success() && res.status() != reqwest::StatusCode::NOT_FOUND {
             return Err(failure(&format!("Deleting {name}"), res).await);
         }
@@ -507,7 +563,7 @@ mod tests {
                 real.read_to_string(&mut reply).unwrap();
                 reply
             });
-            let code = wait_for_code(&listener, "xyz").await;
+            let code = wait_for_code(&listener, "xyz", None).await;
             assert_eq!(code.as_deref(), Ok("abc"));
             assert!(client.join().unwrap().contains("Signed in"));
         });
