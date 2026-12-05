@@ -50,11 +50,11 @@
 
 <style>
   .backdrop {
-    position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 1rem;
+    position: fixed; inset: 0; z-index: 100; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; padding: 1rem;
     background: rgb(0 0 0 / 0.45); backdrop-filter: blur(2px); animation: fade 120ms ease-out;
   }
   .dialog {
-    width: min(100%, 360px); padding: 1.4rem 1.2rem 1rem; border-radius: 16px; color: var(--fg); text-align: center;
+    width: 100%; max-width: 360px; padding: 1.4rem 1.2rem 1rem; border-radius: 16px; color: var(--fg); text-align: center;
     background: color-mix(in srgb, var(--fg) 5%, var(--bg));
     border: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
     box-shadow: 0 20px 60px rgb(0 0 0 / 0.35); animation: pop 140ms ease-out;
@@ -73,7 +73,7 @@
   .buttons { display: flex; justify-content: center; margin-top: 1.1rem; }
   button { padding: 0.5rem 1.4rem; border-radius: 9px; font-size: 0.9rem; border-color: color-mix(in srgb, var(--muted) 40%, transparent); }
 
-  :global(html.mobile) .dialog { width: min(100%, 420px); }
+  :global(html.mobile) .dialog { max-width: 420px; }
   :global(html.mobile) button, :global(html.mobile) .repo { min-height: 46px; font-size: 1rem; }
 
   @keyframes fade { from { opacity: 0; } }
