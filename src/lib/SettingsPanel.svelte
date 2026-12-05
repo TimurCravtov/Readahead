@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  type Tab = 'theme' | 'font' | 'layout' | 'text' | 'more'
+  type Tab = 'theme' | 'text' | 'layout' | 'sync' | 'more'
   /** The tab used last, so the panel opens where you left it. */
   let lastTab: Tab = 'theme'
 </script>
@@ -38,12 +38,15 @@
   // The settings are in tabs, in a panel of one fixed height, so the page behind it stays in view while a setting changes.
   const TABS: { id: Tab; label: string }[] = [
     { id: 'theme', label: 'Theme' },
-    { id: 'font', label: 'Font' },
-    { id: 'layout', label: 'Layout' },
     { id: 'text', label: 'Text' },
+    { id: 'layout', label: 'Layout' },
+    { id: 'sync', label: 'Sync' },
     { id: 'more', label: 'More' },
   ]
-  const tabs = $derived(fixedLayout ? TABS.filter((t) => t.id === 'theme' || t.id === 'more') : TABS)
+  // Syncing is about the library, not one book, so its tab is only in the library's panel.
+  const tabs = $derived(
+    TABS.filter((t) => (t.id === 'sync' ? placement === 'below' : !fixedLayout || t.id === 'theme' || t.id === 'more')),
+  )
   let tab = $state<Tab>(lastTab)
   const active = $derived(tabs.some((t) => t.id === tab) ? tab : 'theme')
   $effect(() => {
@@ -187,7 +190,7 @@
   {/if}
 
   {#if !fixedLayout}
-    {#if show('font')}
+    {#if show('text')}
     <section>
       <h3>Font</h3>
       <div class="fonts">
@@ -230,6 +233,27 @@
           <Icon name="plus" size={16} />
         </button>
         <span class="px">{settings.fontSize} px</span>
+      </div>
+    </section>
+    <section>
+      <h3>Spacing</h3>
+      {@render slider('Line spacing', settings.lineHeight, LINE_HEIGHT, (n) => n.toFixed(2), (v) => updateSettings({ lineHeight: v }))}
+      {@render slider('Paragraph spacing', settings.paragraphSpacing, PARAGRAPH_SPACING, (n) => `${n.toFixed(1)} em`, (v) => updateSettings({ paragraphSpacing: v }))}
+      {@render slider('First-line indent', settings.indent, INDENT, (n) => `${n} em`, (v) => updateSettings({ indent: v }))}
+      <div class="row">
+        <div class="row-head"><span>Alignment</span></div>
+        <div class="aligns">
+          {#each ALIGNS as a}
+            <button
+              class="align"
+              class:active={settings.align === a.id}
+              onclick={() => updateSettings({ align: a.id })}
+              aria-pressed={settings.align === a.id}
+            >
+              {a.label}
+            </button>
+          {/each}
+        </div>
       </div>
     </section>
     {/if}
@@ -286,29 +310,6 @@
     </section>
     {/if}
 
-    {#if show('text')}
-    <section>
-      <h3>Text</h3>
-      {@render slider('Line spacing', settings.lineHeight, LINE_HEIGHT, (n) => n.toFixed(2), (v) => updateSettings({ lineHeight: v }))}
-      {@render slider('Paragraph spacing', settings.paragraphSpacing, PARAGRAPH_SPACING, (n) => `${n.toFixed(1)} em`, (v) => updateSettings({ paragraphSpacing: v }))}
-      {@render slider('First-line indent', settings.indent, INDENT, (n) => `${n} em`, (v) => updateSettings({ indent: v }))}
-      <div class="row">
-        <div class="row-head"><span>Alignment</span></div>
-        <div class="aligns">
-          {#each ALIGNS as a}
-            <button
-              class="align"
-              class:active={settings.align === a.id}
-              onclick={() => updateSettings({ align: a.id })}
-              aria-pressed={settings.align === a.id}
-            >
-              {a.label}
-            </button>
-          {/each}
-        </div>
-      </div>
-    </section>
-    {/if}
   {/if}
 
   {#if show('more')}
@@ -347,10 +348,10 @@
     </label>
   </section>
 
-  <!-- Syncing is about the library, not one book, so it is only offered from the library. -->
-  {#if placement === 'below'}<SyncSection />{/if}
   <UpdateSection />
   {/if}
+
+  {#if show('sync') && placement === 'below'}<SyncSection />{/if}
   </div>
 </div>
 
