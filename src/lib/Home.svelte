@@ -438,7 +438,11 @@
 
   .toast {
     position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%); z-index: 60;
-    padding: 0.6rem 1rem; border-radius: 10px; font-size: 0.85rem;
-    background: var(--fg); color: var(--bg); box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
+    max-width: min(90vw, 28rem); padding: 0.65rem 1rem 0.65rem 0.9rem; border-radius: 10px; font-size: 0.85rem;
+    /* The theme's own colors: a raised surface with an accent edge, readable on light and dark themes alike. */
+    background: color-mix(in srgb, var(--fg) 9%, var(--bg)); color: var(--fg);
+    border: 1px solid color-mix(in srgb, var(--muted) 35%, transparent); border-left: 3px solid var(--accent);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.22);
   }
+  :global(html.mobile) .toast { bottom: calc(1.5rem + env(safe-area-inset-bottom)); font-size: 1rem; }
 </style>
