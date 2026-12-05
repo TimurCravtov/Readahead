@@ -43,7 +43,7 @@
 {/if}
 
 <style>
-  .books.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 1.75rem 1.25rem; }
+  .books.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 1.5rem 1rem; }
   .books.list { display: flex; flex-direction: column; gap: 0.15rem; max-width: 900px; }
 
   /* The add tile is a cover with just an outline and a +, in neutral colours. */
