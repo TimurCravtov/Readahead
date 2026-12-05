@@ -96,4 +96,9 @@
     transition: transform 120ms ease;
   }
   .bar:hover .thumb, .bar.dragging .thumb { transform: translate(-50%, -50%) scale(1.15); }
+
+  :global(html.mobile) .bar { height: 38px; }
+  :global(html.mobile) .track, :global(html.mobile) .bar.dragging .track { height: 6px; }
+  :global(html.mobile) .thumb { width: 22px; height: 22px; transform: translate(-50%, -50%); }
+  :global(html.mobile) .bar.dragging .thumb { transform: translate(-50%, -50%) scale(1.2); }
 </style>

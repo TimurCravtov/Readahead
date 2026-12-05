@@ -322,4 +322,16 @@
   .snippet { color: var(--fg); }
   .snippet mark { background: color-mix(in srgb, var(--accent) 30%, transparent); color: inherit; border-radius: 2px; padding: 0 1px; }
   .empty { margin: 2rem 1rem; text-align: center; color: var(--muted); font-size: 0.85rem; line-height: 1.5; }
+
+  /* Phones: nothing hides until hover, and everything is finger-sized. */
+  :global(html.mobile) .panel { width: min(92%, 440px); padding-top: env(safe-area-inset-top); }
+  :global(html.mobile) .tabs button { padding: 0.6rem 0.9rem; font-size: 1rem; }
+  :global(html.mobile) .close { width: 44px; height: 44px; }
+  :global(html.mobile) .add { padding: 0.8rem; font-size: 1rem; }
+  :global(html.mobile) .field { height: 46px; }
+  :global(html.mobile) .field input, :global(html.mobile) .rename { font-size: 1rem; }
+  :global(html.mobile) .item { padding: 0.8rem 5.6rem 0.8rem 0.8rem; font-size: 1rem; }
+  :global(html.mobile) .text { font-size: 0.9rem; }
+  :global(html.mobile) .row-actions { opacity: 1; top: 0.5rem; right: 0.3rem; gap: 0; }
+  :global(html.mobile) .del { width: 44px; height: 44px; }
 </style>

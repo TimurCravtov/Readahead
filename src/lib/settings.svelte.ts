@@ -1,5 +1,7 @@
 /** Reader preferences, saved in localStorage and shared by the whole app. */
 
+import { isMobile } from './platform'
+
 export type ThemeName = 'system' | 'light' | 'dark' | 'sepia'
 export type FontName = 'book' | 'serif' | 'sans' | 'mono'
 export type LayoutName = 'scroll' | 'single' | 'double'
@@ -14,6 +16,8 @@ export interface ReaderSettings {
   layout: LayoutName
   /** Page margins, from MARGIN_MIN (almost none) to MARGIN_MAX (large). Named `margins` so values saved on the old 0-6 scale are ignored. */
   margins: number
+  /** The reader moved the margin slider; until then a phone uses the minimum (see `load`). */
+  marginsChosen: boolean
   // Text spacing. null means "Book": leave the book's own styling alone.
   /** Space between lines, as a multiple of the font size. */
   lineHeight: number | null
@@ -110,7 +114,9 @@ export const LAYOUTS: { id: LayoutName; label: string }[] = [
 
 const KEY = 'readahead.settings'
 
-const defaults: ReaderSettings = { theme: 'system', font: 'book', fontSize: DEFAULT_FONT_SIZE, layout: 'double', margins: MARGIN_DEFAULT,
+const defaults: ReaderSettings = { theme: 'system', font: 'book', fontSize: DEFAULT_FONT_SIZE, layout: 'double',
+  margins: isMobile ? MARGIN_MIN : MARGIN_DEFAULT,
+  marginsChosen: false,
   lineHeight: null,
   paragraphSpacing: null,
   indent: null,
@@ -128,7 +134,9 @@ function load(): ReaderSettings {
     if (FONTS.some((f) => f.id === saved.font)) s.font = saved.font!
     if (LAYOUTS.some((l) => l.id === saved.layout)) s.layout = saved.layout!
     if (typeof saved.fontSize === 'number') s.fontSize = clampSize(saved.fontSize)
-    if (typeof saved.margins === 'number') s.margins = clampMargin(saved.margins)
+    // Margins saved before the reader ever chose one are just the old default: a phone starts from the minimum.
+    if (typeof saved.margins === 'number' && (saved.marginsChosen || !isMobile)) s.margins = clampMargin(saved.margins)
+    s.marginsChosen = saved.marginsChosen === true
     if (ALIGNS.some((a) => a.id === saved.align)) s.align = saved.align!
     if (saved.highlightStyle === 'highlight' || saved.highlightStyle === 'underline') s.highlightStyle = saved.highlightStyle
     if (typeof saved.fullscreenInfo === 'boolean') s.fullscreenInfo = saved.fullscreenInfo
@@ -155,7 +163,10 @@ export function applyTheme() {
 
 export function updateSettings(patch: Partial<ReaderSettings>) {
   if (patch.fontSize !== undefined) patch.fontSize = clampSize(patch.fontSize)
-  if (patch.margins !== undefined) patch.margins = clampMargin(patch.margins)
+  if (patch.margins !== undefined) {
+    patch.margins = clampMargin(patch.margins)
+    patch.marginsChosen = true
+  }
   Object.assign(settings, patch)
   localStorage.setItem(KEY, JSON.stringify($state.snapshot(settings)))
   applyTheme()

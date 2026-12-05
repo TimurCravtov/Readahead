@@ -278,4 +278,26 @@
   }
   .layout:hover { color: var(--accent); }
   .layout.active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+
+  /* Phones: a sheet across the whole width above the bar, with room for fingers. */
+  :global(html.mobile) .panel {
+    left: 0; right: 0; width: auto; bottom: 100%; gap: 1.3rem; padding: 1rem 1rem 1.2rem;
+    max-height: 68dvh; border-radius: 18px 18px 0 0; border-width: 1px 0 0; font-size: 1.05rem;
+  }
+  :global(html.mobile) .panel.below { top: 0; bottom: auto; max-height: calc(100dvh - 100px); border-radius: 14px; border-width: 1px; }
+  :global(html.mobile) h3 { font-size: 0.8rem; margin-bottom: 0.7rem; }
+  :global(html.mobile) .note { font-size: 0.9rem; }
+  :global(html.mobile) .themes { gap: 0.6rem; }
+  :global(html.mobile) .theme { font-size: 0.9rem; gap: 0.4rem; }
+  :global(html.mobile) .swatch { height: 56px; font-size: 1.3rem; }
+  :global(html.mobile) .font { padding: 0.8rem 0.8rem; font-size: 1.05rem; }
+  :global(html.mobile) .size { gap: 0.6rem; }
+  :global(html.mobile) .size button { width: 52px; height: 52px; font-size: 1.1rem; }
+  :global(html.mobile) .px { width: 3.6em; font-size: 1rem; }
+  :global(html.mobile) .margins { font-size: 0.95rem; gap: 0.8rem; }
+  :global(html.mobile) .row { margin-bottom: 1rem; gap: 0.4rem; }
+  :global(html.mobile) .reset { padding: 0.45rem 0.8rem; font-size: 0.9rem; }
+  :global(html.mobile) .align { padding: 0.8rem 0; font-size: 1rem; }
+  :global(html.mobile) .layout { padding: 0.8rem 0.2rem; font-size: 0.95rem; }
+  :global(html.mobile) .switch input { width: 3.2rem; height: 1.8rem; }
 </style>

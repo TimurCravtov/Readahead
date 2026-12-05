@@ -4,12 +4,14 @@
   import Icon from './Icon.svelte'
   import logo from '../assets/logo.png'
   import { fullscreen, toggleFullscreen } from './fullscreen.svelte'
+  import { isMobile } from './platform'
 
   let {
     title = '',
     leading,
     actions,
     reveal = false,
+    overlay = false,
     onleave,
   }: {
     title?: string
@@ -17,6 +19,8 @@
     actions?: Snippet
     /** In full screen: show the bar now (the reader's controls are up), whether or not the pointer is at the top. */
     reveal?: boolean
+    /** Keep the bar off the page until `reveal` (a phone's reader: the bar comes up with the other controls on a tap in the middle). */
+    overlay?: boolean
     /** The pointer left the bar. */
     onleave?: () => void
   } = $props()
@@ -39,9 +43,9 @@
 </script>
 
 <!-- Full screen hides the bar; it slides back in when the pointer touches the top edge, or when `reveal` is set. -->
-{#if fullscreen.on}<div class="edge"></div>{/if}
+{#if fullscreen.on && !overlay}<div class="edge"></div>{/if}
 <!-- svelte-ignore a11y_no_static_element_interactions (the handler only reports the pointer leaving) -->
-<div class="shell" class:fs={fullscreen.on} class:reveal onpointerleave={onleave}>
+<div class="shell" class:fs={fullscreen.on && !overlay} class:overlay class:reveal onpointerleave={onleave}>
 {#if custom}
   <div class="titlebar" class:maximized data-tauri-drag-region>
     {#if leading}<div class="leading">{@render leading()}</div>{/if}
@@ -70,9 +74,11 @@
     {#if leading}<div class="leading">{@render leading()}</div>{/if}
     <span class="title">{title}</span>
     <div class="actions">{@render actions?.()}</div>
-    <button class="ghost nav" onclick={toggleFullscreen} title={fullscreen.on ? 'Exit full screen (F11)' : 'Full screen (F11)'} aria-label="Full screen">
-      <Icon name={fullscreen.on ? 'exitFullscreen' : 'fullscreen'} />
-    </button>
+    {#if !isMobile}
+      <button class="ghost nav" onclick={toggleFullscreen} title={fullscreen.on ? 'Exit full screen (F11)' : 'Full screen (F11)'} aria-label="Full screen">
+        <Icon name={fullscreen.on ? 'exitFullscreen' : 'fullscreen'} />
+      </button>
+    {/if}
   </div>
 {/if}
 </div>
@@ -83,6 +89,13 @@
     position: fixed; top: 0; left: 0; right: 0; z-index: 60; background: var(--bg);
     transform: translateY(-100%); transition: transform 160ms ease;
   }
+  /* On a phone the bar is only up while `reveal` is set: no hover or focus rules, since a touch leaves both stuck. */
+  .shell.overlay {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 60; background: var(--bg);
+    padding-top: env(safe-area-inset-top);
+    transform: translateY(-100%); transition: transform 160ms ease;
+  }
+  .shell.overlay.reveal { transform: none; box-shadow: 0 6px 20px rgb(0 0 0 / 0.12); }
   .edge { position: fixed; top: 0; left: 0; right: 0; height: 6px; z-index: 61; }
   .edge:hover + .shell.fs, .shell.fs:hover, .shell.fs:focus-within, .shell.fs.reveal { transform: none; }
   :global(.ghost.nav) { width: 30px; padding: 0; justify-content: center; }
@@ -121,4 +134,8 @@
   .controls button:active { background: color-mix(in srgb, var(--fg) 16%, transparent); }
   .controls .close:hover { background: #e5484d; color: #fff; }
   .controls .close:active { background: #c93c41; color: #fff; }
+
+  :global(html.mobile) .toolbar { height: 52px; padding-left: 0.4rem; padding-right: 0.4rem; gap: 0.25rem; }
+  :global(html.mobile) .title { font-size: 0.95rem; }
+  :global(html.mobile) .actions { gap: 0; }
 </style>

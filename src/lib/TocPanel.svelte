@@ -113,4 +113,11 @@
   .item:hover { background: color-mix(in srgb, var(--fg) 7%, transparent); color: var(--fg); }
   .item.current { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-weight: 600; }
   .empty { margin: 2rem 1rem; text-align: center; color: var(--muted); font-size: 0.85rem; line-height: 1.5; }
+
+  :global(html.mobile) .panel { width: min(92%, 440px); padding-top: env(safe-area-inset-top); }
+  :global(html.mobile) .title { font-size: 1.05rem; }
+  :global(html.mobile) .close { width: 44px; height: 44px; }
+  :global(html.mobile) .field { height: 46px; }
+  :global(html.mobile) .field input { font-size: 1rem; }
+  :global(html.mobile) .item { padding: 0.85rem 0.8rem; font-size: 1.05rem; }
 </style>

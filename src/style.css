@@ -31,3 +31,18 @@ button.ghost {
 }
 button.ghost:disabled { opacity: 0.35; cursor: default; }
 button.ghost:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
+
+/* Phones (html.mobile is set in lib/platform.ts): fingers need bigger targets than a pointer. */
+html.mobile button { min-height: 44px; }
+html.mobile button.ghost { height: 44px; padding: 0 0.9rem; font-size: 1rem; }
+html.mobile button.ghost.nav { width: 44px; padding: 0; }
+html.mobile input[type='range'] { -webkit-appearance: none; appearance: none; height: 34px; background: transparent; }
+html.mobile input[type='range']::-webkit-slider-runnable-track {
+  height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--fg) 22%, transparent);
+}
+html.mobile input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 26px; height: 26px; margin-top: -10px; border-radius: 50%;
+  background: var(--accent); border: none; box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+}
+/* Narrow phones: the reader's Library button keeps just its arrow. */
+@media (max-width: 420px) { html.mobile .toolbar .leading button span { display: none; } }

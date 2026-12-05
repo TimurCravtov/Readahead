@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte'
+  import { isMobile } from './platform'
   import '../../vendor/foliate-js/view.js'
   import { FootnoteHandler } from '../../vendor/foliate-js/footnotes.js'
   import { Overlayer } from '../../vendor/foliate-js/overlayer.js'
@@ -400,7 +401,7 @@
   // The progress line lives in an overlay that appears on a click in the middle
   // of the page or when the pointer nears the top or bottom edge, and hides
   // itself after a few idle seconds.
-  const HIDE_AFTER_MS = 3000
+  const HIDE_AFTER_MS = isMobile ? 6000 : 3000 // touching takes longer than pointing
   /** As tall as the bar itself (30px row + border), so it only appears when the pointer is on the spot it will occupy. */
   const EDGE_BOTTOM = 32
   const EDGE_TOP = 40
@@ -717,7 +718,7 @@
   }
 
   /** Push the theme, font and layout settings into the open book. */
-  function applySettings(s: Omit<ReaderSettings, 'highlightStyle' | 'fullscreenInfo'>) {
+  function applySettings(s: Omit<ReaderSettings, 'highlightStyle' | 'fullscreenInfo' | 'marginsChosen'>) {
     const r = view?.renderer
     if (!view || !r) return
     r.setStyles?.(bookCSS(s))
@@ -1171,7 +1172,7 @@
   }}
 />
 
-<TitleBar title={book.author ? `${book.author} - ${book.title}` : book.title} reveal={controlsVisible} onleave={armHide}>
+<TitleBar title={book.author ? `${book.author} - ${book.title}` : book.title} reveal={controlsVisible} overlay={isMobile} onleave={armHide}>
   {#snippet leading()}
     <button class="ghost" onclick={onBack} title="Back to library (Esc)">
       <Icon name="back" />
@@ -1424,4 +1425,13 @@
     border: none; border-radius: 8px; color: var(--fg);
   }
   .aa:hover, .aa.active { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+
+  /* Phones: full-width bar in two rows (the progress line on its own row, then chapter, history, page, text settings) with big buttons. */
+  :global(html.mobile) .controls { padding: 0 0.6rem; }
+  :global(html.mobile) .labels { flex-wrap: wrap; height: auto; gap: 0 0.6rem; padding: 0.1rem 0 0.3rem; font-size: 0.95rem; }
+  :global(html.mobile) .track-slot { order: -1; flex: 1 1 100%; }
+  :global(html.mobile) .labels .chapter { flex: 1 1 0; }
+  :global(html.mobile) .hist { gap: 0.25rem; margin-right: 0; }
+  :global(html.mobile) .hist button, :global(html.mobile) .aa { width: 46px; height: 46px; margin: 0; }
+  :global(html.mobile) .note.raised { bottom: 120px; }
 </style>
