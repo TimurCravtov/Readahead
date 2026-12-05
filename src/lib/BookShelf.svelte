@@ -1,0 +1,66 @@
+<script lang="ts">
+  import BookCard from './BookCard.svelte'
+  import Icon from './Icon.svelte'
+  import type { Book } from './library'
+  import type { Layout } from './libraryView'
+
+  let {
+    books,
+    layout,
+    syncOn,
+    canAdd,
+    onOpen,
+    onRemove,
+    onSync,
+    onAdd,
+  }: {
+    books: Book[]
+    layout: Layout
+    syncOn: boolean
+    /** Whether to end the shelf with an empty cover that adds a book (not while searching). */
+    canAdd: boolean
+    onOpen: (b: Book) => void
+    onRemove: (b: Book, everywhere: boolean) => void
+    onSync: (b: Book, enabled: boolean) => void
+    onAdd: () => void
+  } = $props()
+</script>
+
+{#if books.length}
+  <div class="books {layout}">
+    {#each books as book (book.id)}
+      <BookCard {book} {layout} {syncOn} {onOpen} {onRemove} {onSync} />
+    {/each}
+    {#if canAdd}
+      <button class="add-tile" onclick={onAdd} title="Add books" aria-label="Add books">
+        <span class="plate"><Icon name="plus" size={layout === 'grid' ? 30 : 20} /></span>
+        {#if layout === 'list'}<span class="label">Add books</span>{/if}
+      </button>
+    {/if}
+  </div>
+{:else}
+  <p class="none">No books match.</p>
+{/if}
+
+<style>
+  .books.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 1.75rem 1.25rem; }
+  .books.list { display: flex; flex-direction: column; gap: 0.15rem; max-width: 900px; }
+
+  /* The add tile is a cover with just an outline and a +, in neutral colours. */
+  .add-tile { display: flex; min-width: 0; padding: 0; border: none; background: transparent; color: var(--muted); }
+  .add-tile .plate {
+    display: grid; place-items: center; aspect-ratio: 2 / 3; border-radius: 10px;
+    border: 2px solid color-mix(in srgb, var(--muted) 55%, transparent);
+    transition: border-color 140ms ease, color 140ms ease, transform 160ms ease;
+  }
+  .books.grid .add-tile { flex-direction: column; }
+  .books.grid .add-tile .plate { width: 100%; }
+  .books.list .add-tile { align-items: center; gap: 1rem; padding: 0.6rem; border-radius: 12px; }
+  .books.list .add-tile .plate { width: 52px; border-radius: 6px; }
+  .books.list .add-tile .label { font-size: 0.9rem; }
+  .add-tile:hover { color: var(--fg); border: none; }
+  .add-tile:hover .plate { border-color: var(--fg); transform: translateY(-3px); }
+  .books.list .add-tile:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); }
+
+  .none { color: var(--muted); text-align: center; margin-top: 3rem; }
+</style>

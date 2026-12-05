@@ -8,6 +8,7 @@
 
   let {
     title = '',
+    brand = true,
     leading,
     actions,
     reveal = false,
@@ -15,6 +16,8 @@
     onleave,
   }: {
     title?: string
+    /** Show the app's logo and name at the left (a page that shows them itself turns this off). */
+    brand?: boolean
     leading?: Snippet
     actions?: Snippet
     /** In full screen: show the bar now (the reader's controls are up), whether or not the pointer is at the top. */
@@ -49,9 +52,11 @@
 {#if custom}
   <div class="titlebar" class:maximized data-tauri-drag-region>
     {#if leading}<div class="leading">{@render leading()}</div>{/if}
-    <img class="logo" src={logo} alt="" data-tauri-drag-region />
-    <!-- The app name shows only where there is no book title to show instead. -->
-    {#if !title}<span class="app" data-tauri-drag-region>Readahead</span>{/if}
+    {#if brand}
+      <img class="logo" src={logo} alt="" data-tauri-drag-region />
+      <!-- The app name shows only where there is no book title to show instead. -->
+      {#if !title}<span class="app" data-tauri-drag-region>Readahead</span>{/if}
+    {/if}
     <span class="title" data-tauri-drag-region>{title}</span>
     <div class="actions">{@render actions?.()}</div>
     <button class="ghost nav" onclick={toggleFullscreen} title={fullscreen.on ? 'Exit full screen (F11)' : 'Full screen (F11)'} aria-label="Full screen">
