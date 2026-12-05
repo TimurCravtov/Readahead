@@ -13,30 +13,31 @@
   <button class="open" title={label} aria-label={label} onclick={() => onOpen(book)}>
     <span class="name">{name}</span>
     <span class="pct">{percent}%</span>
-    <span class="play"><Icon name="play" size={14} filled /></span>
+    <span class="play"><Icon name="play" size={17} filled /></span>
   </button>
   <button class="close" title="Hide" aria-label="Hide Continue reading" onclick={onHide}>
-    <Icon name="close" size={12} />
+    <Icon name="close" size={14} />
   </button>
   <span class="bar" style="width: {percent}%"></span>
 </div>
 
 <style>
   .chip {
-    position: relative; display: flex; align-items: center; min-width: 0; max-width: 360px; height: 32px;
-    border-radius: 8px; overflow: hidden; background: color-mix(in srgb, var(--fg) 6%, transparent);
+    position: relative; display: flex; align-items: center; min-width: 0; max-width: 520px; height: 36px;
+    border-radius: 9px; overflow: hidden; background: color-mix(in srgb, var(--fg) 6%, transparent);
   }
   .chip:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); }
   button { height: 100%; min-height: 0; border: none; background: transparent; color: inherit; }
-  .open { display: flex; align-items: center; gap: 0.6rem; min-width: 0; padding: 0 0.3rem 0 0.8rem; font-size: 0.85rem; }
+  .open { display: flex; align-items: center; gap: 0.6rem; min-width: 0; padding: 0 0.35rem 0 0.95rem; font-size: 0.95rem; }
   .play { display: grid; place-items: center; flex-shrink: 0; color: var(--accent); }
   .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pct { flex-shrink: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .close { display: grid; place-items: center; flex-shrink: 0; width: 24px; padding: 0; color: var(--muted); }
+  .close { display: grid; place-items: center; flex-shrink: 0; width: 28px; padding: 0; color: var(--muted); }
   .close:hover { color: var(--fg); }
   /* How far into the book, as a line along the bottom edge. */
   .bar { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--accent); pointer-events: none; }
 
-  :global(html.mobile) .chip { height: 40px; max-width: none; }
+  :global(html.mobile) .chip { height: 44px; max-width: none; }
+  :global(html.mobile) .open { font-size: 1rem; }
   :global(html.mobile) .close { width: 32px; }
 </style>
