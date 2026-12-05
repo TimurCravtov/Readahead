@@ -230,7 +230,7 @@
         settingsOpen = !settingsOpen
       }}
     >
-      <Icon name="sliders" />
+      <Icon name="gear" />
     </button>
   {/snippet}
 </TitleBar>
