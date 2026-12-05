@@ -272,6 +272,21 @@
     </section>
   {/if}
 
+  {#if placement === 'below'}
+    <section>
+      <h3>Library</h3>
+      <label class="switch">
+        <span>Show Continue reading</span>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={settings.showContinue}
+          onchange={(e) => updateSettings({ showContinue: e.currentTarget.checked })}
+        />
+      </label>
+    </section>
+  {/if}
+
   <section>
     <h3>Full screen</h3>
     <label class="switch">

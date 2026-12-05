@@ -718,7 +718,7 @@
   }
 
   /** Push the theme, font and layout settings into the open book. */
-  function applySettings(s: Omit<ReaderSettings, 'highlightStyle' | 'fullscreenInfo' | 'marginsChosen' | 'customTheme' | 'appCss'>) {
+  function applySettings(s: Omit<ReaderSettings, 'highlightStyle' | 'fullscreenInfo' | 'showContinue' | 'marginsChosen' | 'customTheme' | 'appCss'>) {
     const r = view?.renderer
     if (!view || !r) return
     r.setStyles?.(bookCSS(s))

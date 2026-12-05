@@ -41,6 +41,8 @@ export interface ReaderSettings {
   highlightStyle: HighlightStyleName
   /** Show the time and battery level while in full screen. */
   fullscreenInfo: boolean
+  /** Show the "Continue reading" card at the top of the library. */
+  showContinue: boolean
   /** The animation when the page turns. */
   pageTurn: PageTurnName
 }
@@ -187,6 +189,7 @@ const defaults: ReaderSettings = { theme: 'system', customTheme: null, bookCss: 
   align: 'book',
   highlightStyle: 'highlight',
   fullscreenInfo: true,
+  showContinue: true,
   pageTurn: 'normal',
 }
 
@@ -208,6 +211,7 @@ function load(): ReaderSettings {
     if (ALIGNS.some((a) => a.id === saved.align)) s.align = saved.align!
     if (saved.highlightStyle === 'highlight' || saved.highlightStyle === 'underline') s.highlightStyle = saved.highlightStyle
     if (typeof saved.fullscreenInfo === 'boolean') s.fullscreenInfo = saved.fullscreenInfo
+    if (typeof saved.showContinue === 'boolean') s.showContinue = saved.showContinue
     if (PAGE_TURNS.some((p) => p.id === saved.pageTurn)) s.pageTurn = saved.pageTurn!
     s.lineHeight = clampOrNull(saved.lineHeight, LINE_HEIGHT)
     s.paragraphSpacing = clampOrNull(saved.paragraphSpacing, PARAGRAPH_SPACING)

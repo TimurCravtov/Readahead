@@ -18,6 +18,7 @@
   import SettingsPanel from './SettingsPanel.svelte'
   import SyncStatus from './SyncStatus.svelte'
   import { sync, autoSync, syncNow, loadSyncStatus } from './sync.svelte'
+  import { settings, updateSettings } from './settings.svelte'
 
   let { onOpen }: { onOpen: (b: Book) => void } = $props()
 
@@ -82,6 +83,11 @@
     toast = msg
     clearTimeout(toastTimer)
     toastTimer = setTimeout(() => (toast = ''), 3500)
+  }
+
+  function hideContinue() {
+    updateSettings({ showContinue: false })
+    say('Continue reading is hidden. Turn it back on in Settings.')
   }
 
   async function refresh() {
@@ -235,8 +241,11 @@
       </button>
     </div>
   {:else if loaded}
-    {#if current && !query}
+    {#if current && !query && settings.showContinue}
       <section class="hero">
+        <button class="hero-close" aria-label="Hide Continue reading" title="Hide" onclick={hideContinue}>
+          <Icon name="close" size={16} />
+        </button>
         <button class="hero-cover" onclick={() => onOpen(current)}>
           {#if coverUrl(current)}
             <img src={coverUrl(current)} alt="" />
@@ -348,9 +357,14 @@
   .primary.big { height: 40px; padding: 0 1.2rem; font-size: 0.95rem; border-radius: 10px; }
 
   .hero {
-    display: flex; gap: 1.5rem; align-items: center; padding: 1.25rem; margin-bottom: 1.75rem;
+    position: relative; display: flex; gap: 1.5rem; align-items: center; padding: 1.25rem; margin-bottom: 1.75rem;
     border-radius: 16px; background: color-mix(in srgb, var(--fg) 4%, transparent);
   }
+  .hero-close {
+    position: absolute; top: 0.5rem; right: 0.5rem; display: grid; place-items: center; width: 30px; height: 30px; padding: 0;
+    border: none; border-radius: 8px; color: var(--muted);
+  }
+  .hero-close:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
   .hero-cover {
     width: 110px; aspect-ratio: 2 / 3; padding: 0; border: none; border-radius: 10px; overflow: hidden; flex-shrink: 0;
     box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
