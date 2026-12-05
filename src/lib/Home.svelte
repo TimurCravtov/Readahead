@@ -25,6 +25,7 @@
   import { countBooks, currentBook, visibleBooks, type Sort, type Filter, type Layout } from './libraryView'
   import { sync, autoSync, syncNow, loadSyncStatus } from './sync.svelte'
   import { settings, updateSettings } from './settings.svelte'
+  import { pins } from './pins.svelte'
 
   let {
     onOpen,
@@ -48,7 +49,7 @@
 
   const counts = $derived(countBooks(books))
   const current = $derived(currentBook(books))
-  const shown = $derived(visibleBooks(books, query, filter, sort))
+  const shown = $derived(visibleBooks(books, query, filter, sort, pins.ids))
 
   function say(msg: string) {
     toast = msg

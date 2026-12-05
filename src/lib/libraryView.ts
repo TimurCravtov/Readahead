@@ -46,8 +46,8 @@ const ORDER: Record<Sort, (a: Book, b: Book) => number> = {
   progress: (a, b) => b.progress - a.progress,
 }
 
-/** The books that pass the filter tab and the search, in the chosen order. */
-export function visibleBooks(books: Book[], query: string, filter: Filter, sort: Sort): Book[] {
+/** The books that pass the filter tab and the search, in the chosen order, with the pinned ones first. */
+export function visibleBooks(books: Book[], query: string, filter: Filter, sort: Sort, pinned: string[]): Book[] {
   const q = query.trim().toLowerCase()
   const list = books.filter(
     (b) =>
@@ -57,5 +57,6 @@ export function visibleBooks(books: Book[], query: string, filter: Filter, sort:
         (filter === 'finished' && isFinished(b))) &&
       (!q || b.title.toLowerCase().includes(q) || b.author.toLowerCase().includes(q)),
   )
-  return list.sort(ORDER[sort])
+  list.sort(ORDER[sort])
+  return [...list.filter((b) => pinned.includes(b.id)), ...list.filter((b) => !pinned.includes(b.id))]
 }

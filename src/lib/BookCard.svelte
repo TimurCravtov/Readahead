@@ -3,6 +3,7 @@
   import Icon, { type IconName } from './Icon.svelte'
   import { ago } from './sync.svelte'
   import { bookMenu, closeBookMenu } from './bookMenu.svelte'
+  import { isPinned, togglePin } from './pins.svelte'
 
   let {
     book,
@@ -22,6 +23,7 @@
   } = $props()
 
   const cover = $derived(coverUrl(book))
+  const pinned = $derived(isPinned(book.id))
   const pct = $derived(Math.round(book.progress * 100))
   const status = $derived(
     book.progress >= 0.995 ? 'Finished' : book.lastReadAt ? `${pct}%` : 'New',
@@ -90,6 +92,9 @@
         <Icon name={sync.icon} size={layout === 'grid' ? 14 : 11} />
       </span>
     {/if}
+    {#if pinned}
+      <span class="pin" title="Pinned" aria-label="Pinned"><Icon name="pin" size={layout === 'grid' ? 13 : 10} filled /></span>
+    {/if}
     {#if book.progress > 0}
       <div class="bar"><div style="width: {Math.max(2, pct)}%"></div></div>
     {/if}
@@ -132,6 +137,9 @@
   >
     <button role="menuitem" onclick={act(() => onOpen(book))}>
       <Icon name="play" size={14} /> {book.lastReadAt ? 'Continue reading' : 'Start reading'}
+    </button>
+    <button role="menuitem" onclick={act(() => togglePin(book.id))}>
+      <Icon name="pin" size={14} /> {pinned ? 'Unpin' : 'Pin to top'}
     </button>
 
     {#if syncOn}
@@ -241,6 +249,12 @@
   }
   .list .badge { top: 3px; left: 3px; width: 18px; height: 18px; }
   .badge.off { background: rgb(0 0 0 / 0.4); color: rgb(255 255 255 / 0.75); }
+  /* Pinned books are first in the library; the pin sits on the opposite corner from the sync chip. */
+  .pin {
+    position: absolute; top: 6px; right: 6px; display: grid; place-items: center;
+    width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff;
+  }
+  .list .pin { top: 3px; right: 3px; width: 18px; height: 18px; }
   .syncstate { display: inline-flex; align-items: center; gap: 0.25rem; }
   .syncstate.off { opacity: 0.8; }
 </style>
