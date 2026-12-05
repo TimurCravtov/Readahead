@@ -172,7 +172,12 @@ async fn wait_for_code(listener: &TcpListener, state: &str) -> Result<String, St
         let Ok(accepted) = accepted else { continue };
         let (mut socket, _) = accepted.map_err(err)?;
         let mut buf = vec![0u8; 8192];
-        let n = socket.read(&mut buf).await.map_err(err)?;
+        // Browsers open spare connections that never send anything. Do not wait on one: drop it
+        // and go on to accept the connection that carries the real request.
+        let n = match timeout(Duration::from_secs(1), socket.read(&mut buf)).await {
+            Ok(Ok(n)) if n > 0 => n,
+            _ => continue,
+        };
         let request = String::from_utf8_lossy(&buf[..n]);
         // "GET /?code=...&state=... HTTP/1.1"
         let path = request.lines().next().and_then(|l| l.split_whitespace().nth(1)).unwrap_or("/");
@@ -479,5 +484,32 @@ impl Provider for Drive {
         }
         self.ids.lock().map_err(err)?.remove(name);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Read, Write};
+
+    /// Browsers open a spare connection that stays silent; the redirect arrives on another.
+    #[test]
+    fn redirect_is_served_even_after_an_idle_connection() {
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        rt.block_on(async {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let addr = listener.local_addr().unwrap();
+            let client = std::thread::spawn(move || {
+                let _idle = std::net::TcpStream::connect(addr).unwrap();
+                let mut real = std::net::TcpStream::connect(addr).unwrap();
+                real.write_all(b"GET /?code=abc&state=xyz HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").unwrap();
+                let mut reply = String::new();
+                real.read_to_string(&mut reply).unwrap();
+                reply
+            });
+            let code = wait_for_code(&listener, "xyz").await;
+            assert_eq!(code.as_deref(), Ok("abc"));
+            assert!(client.join().unwrap().contains("Signed in"));
+        });
     }
 }
