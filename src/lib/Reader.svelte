@@ -718,7 +718,7 @@
   }
 
   /** Push the theme, font and layout settings into the open book. */
-  function applySettings(s: Omit<ReaderSettings, 'highlightStyle' | 'fullscreenInfo' | 'marginsChosen'>) {
+  function applySettings(s: Omit<ReaderSettings, 'highlightStyle' | 'fullscreenInfo' | 'marginsChosen' | 'customTheme' | 'appCss'>) {
     const r = view?.renderer
     if (!view || !r) return
     r.setStyles?.(bookCSS(s))
@@ -765,11 +765,19 @@
       indent: settings.indent,
       align: settings.align,
       pageTurn: settings.pageTurn,
+      bookCss: settings.bookCss,
     }
     untrack(() => {
       applySettings(s)
       relayout()
     })
+  })
+
+  // The custom theme's colors change the look of the pages, not their layout: restyle without re-paginating.
+  $effect(() => {
+    const colors = settings.customTheme && `${settings.customTheme.bg}${settings.customTheme.fg}${settings.customTheme.accent}`
+    void colors
+    untrack(() => view?.renderer.setStyles?.(bookCSS(settings)))
   })
 
   // Zoom: Ctrl + wheel, trackpad pinch, touch pinch and Ctrl + / - / 0. Text

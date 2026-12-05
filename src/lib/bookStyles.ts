@@ -1,14 +1,6 @@
-import { FONTS, type ReaderSettings } from './settings.svelte'
+import { FONTS, isDark, type ReaderSettings } from './settings.svelte'
 
-type TextSettings = Partial<Pick<ReaderSettings, 'lineHeight' | 'paragraphSpacing' | 'indent' | 'align'>>
-
-/** True if a #rrggbb color is dark (perceived brightness below half). */
-function isDark(hex: string): boolean {
-  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex)
-  if (!m) return false
-  const [r, g, b] = [m[1]!, m[2]!, m[3]!].map((x) => parseInt(x, 16))
-  return (0.299 * r! + 0.587 * g! + 0.114 * b!) / 255 < 0.5
-}
+type TextSettings = Partial<Pick<ReaderSettings, 'lineHeight' | 'paragraphSpacing' | 'indent' | 'align' | 'bookCss'>>
 
 /**
  * CSS injected into the book's iframes so pages use the app's colors and the
@@ -87,6 +79,8 @@ export function bookCSS(
     ::selection {
       background: color-mix(in srgb, ${accent} 35%, transparent);
     }
+    /* The reader's own CSS comes last, so it wins over everything above (add !important to beat the theme). */
+    ${opts.note ? '' : (s.bookCss ?? '')}
   `
 }
 

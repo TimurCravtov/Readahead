@@ -14,7 +14,11 @@
     INDENT,
     MARGIN_MIN,
     MARGIN_MAX,
+    currentPalette,
+    paletteOf,
+    type CustomColors,
     type LayoutName,
+    type ThemeName,
   } from './settings.svelte'
   import Icon, { type IconName } from './Icon.svelte'
   import SyncSection from './SyncSection.svelte'
@@ -22,6 +26,36 @@
 
   /** Fixed-layout books (comics) have no text to reflow, so only the theme applies. */
   let { fixedLayout = false, placement = 'above' }: { fixedLayout?: boolean; placement?: 'above' | 'below' } = $props()
+
+  /** How a theme's swatch looks: its own colors; "System" is half light, half dark; an unmade custom theme a rainbow. */
+  function swatch(id: ThemeName): string {
+    const t = THEMES.find((x) => x.id === id)!
+    if (id === 'system') return 'background: linear-gradient(135deg, #fbfaf7 50%, #121212 50%); color: #888'
+    if (id === 'custom' && !settings.customTheme) return 'background: conic-gradient(#e5484d, #f5a524, #46a758, #3e8fd5, #8e4ec6, #e5484d); color: #fff'
+    const p = id === 'custom' ? paletteOf(settings)! : t.palette!
+    return `background: ${p.bg}; color: ${p.fg}`
+  }
+
+  function pickTheme(id: ThemeName) {
+    // The first time, a custom theme starts from the colors on screen, so it is a tweak and not a blank page.
+    if (id === 'custom' && !settings.customTheme) {
+      const p = currentPalette()
+      updateSettings({ theme: id, customTheme: { bg: p.bg, fg: p.fg, accent: p.accent } })
+    } else updateSettings({ theme: id })
+  }
+
+  const COLORS: { key: keyof CustomColors; label: string }[] = [
+    { key: 'bg', label: 'Page' },
+    { key: 'fg', label: 'Text' },
+    { key: 'accent', label: 'Accent' },
+  ]
+
+  // CSS is applied while typing, but not on every key: re-laying out the book each time would stutter.
+  let cssTimer: ReturnType<typeof setTimeout> | undefined
+  function typeCss(key: 'bookCss' | 'appCss', value: string) {
+    clearTimeout(cssTimer)
+    cssTimer = setTimeout(() => updateSettings({ [key]: value }), 500)
+  }
 
   const layoutIcon: Record<LayoutName, IconName> = {
     scroll: 'layoutScroll',
@@ -65,14 +99,58 @@
         <button
           class="theme"
           class:active={settings.theme === t.id}
-          onclick={() => updateSettings({ theme: t.id })}
+          onclick={() => pickTheme(t.id)}
           aria-pressed={settings.theme === t.id}
         >
-          <span class="swatch" style="background: {t.bg}; color: {t.fg}">Aa</span>
+          <span class="swatch" style={swatch(t.id)}>Aa</span>
           <span class="name">{t.label}</span>
         </button>
       {/each}
     </div>
+
+    {#if settings.theme === 'custom' && settings.customTheme}
+      <div class="colors">
+        {#each COLORS as c}
+          <label>
+            <input
+              type="color"
+              value={settings.customTheme[c.key]}
+              oninput={(e) => updateSettings({ customTheme: { ...settings.customTheme!, [c.key]: e.currentTarget.value } })}
+            />
+            <span>{c.label}</span>
+          </label>
+        {/each}
+      </div>
+    {/if}
+
+    <details class="css">
+      <summary>Custom CSS</summary>
+      <p class="note">Your own styles. Add <code>!important</code> to override the theme.</p>
+      <label>
+        <span>Book pages</span>
+        <textarea
+          rows="5"
+          spellcheck="false"
+          autocapitalize="off"
+          autocomplete="off"
+          placeholder="p {'{'} letter-spacing: 0.02em !important; {'}'}"
+          value={settings.bookCss}
+          oninput={(e) => typeCss('bookCss', e.currentTarget.value)}
+        ></textarea>
+      </label>
+      <label>
+        <span>App</span>
+        <textarea
+          rows="5"
+          spellcheck="false"
+          autocapitalize="off"
+          autocomplete="off"
+          placeholder={'.panel { border-radius: 4px; }'}
+          value={settings.appCss}
+          oninput={(e) => typeCss('appCss', e.currentTarget.value)}
+        ></textarea>
+      </label>
+    </details>
   </section>
 
   {#if !fixedLayout}
@@ -230,6 +308,22 @@
   button { border: 1px solid transparent; }
 
   .themes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem; }
+  .colors { display: flex; gap: 0.6rem; margin-top: 0.6rem; }
+  .colors label { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 0.3rem; font-size: 0.75rem; color: var(--muted); }
+  .colors input[type='color'] {
+    width: 100%; height: 34px; padding: 0; border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
+    border-radius: 8px; background: transparent; cursor: pointer;
+  }
+  .css { margin-top: 0.7rem; }
+  .css summary { cursor: pointer; font-size: 0.85rem; padding: 0.2rem 0; }
+  .css .note { margin: 0.4rem 0; }
+  .css label { display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.5rem; font-size: 0.75rem; color: var(--muted); }
+  .css textarea {
+    width: 100%; resize: vertical; padding: 0.5rem; border-radius: 8px; color: var(--fg); background: transparent;
+    border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
+    font: 0.78rem/1.4 'Cascadia Mono', Consolas, Menlo, monospace;
+  }
+  .css textarea:focus { outline: none; border-color: var(--accent); }
   .theme { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.3rem 0; border-radius: 10px; background: transparent; font-size: 0.72rem; }
   .swatch {
     display: grid; place-items: center; width: 100%; height: 38px; border-radius: 8px; font-family: Georgia, serif; font-size: 1rem;
@@ -290,6 +384,9 @@
   :global(html.mobile) .themes { gap: 0.6rem; }
   :global(html.mobile) .theme { font-size: 0.9rem; gap: 0.4rem; }
   :global(html.mobile) .swatch { height: 56px; font-size: 1.3rem; }
+  :global(html.mobile) .colors input[type='color'] { height: 48px; }
+  :global(html.mobile) .css summary { padding: 0.5rem 0; font-size: 1rem; }
+  :global(html.mobile) .css textarea { font-size: 0.9rem; }
   :global(html.mobile) .font { padding: 0.8rem 0.8rem; font-size: 1.05rem; }
   :global(html.mobile) .size { gap: 0.6rem; }
   :global(html.mobile) .size button { width: 52px; height: 52px; font-size: 1.1rem; }

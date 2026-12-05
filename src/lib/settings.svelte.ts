@@ -2,7 +2,12 @@
 
 import { isMobile } from './platform'
 
-export type ThemeName = 'system' | 'light' | 'dark' | 'sepia'
+export type ThemeName =
+  | 'system' | 'light' | 'dark' | 'sepia' | 'paper' | 'mint' | 'solarized-light'
+  | 'solarized-dark' | 'nord' | 'gruvbox' | 'dracula' | 'midnight' | 'black' | 'forest' | 'amber'
+  | 'custom'
+/** The three colors a custom theme is made of; the muted gray is mixed from them. */
+export interface CustomColors { bg: string; fg: string; accent: string }
 export type FontName = 'book' | 'serif' | 'sans' | 'mono'
 export type LayoutName = 'scroll' | 'single' | 'double'
 export type AlignName = 'book' | 'left' | 'justify'
@@ -10,6 +15,12 @@ export type HighlightStyleName = 'highlight' | 'underline'
 
 export interface ReaderSettings {
   theme: ThemeName
+  /** The colors of the "custom" theme; null until the reader first picks it. */
+  customTheme: CustomColors | null
+  /** The reader's own CSS, for the pages of the book. */
+  bookCss: string
+  /** The reader's own CSS, for the app itself. */
+  appCss: string
   font: FontName
   /** Base text size in px. */
   fontSize: number
@@ -82,13 +93,62 @@ export function marginValues(step: number) {
   return { gap: `${gap}%`, margin: `${Math.round(margin)}px`, maxInlineSize: `${maxInlineSize}px` }
 }
 
-/** Preview colors for the theme picker (the real ones live in style.css). */
-export const THEMES: { id: ThemeName; label: string; bg: string; fg: string }[] = [
-  { id: 'system', label: 'System', bg: 'linear-gradient(135deg, #fbfaf7 50%, #17171a 50%)', fg: '#888' },
-  { id: 'light', label: 'Light', bg: '#fbfaf7', fg: '#1d1d1b' },
-  { id: 'dark', label: 'Dark', bg: '#17171a', fg: '#e6e4dd' },
-  { id: 'sepia', label: 'Sepia', bg: '#f4ecd8', fg: '#433422' },
+/** What a theme sets: the page, the text, secondary text and the accent (links, selection, active controls). */
+export interface Palette { bg: string; fg: string; muted: string; accent: string; dark: boolean }
+
+const palette = (bg: string, fg: string, muted: string, accent: string, dark: boolean): Palette => ({ bg, fg, muted, accent, dark })
+const LIGHT = palette('#fbfaf7', '#1d1d1b', '#77756e', '#a4202a', false)
+const DARK = palette('#121212', '#e6e4dd', '#8d8b84', '#d8434f', true)
+
+/** `palette` is null for "system" (it follows the OS, see style.css) and "custom" (made from `customTheme`). */
+export const THEMES: { id: ThemeName; label: string; palette: Palette | null }[] = [
+  { id: 'system', label: 'System', palette: null },
+  { id: 'light', label: 'Light', palette: LIGHT },
+  { id: 'dark', label: 'Dark', palette: DARK },
+  { id: 'sepia', label: 'Sepia', palette: palette('#f4ecd8', '#433422', '#8a7a63', '#9c2a1f', false) },
+  { id: 'paper', label: 'Paper', palette: palette('#ffffff', '#202124', '#6b6f76', '#1a73e8', false) },
+  { id: 'mint', label: 'Mint', palette: palette('#e6efe6', '#1f2d22', '#5e7a63', '#2e7d4f', false) },
+  { id: 'solarized-light', label: 'Solarized', palette: palette('#fdf6e3', '#586e75', '#93a1a1', '#268bd2', false) },
+  { id: 'solarized-dark', label: 'Solar dark', palette: palette('#002b36', '#93a1a1', '#657b83', '#2aa198', true) },
+  { id: 'nord', label: 'Nord', palette: palette('#2e3440', '#d8dee9', '#8a93a6', '#88c0d0', true) },
+  { id: 'gruvbox', label: 'Gruvbox', palette: palette('#282828', '#ebdbb2', '#a89984', '#fabd2f', true) },
+  { id: 'dracula', label: 'Dracula', palette: palette('#282a36', '#f8f8f2', '#9aa0c0', '#bd93f9', true) },
+  { id: 'midnight', label: 'Midnight', palette: palette('#0f172a', '#e2e8f0', '#8393ab', '#60a5fa', true) },
+  { id: 'forest', label: 'Forest', palette: palette('#14201a', '#d9e6d6', '#84a08a', '#8fd18f', true) },
+  { id: 'amber', label: 'Amber', palette: palette('#1a1208', '#ffb454', '#b07d3a', '#ffcc66', true) },
+  { id: 'black', label: 'Black', palette: palette('#000000', '#d4d4d4', '#7d7d7d', '#ff6b6b', true) },
+  { id: 'custom', label: 'Custom', palette: null },
 ]
+
+const HEX = /^#[0-9a-f]{6}$/i
+const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number]
+
+/** True if a #rrggbb color is dark (perceived brightness below half). */
+export function isDark(hex: string): boolean {
+  if (!HEX.test(hex)) return false
+  const [r, g, b] = channels(hex)
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.5
+}
+
+/** `t` of the way from color `a` to color `b`. */
+function mix(a: string, b: string, t: number): string {
+  const [p, q] = [channels(a), channels(b)]
+  return '#' + p.map((x, i) => Math.round(x + (q[i]! - x) * t).toString(16).padStart(2, '0')).join('')
+}
+
+/** The colors a theme gives the app; null for "system", which style.css handles. */
+export function paletteOf(s: Pick<ReaderSettings, 'theme' | 'customTheme'>): Palette | null {
+  if (s.theme === 'custom') {
+    const c = s.customTheme ?? { bg: LIGHT.bg, fg: LIGHT.fg, accent: LIGHT.accent }
+    return palette(c.bg, c.fg, mix(c.bg, c.fg, 0.55), c.accent, isDark(c.bg))
+  }
+  return THEMES.find((t) => t.id === s.theme)?.palette ?? null
+}
+
+/** The palette in use right now, "system" resolved to light or dark. */
+export function currentPalette(): Palette {
+  return paletteOf(settings) ?? (matchMedia('(prefers-color-scheme: dark)').matches ? DARK : LIGHT)
+}
 
 /** `stack` is null for "Book default": the book's own font is left alone. */
 export const FONTS: { id: FontName; label: string; stack: string | null }[] = [
@@ -113,8 +173,9 @@ export const LAYOUTS: { id: LayoutName; label: string }[] = [
 ]
 
 const KEY = 'readahead.settings'
+const MAX_CSS = 50_000
 
-const defaults: ReaderSettings = { theme: 'system', font: 'book', fontSize: DEFAULT_FONT_SIZE, layout: 'double',
+const defaults: ReaderSettings = { theme: 'system', customTheme: null, bookCss: '', appCss: '', font: 'book', fontSize: DEFAULT_FONT_SIZE, layout: 'double',
   margins: isMobile ? MARGIN_MIN : MARGIN_DEFAULT,
   marginsChosen: false,
   lineHeight: null,
@@ -131,6 +192,10 @@ function load(): ReaderSettings {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<ReaderSettings>
     const s = { ...defaults }
     if (THEMES.some((t) => t.id === saved.theme)) s.theme = saved.theme!
+    const c = saved.customTheme
+    if (c && HEX.test(c.bg) && HEX.test(c.fg) && HEX.test(c.accent)) s.customTheme = { bg: c.bg, fg: c.fg, accent: c.accent }
+    if (typeof saved.bookCss === 'string') s.bookCss = saved.bookCss.slice(0, MAX_CSS)
+    if (typeof saved.appCss === 'string') s.appCss = saved.appCss.slice(0, MAX_CSS)
     if (FONTS.some((f) => f.id === saved.font)) s.font = saved.font!
     if (LAYOUTS.some((l) => l.id === saved.layout)) s.layout = saved.layout!
     if (typeof saved.fontSize === 'number') s.fontSize = clampSize(saved.fontSize)
@@ -157,12 +222,24 @@ const clampMargin = (n: number) => Math.min(MARGIN_MAX, Math.max(MARGIN_MIN, Mat
 
 export const settings = $state<ReaderSettings>(load())
 
+const VARS = ['bg', 'fg', 'muted', 'accent'] as const
+const userStyle = document.head.appendChild(document.createElement('style'))
+userStyle.id = 'readahead-app-css'
+
+/** Put the theme's colors and the reader's own app CSS on the page. */
 export function applyTheme() {
-  document.documentElement.dataset.theme = settings.theme
+  const root = document.documentElement
+  root.dataset.theme = settings.theme
+  const p = paletteOf(settings)
+  for (const v of VARS) p ? root.style.setProperty(`--${v}`, p[v]) : root.style.removeProperty(`--${v}`)
+  p ? root.style.setProperty('color-scheme', p.dark ? 'dark' : 'light') : root.style.removeProperty('color-scheme')
+  userStyle.textContent = settings.appCss
 }
 
 export function updateSettings(patch: Partial<ReaderSettings>) {
   if (patch.fontSize !== undefined) patch.fontSize = clampSize(patch.fontSize)
+  if (patch.bookCss !== undefined) patch.bookCss = patch.bookCss.slice(0, MAX_CSS)
+  if (patch.appCss !== undefined) patch.appCss = patch.appCss.slice(0, MAX_CSS)
   if (patch.margins !== undefined) {
     patch.margins = clampMargin(patch.margins)
     patch.marginsChosen = true

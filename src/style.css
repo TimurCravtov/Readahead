@@ -7,16 +7,13 @@
   --accent: #a4202a;
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
-/* Themes are picked in the reader's settings (data-theme on <html>).
-   "system" follows the OS light/dark setting. */
+/* Every other theme is applied by lib/settings.svelte.ts (palettes in THEMES, set as these variables on <html>).
+   "system" has none, so it follows the OS light/dark setting here. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]), :root[data-theme='system'] {
-    --bg: #17171a; --fg: #e6e4dd; --muted: #8d8b84; --accent: #d8434f;
+    --bg: #121212; --fg: #e6e4dd; --muted: #8d8b84; --accent: #d8434f;
   }
 }
-:root[data-theme='light'] { color-scheme: light; --bg: #fbfaf7; --fg: #1d1d1b; --muted: #77756e; --accent: #a4202a; }
-:root[data-theme='dark'] { color-scheme: dark; --bg: #17171a; --fg: #e6e4dd; --muted: #8d8b84; --accent: #d8434f; }
-:root[data-theme='sepia'] { color-scheme: light; --bg: #f4ecd8; --fg: #433422; --muted: #8a7a63; --accent: #9c2a1f; }
 * { box-sizing: border-box; }
 html, body, #app { height: 100%; margin: 0; overflow: hidden; }
 body { background: var(--bg); color: var(--fg); }
