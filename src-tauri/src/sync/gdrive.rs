@@ -113,9 +113,7 @@ pub async fn authorize(app: &tauri::AppHandle, client_id: &str, client_secret: &
     )
     .map_err(err)?;
     CANCEL.store(false, Ordering::SeqCst);
-    app.opener()
-        .open_url(url.as_str(), None::<&str>)
-        .map_err(|e| format!("Could not open the browser: {e}"))?;
+    open_sign_in_page(app, url.as_str())?;
 
     let code = wait_for_code(&listener, &state).await?;
 
@@ -139,6 +137,21 @@ pub async fn authorize(app: &tauri::AppHandle, client_id: &str, client_secret: &
     token
         .refresh_token
         .ok_or_else(|| "Google did not return a refresh token. Remove the app's access in your Google account and try again.".into())
+}
+
+/// Show Google's sign-in page. On a computer that is the default browser. On a phone it is a
+/// Chrome Custom Tab on top of the app (the activity opens it): with the browser as a separate
+/// app, Android freezes this one in the background and it could not answer the redirect.
+fn open_sign_in_page(app: &tauri::AppHandle, url: &str) -> Result<(), String> {
+    #[cfg(mobile)]
+    {
+        use tauri::Emitter;
+        app.emit("open-sign-in-page", url).map_err(err)
+    }
+    #[cfg(not(mobile))]
+    {
+        app.opener().open_url(url, None::<&str>).map_err(|e| format!("Could not open the browser: {e}"))
+    }
 }
 
 /// Serve the browser's redirect and return the authorisation code from it.

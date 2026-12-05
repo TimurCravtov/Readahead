@@ -105,7 +105,7 @@
         isNew ? added++ : existing++
       } catch (e) {
         console.error(e)
-        failed.push(path.split(/[\\/]/).pop() ?? path)
+        failed.push(`${path.split(/[\\/]/).pop() ?? path} (${e instanceof Error ? e.message : e})`)
       }
       importing--
       await refresh()

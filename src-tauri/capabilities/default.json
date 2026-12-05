@@ -13,7 +13,6 @@
     "core:window:allow-set-fullscreen",
     "core:window:allow-is-fullscreen",
     "dialog:default",
-    "fs:allow-read-file",
     "window-state:default"
   ]
 }

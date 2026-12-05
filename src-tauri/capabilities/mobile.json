@@ -7,7 +7,6 @@
   "permissions": [
     "core:default",
     "core:window:allow-close",
-    "dialog:default",
-    "fs:allow-read-file"
+    "dialog:default"
   ]
 }

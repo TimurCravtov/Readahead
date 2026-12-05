@@ -251,21 +251,17 @@ pub async fn import_book(lib: State<'_, Library>, path: String) -> Result<Import
     lib.add_book(&bytes, &format, &title)
 }
 
-/// Import a book whose bytes the frontend already read (Android's file picker hands out
-/// content:// links that only the system can open). The format comes from the file name
-/// if it has a known extension, otherwise from the content itself.
+/// Import a book from a content:// link, as Android's file picker hands out (only the system
+/// can open those; the fs plugin does it from here). The format comes from the file name if it
+/// has a known extension, otherwise from the content itself.
 #[tauri::command]
-pub async fn import_book_bytes(lib: State<'_, Library>, request: Request<'_>) -> Result<ImportResult, String> {
-    let InvokeBody::Raw(bytes) = request.body() else {
-        return Err("Expected the raw file bytes".into());
-    };
-    let name = request
-        .headers()
-        .get("x-file-name")
-        .and_then(|v| v.to_str().ok())
-        .map(percent_decode)
-        .unwrap_or_default();
-    let name = name.rsplit(['/', '\\']).next().unwrap_or("").to_string();
+pub async fn import_book_uri(app: tauri::AppHandle, lib: State<'_, Library>, uri: String) -> Result<ImportResult, String> {
+    use tauri_plugin_fs::{FilePath, FsExt};
+    let path: FilePath = uri.parse().map_err(|_| format!("Bad file link: {uri}"))?;
+    let bytes = app.fs().read(path).map_err(|e| format!("Could not read the file: {e}"))?;
+    // The link ends in the file name, or in an id like primary%3ADownload%2Fbook.epub or document/1234.
+    let name = percent_decode(&uri);
+    let name = name.rsplit(['/', '\\', ':']).next().unwrap_or("").to_string();
     let (stem, ext) = match name.rsplit_once('.') {
         Some((stem, ext)) => (stem.to_string(), ext.to_lowercase()),
         None => (name.clone(), String::new()),
@@ -273,10 +269,10 @@ pub async fn import_book_bytes(lib: State<'_, Library>, request: Request<'_>) ->
     let format = if SUPPORTED.contains(&ext.as_str()) {
         ext
     } else {
-        sniff_format(bytes).ok_or("That does not look like a supported book")?.to_string()
+        sniff_format(&bytes).ok_or("That does not look like a supported book")?.to_string()
     };
     let title = if stem.trim().is_empty() || stem.chars().all(|c| c.is_ascii_digit()) { "Untitled".to_string() } else { stem };
-    lib.add_book(bytes, &format, &title)
+    lib.add_book(&bytes, &format, &title)
 }
 
 /// Undo percent-encoding (`%20` and so on) in a header value.
