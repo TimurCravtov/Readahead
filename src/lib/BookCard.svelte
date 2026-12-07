@@ -44,8 +44,8 @@
     !book.syncEnabled
       ? { icon: 'cloudOff', short: 'This device only', long: 'Only on this device (not synced)' }
       : book.syncedAt
-        ? { icon: 'cloudCheck', short: 'Synced', long: `Synced ${ago(book.syncedAt)}` }
-        : { icon: 'cloudUp', short: 'Waiting to sync', long: 'Waiting to sync: it uploads at the next sync' },
+        ? { icon: 'cloud', short: 'Synced', long: `Synced ${ago(book.syncedAt)}` }
+        : { icon: 'cloudWait', short: 'Waiting to sync', long: 'Waiting to sync: it uploads at the next sync' },
   )
 
   const open = $derived(bookMenu.id === book.id)
@@ -132,7 +132,7 @@
         </button>
       {:else}
         <button role="menuitem" onclick={act(() => onSync(book, true))}>
-          <Icon name="cloudUp" size={14} /> Sync this book
+          <Icon name="cloud" size={14} /> Sync this book
         </button>
       {/if}
       <hr />

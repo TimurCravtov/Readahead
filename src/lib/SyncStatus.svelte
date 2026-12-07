@@ -35,11 +35,7 @@
     onclick={syncNow}
   >
     <span class="icon" aria-hidden="true">
-      {#if phase === 'busy'}
-        <Icon name="cloudSync" size={20} />
-      {:else}
-        <Icon name={phase === 'error' ? 'cloudAlert' : 'cloudCheck'} size={20} />
-      {/if}
+      <Icon name={phase === 'error' ? 'cloudAlert' : 'cloud'} size={20} />
     </span>
   </button>
 {/if}
@@ -48,10 +44,9 @@
   .sync { position: relative; }
   .icon { position: relative; display: grid; place-items: center; }
   .sync.error { color: var(--accent); }
-  .sync.busy { opacity: 1; }
-  /* While a sync runs, the arrow down and the arrow up fade in turn. */
-  .busy :global(.sync-down) { animation: fade 1.1s ease-in-out infinite; }
-  .busy :global(.sync-up) { animation: fade 1.1s ease-in-out infinite 0.55s; }
-  @keyframes fade { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
-  @media (prefers-reduced-motion: reduce) { .busy :global(.sync-down), .busy :global(.sync-up) { animation: none; } }
+  /* While a sync runs the cloud takes the accent color and breathes. */
+  .sync.busy { opacity: 1; color: var(--accent); }
+  .busy .icon { animation: breathe 1.2s ease-in-out infinite; }
+  @keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+  @media (prefers-reduced-motion: reduce) { .busy .icon { animation: none; } }
 </style>

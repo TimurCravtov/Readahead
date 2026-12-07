@@ -43,12 +43,11 @@
     pin: '<path d="M9 4.5h6M10 4.5l-.5 5L6.5 12.5v1.2h11v-1.2l-3-3-.5-5"/><path d="M12 13.7v5.8"/>',
     sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
-    cloudCheck: `${CLOUD}<path d="M9.4 14.6l2.1 2.1 3.9-4.2"/>`,
+    // Synced is just the cloud: the other states add as little as they can.
+    cloud: CLOUD,
     cloudAlert: `${CLOUD}<path d="M12 12.2v3M12 17.2v.1"/>`,
     cloudOff: `${CLOUD}<path d="M4 4l16 16"/>`,
-    cloudUp: `${CLOUD}<path d="M12 17.2v-4.6M10.2 14.2l1.8-1.8 1.8 1.8"/>`,
-    // Syncing: an arrow down and an arrow up. The two groups take turns fading (see SyncStatus).
-    cloudSync: `${CLOUD}<path class="sync-down" d="M10.2 12.7v4.4M8.7 15.6l1.5 1.5 1.5-1.5"/><path class="sync-up" d="M13.8 17.1v-4.4M12.3 14.2l1.5-1.5 1.5 1.5"/>`,
+    cloudWait: `${CLOUD}<path d="M9 14.6h.01M12 14.6h.01M15 14.6h.01"/>`,
     refresh: '<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>',
     play: '<path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.8l-10-6.5A1 1 0 0 0 8 5.5z"/>',
     upload: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M5 15v2.5A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5V15"/>',

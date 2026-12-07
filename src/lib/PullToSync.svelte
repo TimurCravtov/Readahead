@@ -69,7 +69,7 @@
 
 <div class="pull" class:settling={!pulling} bind:this={marker} style:height="{working ? 48 : pull}px" role="status">
   {#if pulling || working}
-    <Icon name="cloudSync" size={20} />
+    <Icon name="cloud" size={20} />
     <span>{working ? 'Syncing…' : pull >= NEEDED ? 'Release to sync' : 'Pull to sync'}</span>
   {/if}
 </div>
