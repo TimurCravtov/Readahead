@@ -37,7 +37,7 @@ export interface FoliateView extends HTMLElement {
   }
   isFixedLayout: boolean
   /** The latest reported location (set when the book relocates). */
-  lastLocation?: { cfi?: string } | null
+  lastLocation?: { cfi?: string; range?: Range } | null
   /** Where you have jumped from: links, footnotes and other jumps are recorded; page turns are not. */
   history: {
     pushState(state: string | number | { fraction: number }): void

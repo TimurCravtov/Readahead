@@ -441,6 +441,8 @@
     doc: Document
     /** Where the selection began; null when the browser is handling the selection (double click, shift+click). */
     anchor: { node: Node; offset: number } | null
+    /** A finger on one of the reader's selection handles (phones), not the mouse. */
+    touch: boolean
     since: number
     turning: boolean
     timer: ReturnType<typeof setInterval>
@@ -449,10 +451,10 @@
   const DWELL = 450 // ms before the first turn
   const REPEAT = 750 // ms between further turns
 
-  function startDrag(doc: Document, anchor: { node: Node; offset: number } | null) {
+  function startDrag(doc: Document, anchor: { node: Node; offset: number } | null, touch = false) {
     endDrag()
     view?.renderer.pinScroll?.(true)
-    drag = { doc, anchor, since: 0, turning: false, timer: setInterval(dragTick, 80) }
+    drag = { doc, anchor, touch, since: 0, turning: false, timer: setInterval(dragTick, 80) }
   }
 
   /**
@@ -524,7 +526,7 @@
     if (!d?.anchor || d.turning) return
     const found = textPosition(d.doc)
     if (!found) return
-    d.doc.getSelection()?.setBaseAndExtent(d.anchor.node, d.anchor.offset, found.at.startContainer, found.at.startOffset)
+    select(d.doc, d.anchor.node, d.anchor.offset, found.at.startContainer, found.at.startOffset)
   }
 
   /** Which way the pointer is pushing, if it is at an edge: 1 forward, -1 back, 0 neither. */
@@ -535,6 +537,16 @@
     const columns = settings.layout === 'double' ? 2 : 1
     const inLast = columns === 1 || x > r.left + r.width / 2
     const inFirst = columns === 1 || x < r.left + r.width / 2
+    if (drag?.touch) {
+      // A handle pushes on when it is dragged below the last line (or the finger reaches the bottom of the screen: the
+      // handle hangs below its line, so with small margins the finger is there already) or above the first line. Not at
+      // the sides: with small margins the end of every line is at the side, and that is where Android's back gesture is.
+      const f = drag.doc.defaultView?.frameElement?.getBoundingClientRect()
+      if (!f) return 0
+      if (inLast && (y > Math.min(f.bottom, r.bottom) - 2 || finger.y > innerHeight - SCREEN_BOTTOM)) return 1
+      if (inFirst && y < Math.max(f.top, r.top)) return -1
+      return 0
+    }
     if (x > r.right - EDGE || (y > r.bottom - EDGE && inLast)) return 1
     if (x < r.left + EDGE || (y < r.top + EDGE && inFirst)) return -1
     return 0
@@ -550,7 +562,7 @@
     const dir = edgeDirection()
     const r = v.renderer
     // Only within the chapter: turning past its last page would leave the selection behind.
-    const canTurn = dir > 0 ? (r.page ?? 0) < (r.pages ?? 1) - 1 : dir < 0 ? (r.page ?? 0) > 0 : false
+    const canTurn = dir > 0 ? (r.page ?? 0) < (r.pages ?? 2) - 2 : dir < 0 ? (r.page ?? 0) > 1 : false
     if (!dir || !canTurn) {
       d.since = 0
       return
@@ -574,6 +586,145 @@
     // The page moved under a still pointer, so the browser won't move the end
     // of the selection by itself: put it where the pointer now is.
     if (drag === d) updateSelection()
+  }
+
+  // Selecting on a phone. Android's own selection handles can't be worked with: dragging one sends the page no events,
+  // and below the last line of a page Chrome picks text a page or two back and scrolls there. So the reader takes a
+  // touch selection over as soon as Android makes one (a long press): it sets the same selection again itself, which
+  // takes Android's handles away, and shows two handles of its own. Dragging one of those is the same drag as with the
+  // mouse (see startDrag): the page is held still and the selection follows the finger. Held below the last line (or
+  // above the first), the handle turns the page, and the selection carries on there.
+  type Spot = { x: number; top: number; bottom: number }
+  const ENDS = ['start', 'end'] as const
+  /** Where each end of the selection is on screen; null for an end on another page. */
+  let handles = $state<{ start: Spot | null; end: Spot | null } | null>(null)
+  /** The chapter the handles' selection is in. */
+  let handleDoc: { doc: Document; index: number } | null = null
+  /** The selection the reader set last, so one that Android makes can be told from it. */
+  let ownSelection: { a: Node; ao: number; f: Node; fo: number } | null = null
+  /** The finger during a handle drag, and how far the end of the selection is from it (the handle hangs below the line). */
+  let finger = { x: 0, y: 0 }
+  let grab = { dx: 0, dy: 0 }
+  const SCREEN_BOTTOM = 6 // px from the bottom of the screen where a finger on a handle turns the page
+  let placing = false
+
+  function select(doc: Document, a: Node, ao: number, f: Node, fo: number) {
+    ownSelection = { a, ao, f, fo }
+    doc.getSelection()?.setBaseAndExtent(a, ao, f, fo)
+  }
+
+  function isOwn(sel: Selection): boolean {
+    const o = ownSelection
+    return !!o && sel.anchorNode === o.a && sel.anchorOffset === o.ao && sel.focusNode === o.f && sel.focusOffset === o.fo
+  }
+
+  /** The box of one character of a text node, or null. */
+  function charBox(doc: Document, node: Node, offset: number): DOMRect | null {
+    if (node.nodeType !== Node.TEXT_NODE || offset < 0 || offset >= (node.nodeValue?.length ?? 0)) return null
+    const r = doc.createRange()
+    r.setStart(node, offset)
+    r.setEnd(node, offset + 1)
+    const rects = r.getClientRects()
+    return rects[rects.length - 1] ?? null
+  }
+
+  /**
+   * Put the handles at the ends of the selection. Done once for any number of calls in a row, after the code that
+   * moved the selection or the page has run but before the screen is drawn, so the handles move with the text.
+   */
+  function placeHandles() {
+    if (placing) return
+    placing = true
+    queueMicrotask(() => {
+      placing = false
+      const h = handleDoc
+      const sel = h?.doc.getSelection()
+      const f = h?.doc.defaultView?.frameElement?.getBoundingClientRect()
+      const page = view?.renderer.getBoundingClientRect()
+      if (!h || !sel || sel.isCollapsed || !sel.rangeCount || !f || !page) {
+        handles = null
+        return
+      }
+      const range = sel.getRangeAt(0)
+      const boxes = [...range.getClientRects()].filter((b) => b.width > 0 && b.height > 0)
+      // The first and last selected characters; the range's own boxes if an end is not inside text.
+      const first = charBox(h.doc, range.startContainer, range.startOffset) ?? boxes[0]
+      const last = charBox(h.doc, range.endContainer, range.endOffset - 1) ?? boxes[boxes.length - 1]
+      const spot = (x: number | undefined, box: DOMRect | undefined): Spot | null => {
+        if (x === undefined || !box) return null
+        const at = x + f.left
+        // Text on the pages either side lies off the page, sideways.
+        return at >= page.left - 1 && at <= page.right + 1 ? { x: at, top: box.top + f.top, bottom: box.bottom + f.top } : null
+      }
+      handles = { start: spot(first?.left, first), end: spot(last?.right, last) }
+    })
+  }
+
+  function dropHandles() {
+    handleDoc = null
+    handles = null
+  }
+
+  /** The selection changed in a chapter: take it over if Android made it, and move the handles. */
+  function onTouchSelection(doc: Document, index: number) {
+    if (!isMobile || view?.isFixedLayout || settings.layout === 'scroll') return
+    const sel = doc.getSelection()
+    if (!sel || sel.isCollapsed || !sel.rangeCount) {
+      if (handleDoc?.doc === doc && !drag?.touch) dropHandles()
+      return
+    }
+    handleDoc = { doc, index }
+    if (!drag && !isOwn(sel)) {
+      // Cleared and set again: two real changes, so Chrome drops its handles and its Copy/Share menu (setting the same
+      // selection again might count as no change).
+      const range = sel.getRangeAt(0).cloneRange()
+      sel.removeAllRanges()
+      select(doc, range.startContainer, range.startOffset, range.endContainer, range.endOffset)
+      offerHighlight(doc, index)
+    }
+    placeHandles()
+  }
+
+  function moveFinger(e: PointerEvent) {
+    finger = { x: e.clientX, y: e.clientY }
+    pointer = { x: e.clientX + grab.dx, y: e.clientY + grab.dy }
+  }
+
+  function grabHandle(which: 'start' | 'end', e: PointerEvent) {
+    const h = handleDoc
+    const sel = h?.doc.getSelection()
+    const spot = handles?.[which]
+    if (!h || !spot || !sel?.rangeCount) return
+    e.preventDefault()
+    e.stopPropagation()
+    ;(e.currentTarget as Element).setPointerCapture(e.pointerId)
+    // The other end stays where it is. This one follows the finger at the distance it was picked up at: on the middle
+    // of its line, just inside the selected text (a point in the right half of a letter means after it).
+    const range = sel.getRangeAt(0)
+    const anchor =
+      which === 'end'
+        ? { node: range.startContainer, offset: range.startOffset }
+        : { node: range.endContainer, offset: range.endOffset }
+    grab = { dx: spot.x + (which === 'end' ? -1 : 1) - e.clientX, dy: (spot.top + spot.bottom) / 2 - e.clientY }
+    moveFinger(e)
+    closeToolbar()
+    startDrag(h.doc, anchor, true)
+  }
+
+  function dragHandle(e: PointerEvent) {
+    if (!drag?.touch) return
+    e.stopPropagation()
+    moveFinger(e)
+    updateSelection()
+  }
+
+  function releaseHandle(e: PointerEvent) {
+    if (!drag?.touch) return
+    e.stopPropagation()
+    endDrag()
+    const h = handleDoc
+    if (h) offerHighlight(h.doc, h.index, pointer)
+    placeHandles()
   }
 
   /** Pointer position in window coordinates, whether it came from the page or its iframe. */
@@ -709,6 +860,7 @@
 
   function onResize() {
     relayout()
+    if (handles) placeHandles()
   }
 
   /** Screen counts depend on the layout: remeasure everything. */
@@ -986,6 +1138,7 @@
       if (note) closeNote() // the page moved on
       closeToolbar()
       settle(detail)
+      if (handles) placeHandles()
     })
     // Foliate asks us to draw each stored highlight once its chapter is on screen.
     v.addEventListener('create-overlay', (e) => {
@@ -1054,7 +1207,11 @@
       })
       doc.addEventListener('selectionchange', () => {
         if (toolbar?.mode === 'new' && doc.getSelection()?.isCollapsed) closeToolbar()
+        onTouchSelection(doc, index)
       })
+      // A tap (or click) that clears a selection only clears it: by the time of its click the selection is gone already.
+      let selectedAtPress = false
+      doc.addEventListener('pointerdown', () => (selectedAtPress = doc.getSelection()?.isCollapsed === false), true)
       // Pointer events inside the iframe have iframe-relative coordinates;
       // add the frame's own offset to get window coordinates.
       const toWindow = (ev: MouseEvent): [number, number] => {
@@ -1073,7 +1230,7 @@
         // Leave links, double-clicks and text selections alone.
         if (ev.defaultPrevented || ev.detail > 1) return
         if ((ev.target as Element | null)?.closest?.('a, button, input, select, textarea, summary')) return
-        if (doc.getSelection()?.isCollapsed === false) return
+        if (selectedAtPress || doc.getSelection()?.isCollapsed === false) return
         const x = toWindow(ev)[0]
         // Foliate reports a click on a highlight in its own listener, which runs
         // just after this one: wait for it, and leave highlight clicks to the toolbar.
@@ -1083,6 +1240,8 @@
       })
     })
     await v.open(file)
+    // The selection handles follow the page while it moves (a swipe, a turn).
+    v.renderer.addEventListener('scroll', () => handles && placeHandles())
     fixedLayout = v.isFixedLayout
     toc = v.book.toc ?? null
     applySettings(settings)
@@ -1365,6 +1524,25 @@
   </div>
 </div>
 
+<!-- A touch selection's handles (phones, see onTouchSelection). Both stay in the page while the selection is on, so a
+     dragged one keeps the finger even when the other end is on another page. -->
+{#if handles}
+  {#each ENDS as which (which)}
+    {@const spot = handles[which]}
+    <div
+      class="handle {which}"
+      style:visibility={spot ? 'visible' : 'hidden'}
+      style:left="{spot?.x ?? 0}px"
+      style:top="{spot?.bottom ?? 0}px"
+      role="presentation"
+      onpointerdown={(e) => grabHandle(which, e)}
+      onpointermove={dragHandle}
+      onpointerup={releaseHandle}
+      onpointercancel={releaseHandle}
+    ></div>
+  {/each}
+{/if}
+
 {#if toolbar}
   <HighlightToolbar
     anchor={toolbar.anchor}
@@ -1449,6 +1627,15 @@
   .hist :global(svg) { width: 20px; height: 20px; }
   .aa :global(svg) { width: 22px; height: 22px; }
   .aa:hover, .aa.active { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+
+  /* A selection handle: a drop hanging from the end of the selection, its point on the end. The element around it is a bigger,
+     invisible target for the finger. Below the controls bar, which covers it while it is up. */
+  .handle { position: fixed; z-index: 9; width: 44px; height: 44px; touch-action: none; -webkit-user-select: none; user-select: none; }
+  .handle.end { margin-left: -10px; }
+  .handle.start { margin-left: -34px; }
+  .handle::before { content: ''; position: absolute; top: 0; width: 22px; height: 22px; background: var(--accent); }
+  .handle.end::before { left: 10px; border-radius: 0 50% 50% 50%; }
+  .handle.start::before { right: 10px; border-radius: 50% 0 50% 50%; }
 
   /* Phones: full-width bar in two rows (the progress line on its own row, then chapter, history, page, text settings) with big buttons. */
   :global(html.mobile) .controls { padding: 0 0.6rem; }
