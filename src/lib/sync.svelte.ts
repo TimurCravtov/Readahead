@@ -28,7 +28,14 @@ export const sync = $state({
   error: '',
   /** Bumped whenever a sync changed this device's books, so the library can reload. */
   changes: 0,
+  /** While a Google sign-in is under way: when it gives up (ms since 1970), for the time left on the button. */
+  signInUntil: null as number | null,
 })
+
+/** How long a Google sign-in may take, as SIGN_IN_TIMEOUT in src-tauri/src/sync/gdrive.rs. */
+export const SIGN_IN_MS = 180_000
+/** The app ends a sign-in itself when its time is up. Past this, the button is freed even if the app never answers. */
+const SIGN_IN_GIVE_UP_MS = SIGN_IN_MS + 45_000
 
 const message = (e: unknown) => (typeof e === 'string' ? e : e instanceof Error ? e.message : String(e))
 
@@ -77,11 +84,30 @@ export const connectFolder = (path: string) =>
   }).then(() => (sync.error ? undefined : syncNow()))
 
 /** With no client given, the one built into the app is used. */
-export const connectGoogleDrive = (clientId?: string, clientSecret?: string) =>
-  guarded(async () => {
-    await invoke('sync_connect_gdrive', { clientId: clientId || null, clientSecret: clientSecret || null })
-    await loadSyncStatus()
-  }).then(() => (sync.error ? undefined : syncNow()))
+export async function connectGoogleDrive(clientId?: string, clientSecret?: string) {
+  if (sync.busy) return
+  let giveUp: ReturnType<typeof setTimeout> | undefined
+  const tooLong = new Promise<never>((_, reject) => {
+    giveUp = setTimeout(() => {
+      cancelSignIn().catch(() => {})
+      reject('Signing in took too long. Try again.')
+    }, SIGN_IN_GIVE_UP_MS)
+  })
+  sync.signInUntil = Date.now() + SIGN_IN_MS
+  try {
+    await guarded(async () => {
+      await Promise.race([
+        invoke('sync_connect_gdrive', { clientId: clientId || null, clientSecret: clientSecret || null }),
+        tooLong,
+      ])
+      await loadSyncStatus()
+    })
+  } finally {
+    clearTimeout(giveUp)
+    sync.signInUntil = null
+  }
+  if (!sync.error) return syncNow()
+}
 
 /** Stop waiting for the browser during a Google sign-in. */
 export const cancelSignIn = () => invoke('sync_cancel_sign_in')

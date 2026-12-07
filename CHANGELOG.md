@@ -21,6 +21,10 @@ each with a list.
 - Settings are in tabs on every screen: Font and Text are one tab, and Sync has its own.
 - In a book, the gear button opens the settings, with full screen inside it.
 
+### Improved
+
+- The Google sign-in button shows how much time is left, and gives up after 3 minutes instead of waiting on.
+
 ### Fixed
 
 - Selecting text across pages on phones is smooth: the reader's own handles follow your finger, and holding one at
