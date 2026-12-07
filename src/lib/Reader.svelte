@@ -239,17 +239,10 @@
     cornerOpen = false
   })
 
-  /** Whether the open menu follows a bookmark just made from it. */
-  let cornerFresh = $state(false)
-  $effect(() => {
-    if (!cornerOpen) cornerFresh = false
-  })
-
-  async function addFromCorner() {
+  async function addNamedFromCorner() {
     bookmarkPage(false)
-    await tick() // the menu closes as the page becomes bookmarked; open it again after that
-    cornerFresh = true
-    cornerOpen = true
+    await tick() // for the page to count as bookmarked
+    renameFromCorner()
   }
 
   function renameFromCorner() {
@@ -1626,8 +1619,8 @@
       {bookmarked}
       name={pageBookmarks[0]?.name || pageBookmarks[0]?.label || 'Bookmark'}
       bind:open={cornerOpen}
-      fresh={cornerFresh}
-      onAdd={addFromCorner}
+      onAdd={() => bookmarkPage(false)}
+      onAddNamed={addNamedFromCorner}
       onTap={tapMiddle}
       onRename={renameFromCorner}
       onRemove={() => bookmarkPage(false)}

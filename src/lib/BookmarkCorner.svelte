@@ -9,8 +9,8 @@
     bookmarked,
     name,
     open = $bindable(false),
-    fresh,
     onAdd,
+    onAddNamed,
     onTap,
     onRename,
     onRemove,
@@ -18,9 +18,9 @@
     bookmarked: boolean
     name: string
     open?: boolean
-    /** The bookmark was just made from here: offer to name it, undo it or keep it. */
-    fresh: boolean
     onAdd: () => void
+    /** Bookmark the page and name it. */
+    onAddNamed: () => void
     /** A short tap on a phone while there is no ribbon: an ordinary tap on the top of the page. */
     onTap: () => void
     onRename: () => void
@@ -97,21 +97,17 @@
   >
     <span class="ribbon" class:empty={!bookmarked}></span>
   </button>
-  {#if open && fresh && bookmarked}
-    <div class="menu row" role="menu">
-      <button role="menuitem" class="grow" onclick={onRename}>Name the bookmark</button>
-      <button role="menuitem" class="icon" aria-label="Undo the bookmark" title="Undo" onclick={onRemove}><Icon name="close" size={18} /></button>
-      <button role="menuitem" class="icon keep" aria-label="Keep the bookmark" title="Keep" onclick={() => (open = false)}><Icon name="check" size={18} /></button>
+  {#if open && bookmarked}
+    <div class="menu" role="menu">
+      <span class="name">{name}</span>
+      <button role="menuitem" onclick={onRename}><Icon name="pencil" size={16} /> Change name</button>
+      <button role="menuitem" class="danger" onclick={onRemove}><Icon name="trash" size={16} /> Remove bookmark</button>
     </div>
   {:else if open}
-    <div class="menu" role="menu">
-      {#if bookmarked}
-        <span class="name">{name}</span>
-        <button role="menuitem" onclick={onRename}><Icon name="pencil" size={16} /> Change name</button>
-        <button role="menuitem" class="danger" onclick={onRemove}><Icon name="trash" size={16} /> Remove bookmark</button>
-      {:else}
-        <button role="menuitem" onclick={onAdd}><Icon name="bookmark" size={16} /> Bookmark this page</button>
-      {/if}
+    <div class="menu row" role="menu">
+      <button role="menuitem" class="grow" onclick={onAddNamed}>Name the bookmark</button>
+      <button role="menuitem" class="icon" aria-label="Do not bookmark" title="Cancel" onclick={() => (open = false)}><Icon name="close" size={18} /></button>
+      <button role="menuitem" class="icon keep" aria-label="Bookmark this page" title="Bookmark" onclick={onAdd}><Icon name="check" size={18} /></button>
     </div>
   {/if}
 </div>
@@ -152,7 +148,7 @@
   .menu .danger, .menu .danger:hover { color: #e5484d; }
   .menu.row { flex-direction: row; align-items: stretch; gap: 2px; }
   .menu.row button + button { border-left: 1px solid color-mix(in srgb, var(--muted) 30%, transparent); border-radius: 0 7px 7px 0; }
-  .menu .grow { flex: 1; white-space: nowrap; }
+  .menu .grow, .menu .grow:hover, .menu .grow:focus { flex: 1; white-space: nowrap; color: var(--muted); border-color: transparent; outline: none; }
   .menu .icon { justify-content: center; min-width: 40px; }
   .menu .keep, .menu .keep:hover { color: var(--accent); }
   :global(html.mobile) .menu { min-width: 230px; }
