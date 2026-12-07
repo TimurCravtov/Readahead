@@ -283,10 +283,10 @@
 {/snippet}
 
 {#snippet back()}
-  <button class="ghost named" onclick={() => (page = 'library')} title="Back to library (Esc)">
+  <button class="ghost nav" onclick={() => (page = 'library')} title="Back to library (Esc)" aria-label="Back to library">
     <Icon name="back" />
-    <span>Library</span>
   </button>
+  <h1 class="bar-title" data-tauri-drag-region>Settings</h1>
 {/snippet}
 
 <TitleBar brand={false} divider={false} leading={page === 'settings' ? back : undefined} middle={barSearch ? search : undefined}>
@@ -419,6 +419,7 @@
 {/if}
 
 <style>
+  .bar-title { margin: 0; font-size: 1.2rem; font-family: Georgia, 'Times New Roman', serif; }
   /* The scrollbar's room is always reserved, so the page does not shift sideways when it grows tall enough to need one. */
   .home { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 1.5rem 2rem 3rem; }
 
