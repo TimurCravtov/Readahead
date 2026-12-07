@@ -19,6 +19,7 @@ each with a list.
 ### Improved
 
 - The add button in the title bar is square on phones.
+- Book and folder menus grow into view and fade away.
 
 ### Fixed
 

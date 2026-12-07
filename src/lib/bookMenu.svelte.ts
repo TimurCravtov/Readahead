@@ -1,9 +1,10 @@
 /** Which book's or folder's menu is open, and where. Only one is open at a time. */
-export const bookMenu = $state({ id: '', x: 0, y: 0 })
+export const bookMenu = $state({ id: '', x: 0, y: 0, fromButton: false })
 
 export const closeBookMenu = () => (bookMenu.id = '')
 
-function openAt(id: string, x: number, y: number) {
+function openAt(id: string, x: number, y: number, fromButton = false) {
+  bookMenu.fromButton = fromButton
   bookMenu.id = id
   bookMenu.x = x
   bookMenu.y = y
@@ -20,7 +21,7 @@ export function toggleMenuAtButton(id: string, e: MouseEvent) {
   e.stopPropagation()
   if (bookMenu.id === id) return closeBookMenu()
   const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
-  openAt(id, r.right - 250, r.bottom + 4)
+  openAt(id, r.right - 250, r.bottom + 4, true)
 }
 
 /** A menu item's click handler: close the menu, then run the action. */

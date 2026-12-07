@@ -1,15 +1,32 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte'
+  import { untrack, type Snippet } from 'svelte'
+  import { cubicOut } from 'svelte/easing'
   import { bookMenu, closeBookMenu } from './bookMenu.svelte'
+  import { settings } from './settings.svelte'
 
   let { children }: { children: Snippet } = $props()
 
   let menuEl = $state<HTMLElement>()
+  // Where it was opened. It stays there while it fades away, though the next menu may be opening elsewhere.
+  const id = untrack(() => bookMenu.id)
+  const now = () => ({ x: bookMenu.x, y: bookMenu.y, fromButton: bookMenu.fromButton })
+  let spot = $state(untrack(now))
+  $effect.pre(() => {
+    if (bookMenu.id === id) spot = now()
+  })
   // Keep the menu on screen: it opens down and right of the point, flipping when there is no room.
-  const left = $derived(Math.max(8, Math.min(bookMenu.x, innerWidth - (menuEl?.offsetWidth ?? 250) - 8)))
+  const left = $derived(Math.max(8, Math.min(spot.x, innerWidth - (menuEl?.offsetWidth ?? 250) - 8)))
   const top = $derived.by(() => {
     const h = menuEl?.offsetHeight ?? 260
-    return bookMenu.y + h + 8 > innerHeight ? Math.max(8, bookMenu.y - h) : bookMenu.y
+    return spot.y + h + 8 > innerHeight ? Math.max(8, spot.y - h) : spot.y
+  })
+  // It grows from the corner nearest to what opened it (a "more" button is at its right end).
+  const origin = $derived(`${spot.fromButton || left < spot.x ? 'right' : 'left'} ${top < spot.y ? 'bottom' : 'top'}`)
+
+  const pop = (_: Element) => ({
+    duration: settings.animations ? 150 : 0,
+    easing: cubicOut,
+    css: (t: number) => `opacity: ${t}; transform: scale(${0.85 + 0.15 * t})`,
   })
 
   const outside = (e: Event) => !menuEl?.contains(e.target as Node)
@@ -36,7 +53,8 @@
   role="menu"
   tabindex="-1"
   bind:this={menuEl}
-  style="left: {left}px; top: {top}px; outline: none"
+  style="left: {left}px; top: {top}px; transform-origin: {origin}; outline: none"
+  transition:pop|global
   onclick={(e) => e.stopPropagation()}
   oncontextmenu={(e) => e.preventDefault()}
 >
