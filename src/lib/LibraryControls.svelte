@@ -43,4 +43,6 @@
   .seg button { display: grid; place-items: center; width: 30px; height: 26px; padding: 0; border: none; border-radius: 6px; }
   .seg button.active { background: var(--bg); color: var(--fg); box-shadow: 0 1px 3px rgb(0 0 0 / 0.15); }
   :global(html.mobile) .seg { margin-left: auto; }
+  /* As high as the sort box beside it, not the 44px a phone gives buttons; wider instead, to stay easy to hit. */
+  :global(html.mobile) .seg button { min-height: 0; width: 38px; }
 </style>

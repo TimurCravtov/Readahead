@@ -29,7 +29,7 @@ each with a list.
 - On Android, the app icon shows the whole logo on a white rounded tile.
 - PDFs: zooming out stops where the whole page fits, and panning and zooming are lighter on phones.
 - PDFs without a cover get their first page as one, shown whole.
-- On phones, search is in the title bar.
+- On phones, search is in the title bar, and the grid and list buttons are no taller than the sort box.
 - While reading, the chapter name is above the page; the page number and percent stay below it.
 - The library no longer has the All / Reading / Not started / Finished bar; search, sort and layout fit on one row
   on phones.
