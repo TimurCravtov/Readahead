@@ -13,7 +13,7 @@ each with a list.
 
 - Drag books around the library: onto a folder to move them, onto another book to put both in a new folder, or onto
   the bin in the bottom right corner to remove them. On phones, hold a book and then move it.
-- Tapping a book opens its page: **Read** at the top, then its summary, genres, tags, details, bookmarks and notes.
+- Tapping a book opens its page: **Read** at the top, then its description, genres, tags, details, bookmarks and notes.
   Tap a bookmark or note to start reading there.
 - Tap the top left corner of a page to switch between light and dark: the last light and the last dark theme you
   picked in Settings.

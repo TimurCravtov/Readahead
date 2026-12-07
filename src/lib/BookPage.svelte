@@ -102,12 +102,12 @@
     </button>
   </header>
 
-  <h3>Summary</h3>
+  <h3>Description</h3>
   {#if details?.description}
     <p class="summary" class:cut={long && !wholeSummary}>{details.description}</p>
     {#if long}<button class="link" onclick={() => (wholeSummary = !wholeSummary)}>{wholeSummary ? 'Show less' : 'Show more'}</button>{/if}
   {:else}
-    <p class="none">{details ? 'This file has no summary.' : unreadable ? 'The file could not be read.' : 'Reading the file…'}</p>
+    <p class="none">{details ? 'This file has no description.' : unreadable ? 'The file could not be read.' : 'Reading the file…'}</p>
   {/if}
 
   {#if details?.subjects.length}
