@@ -21,8 +21,9 @@ const annotationLayerBuilderCSS = await fetchText(pdfjsPath('annotation_layer_bu
 // a redraw that a newer zoom makes stale is cancelled. The text and annotation
 // layers are built once per page instead of on every zoom.
 const REDRAW_DELAY = 150
-// Browsers refuse (or crawl on) huge canvases; past this the image is stretched instead.
-const MAX_CANVAS_PIXELS = 16_777_216
+// Browsers refuse (or crawl on) huge canvases; past this the image is stretched instead. Phones get half: a canvas this
+// size is 32 MB to keep and move around while panning and zooming (pdf.js's own viewer goes lower still on phones).
+const MAX_CANVAS_PIXELS = /Android|iPhone|iPad/i.test(navigator.userAgent) ? 8_388_608 : 16_777_216
 const pageState = new WeakMap()
 
 const render = (page, doc, zoom) => {
@@ -117,12 +118,14 @@ const renderLayers = async (page, doc, viewport) => {
 const renderPage = async (page, getImageBlob) => {
     const viewport = page.getViewport({ scale: 1 })
     if (getImageBlob) {
+        // Readahead patch: the cover is a small JPEG whatever the page's size (it was a PNG of the page at 100%).
+        const small = page.getViewport({ scale: Math.min(600 / viewport.width, 900 / viewport.height) })
         const canvas = document.createElement('canvas')
-        canvas.height = viewport.height
-        canvas.width = viewport.width
+        canvas.height = small.height
+        canvas.width = small.width
         const canvasContext = canvas.getContext('2d')
-        await page.render({ canvasContext, viewport }).promise
-        return new Promise(resolve => canvas.toBlob(resolve))
+        await page.render({ canvasContext, viewport: small }).promise
+        return new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.85))
     }
     const src = URL.createObjectURL(new Blob([`
         <!DOCTYPE html>
@@ -133,6 +136,10 @@ const renderPage = async (page, getImageBlob) => {
         html, body {
             margin: 0;
             padding: 0;
+        }
+        /* Readahead patch: the reader zooms pages itself; the browser only pans, so it never waits on a listener. */
+        html {
+            touch-action: pan-x pan-y;
         }
         /*
         https://github.com/mozilla/pdf.js/commit/bd05b255fabfc313b194bfe9a17ccded4d90fb5a

@@ -1,5 +1,11 @@
 <script lang="ts">
   import { updater, installUpdate, dismissUpdate } from './updater.svelte'
+  import { updateNotes } from './changelog'
+  import WhatsNewDialog from './WhatsNewDialog.svelte'
+
+  // What the update brings (the notes of every version since this one), in a dialog.
+  const notes = $derived(updater.available ? updateNotes(updater.available) : [])
+  let showNotes = $state(false)
 
   const visible = $derived(Boolean(updater.available && !updater.dismissed))
   const actionLabel = $derived(
@@ -19,6 +25,9 @@
       Readahead <strong>v{updater.available.version}</strong> is available
     </span>
     <div class="actions">
+      {#if notes.length}
+        <button onclick={() => (showNotes = true)}>What's new</button>
+      {/if}
       <button class="primary" onclick={installUpdate} disabled={updater.installing}>
         {actionLabel}
       </button>
@@ -27,6 +36,14 @@
       </button>
     </div>
   </div>
+  {#if showNotes}
+    <WhatsNewDialog
+      title="Readahead {updater.available.version} is available"
+      releases={notes}
+      onClose={() => (showNotes = false)}
+      action={{ label: actionLabel, run: installUpdate, disabled: updater.installing }}
+    />
+  {/if}
 {/if}
 
 <style>

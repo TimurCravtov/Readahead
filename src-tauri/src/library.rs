@@ -8,15 +8,18 @@
 //! A book's id is the SHA-256 of its bytes, so importing the same file twice
 //! finds the existing entry instead of duplicating it.
 
+use crate::organize::{self, Tree};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::{
+    borrow::Cow,
     fs,
     path::{Path, PathBuf},
     sync::Mutex,
     time::{SystemTime, UNIX_EPOCH},
 };
+use serde::Deserialize;
 use tauri::{
     ipc::{InvokeBody, Request, Response},
     State,
@@ -73,6 +76,22 @@ CREATE TABLE IF NOT EXISTS meta (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+-- How the library is organised (see organize.rs). Deleted folders and removed tags stay, marked, for syncing.
+CREATE TABLE IF NOT EXISTS folders (
+    id         TEXT PRIMARY KEY,
+    name       TEXT NOT NULL,
+    parent_id  TEXT,
+    deleted    INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS book_tags (
+    book_id    TEXT NOT NULL,
+    key        TEXT NOT NULL, -- the name in lower case
+    name       TEXT NOT NULL,
+    removed    INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (book_id, key)
+);
 ";
 
 const SUPPORTED: &[&str] = &["epub", "mobi", "azw3", "azw", "fb2", "fbz", "cbz", "pdf", "txt", "md", "markdown"];
@@ -103,6 +122,9 @@ pub struct Book {
     sync_enabled: bool,
     /// When the book was last confirmed to be in the sync store; none if not yet.
     synced_at: Option<i64>,
+    /// The folder the book is in; none at the top level.
+    folder_id: Option<String>,
+    tags: Vec<String>,
 }
 
 /// A highlighted passage. `cfi` is foliate's address of the selected range.
@@ -183,6 +205,18 @@ pub(crate) fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
+/// An error with the errors under it ("error sending request: connect error: dns error: ..."): the top message alone often hides the reason.
+pub(crate) fn chain(e: &dyn std::error::Error) -> String {
+    let mut text = e.to_string();
+    let mut source = e.source();
+    while let Some(inner) = source {
+        text.push_str(": ");
+        text.push_str(&inner.to_string());
+        source = inner.source();
+    }
+    text
+}
+
 impl Library {
     pub fn open(root: PathBuf) -> Result<Self, Box<dyn std::error::Error>> {
         fs::create_dir_all(root.join("books"))?;
@@ -200,12 +234,29 @@ impl Library {
         add_column(&db, "books", "sync_enabled", "INTEGER NOT NULL DEFAULT 1");
         add_column(&db, "books", "synced_at", "INTEGER");
         add_column(&db, "books", "sync_since", "INTEGER");
+        // The book's folder, and when it was last moved (0: never).
+        add_column(&db, "books", "folder_id", "TEXT");
+        add_column(&db, "books", "folder_at", "INTEGER NOT NULL DEFAULT 0");
         add_column(&db, "bookmarks", "updated_at", "INTEGER NOT NULL DEFAULT 0");
         Ok(Self { db: Mutex::new(db), root })
     }
 
     pub(crate) fn book_file(&self, id: &str, format: &str) -> PathBuf {
         self.root.join("books").join(format!("{id}.{format}"))
+    }
+
+    /** A copy of a book's file in `dir`, named after the book rather than its id. */
+    fn copy_for_sharing(&self, id: &str, dir: &Path) -> Result<PathBuf, String> {
+        let (title, format): (String, String) = self
+            .db
+            .lock()
+            .map_err(err)?
+            .query_row("SELECT title, format FROM books WHERE id = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?)))
+            .map_err(err)?;
+        fs::create_dir_all(dir).map_err(err)?;
+        let to = dir.join(format!("{}.{format}", safe_file_name(&title)));
+        fs::copy(self.book_file(id, &format), &to).map_err(err)?;
+        Ok(to)
     }
 
     fn row_to_book(&self, row: &Row) -> rusqlite::Result<Book> {
@@ -224,12 +275,19 @@ impl Library {
             total_pages: row.get("total_pages")?,
             sync_enabled: row.get::<_, i64>("sync_enabled")? != 0,
             synced_at: row.get("synced_at")?,
+            folder_id: row.get("folder_id")?,
+            tags: Vec::new(),
         })
     }
 
     fn get(&self, db: &Connection, id: &str) -> rusqlite::Result<Option<Book>> {
-        db.query_row("SELECT * FROM books WHERE id = ?1", [id], |r| self.row_to_book(r))
-            .optional()
+        let mut book = db
+            .query_row("SELECT * FROM books WHERE id = ?1", [id], |r| self.row_to_book(r))
+            .optional()?;
+        if let Some(book) = &mut book {
+            organise(db, std::slice::from_mut(book))?;
+        }
+        Ok(book)
     }
 
     fn format_of(&self, id: &str) -> Result<String, String> {
@@ -239,6 +297,17 @@ impl Library {
             .map_err(err)?
             .ok_or_else(|| format!("No book with id {id}"))
     }
+}
+
+/// Fill in each book's tags, and replace a folder that is gone by the one that took its contents.
+fn organise(db: &Connection, books: &mut [Book]) -> rusqlite::Result<()> {
+    let tree = Tree::load(db)?;
+    let mut tags = organize::all_tags(db)?;
+    for book in books {
+        book.folder_id = tree.resolve(book.folder_id.as_deref());
+        book.tags = tags.remove(&book.id).unwrap_or_default();
+    }
+    Ok(())
 }
 
 /// Copy a book file into the library and add it to the catalogue.
@@ -256,33 +325,48 @@ pub async fn import_book(lib: State<'_, Library>, path: String) -> Result<Import
     let title = src
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "Untitled".into());
+        .unwrap_or_else(|| UNTITLED.into());
     lib.add_book(&bytes, &format, &title)
 }
 
 /// Import a book from a content:// link, as Android's file picker hands out (only the system
-/// can open those; the fs plugin does it from here). The format comes from the file name if it
-/// has a known extension, otherwise from the content itself.
+/// can open those; the fs plugin does it from here). `name` is the file's name as Android gives
+/// it; without one it comes from the link. The format comes from the name if it has a known
+/// extension, otherwise from the content itself.
 #[tauri::command]
-pub async fn import_book_uri(app: tauri::AppHandle, lib: State<'_, Library>, uri: String) -> Result<ImportResult, String> {
+pub async fn import_book_uri(
+    app: tauri::AppHandle,
+    lib: State<'_, Library>,
+    uri: String,
+    name: Option<String>,
+) -> Result<ImportResult, String> {
     use tauri_plugin_fs::{FilePath, FsExt};
     let path: FilePath = uri.parse().map_err(|_| format!("Bad file link: {uri}"))?;
     let bytes = app.fs().read(path).map_err(|e| format!("Could not read the file: {e}"))?;
-    // The link ends in the file name, or in an id like primary%3ADownload%2Fbook.epub or document/1234.
-    let name = percent_decode(&uri);
-    let name = name.rsplit(['/', '\\', ':']).next().unwrap_or("").to_string();
-    let (stem, ext) = match name.rsplit_once('.') {
-        Some((stem, ext)) => (stem.to_string(), ext.to_lowercase()),
-        None => (name.clone(), String::new()),
-    };
+    let (title, ext) = name_parts(name.as_deref().filter(|n| !n.trim().is_empty()).unwrap_or(&uri));
     let format = if SUPPORTED.contains(&ext.as_str()) {
         ext
     } else {
         sniff_format(&bytes).ok_or("That does not look like a supported book")?.to_string()
     };
-    let title = if stem.trim().is_empty() || stem.chars().all(|c| c.is_ascii_digit()) { "Untitled".to_string() } else { stem };
     lib.add_book(&bytes, &format, &title)
 }
+
+/// A book's title and lower-case extension from its file name, or from a content:// link, which ends in the name or
+/// in an id like primary%3ADownload%2Fbook.epub or document/1234. An id says nothing: that is "Untitled".
+fn name_parts(name: &str) -> (String, String) {
+    let name = percent_decode(name);
+    let name = name.rsplit(['/', '\\', ':']).next().unwrap_or("").trim();
+    let (stem, ext) = match name.rsplit_once('.') {
+        Some((stem, ext)) if !ext.contains(' ') => (stem.trim(), ext.to_lowercase()),
+        _ => (name, String::new()),
+    };
+    let title = if stem.is_empty() || stem.chars().all(|c| c.is_ascii_digit()) { UNTITLED.to_string() } else { stem.to_string() };
+    (title, ext)
+}
+
+/// The title of a book whose name nothing told.
+const UNTITLED: &str = "Untitled";
 
 /// Undo percent-encoding (`%20` and so on) in a header value.
 fn percent_decode(s: &str) -> String {
@@ -332,6 +416,12 @@ impl Library {
         {
             let db = self.db.lock().map_err(err)?;
             if let Some(book) = self.get(&db, &id).map_err(err)? {
+                // Imported again with a name where it had none (Android used to lose them): take the name.
+                if book.title == UNTITLED && title != UNTITLED {
+                    db.execute("UPDATE books SET title = ?2 WHERE id = ?1", params![id, title]).map_err(err)?;
+                    let book = self.get(&db, &id).map_err(err)?.ok_or("Import failed")?;
+                    return Ok(ImportResult { book, is_new: false });
+                }
                 return Ok(ImportResult { book, is_new: false });
             }
         }
@@ -357,11 +447,12 @@ pub async fn list_books(lib: State<'_, Library>) -> Result<Vec<Book>, String> {
     let mut stmt = db
         .prepare("SELECT * FROM books ORDER BY COALESCE(last_read_at, added_at) DESC")
         .map_err(err)?;
-    let books = stmt
+    let mut books = stmt
         .query_map([], |r| lib.row_to_book(r))
         .map_err(err)?
         .collect::<rusqlite::Result<Vec<_>>>()
         .map_err(err)?;
+    organise(&db, &mut books).map_err(err)?;
     Ok(books)
 }
 
@@ -392,11 +483,35 @@ pub async fn set_book_meta(
 
 /// Store a cover image. Raw body = image bytes; headers carry the book id
 /// and the image MIME type.
+/// A title as a file name: without the characters file systems refuse, and short enough for them.
+fn safe_file_name(title: &str) -> String {
+    let clean: String = title.chars().map(|c| if c.is_control() || r#"/\:*?"<>|"#.contains(c) { ' ' } else { c }).collect();
+    let short: String = clean.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
+    let name = short.trim_matches(|c| c == '.' || c == ' ');
+    if name.is_empty() { "book".into() } else { name.into() }
+}
+
+/// For the phone's share sheet, which takes files from the app's cache only. Returns the copy's path.
+#[tauri::command]
+pub async fn share_copy(app: tauri::AppHandle, lib: State<'_, Library>, id: String) -> Result<String, String> {
+    use tauri::Manager;
+    let dir = app.path().app_cache_dir().map_err(err)?.join("share");
+    // Only the latest one is kept.
+    let _ = fs::remove_dir_all(&dir);
+    Ok(lib.copy_for_sharing(&id, &dir)?.to_string_lossy().into_owned())
+}
+
+/// The bytes of a binary request. Android's webview cannot send them raw: there they arrive as a JSON list of numbers.
+fn body_bytes(body: &InvokeBody) -> Result<Cow<'_, [u8]>, String> {
+    match body {
+        InvokeBody::Raw(bytes) => Ok(Cow::Borrowed(bytes)),
+        InvokeBody::Json(list) => Vec::<u8>::deserialize(list).map(Cow::Owned).map_err(|_| "Expected image bytes".into()),
+    }
+}
+
 #[tauri::command]
 pub async fn save_cover(lib: State<'_, Library>, request: Request<'_>) -> Result<String, String> {
-    let InvokeBody::Raw(bytes) = request.body() else {
-        return Err("Expected raw image bytes".into());
-    };
+    let bytes = body_bytes(request.body())?;
     let header = |name: &str| {
         request
             .headers()
@@ -694,6 +809,7 @@ impl Library {
                 .flatten();
             db.execute("DELETE FROM highlights WHERE book_id = ?1", [id]).map_err(err)?;
             db.execute("DELETE FROM bookmarks WHERE book_id = ?1", [id]).map_err(err)?;
+            db.execute("DELETE FROM book_tags WHERE book_id = ?1", [id]).map_err(err)?;
             db.execute("DELETE FROM tombstones WHERE book_id = ?1", [id]).map_err(err)?;
             db.execute("DELETE FROM books WHERE id = ?1", [id]).map_err(err)?;
             match why {
@@ -736,6 +852,60 @@ mod tests {
         assert_eq!(sniff_format(b"Just some words."), Some("txt"));
         assert_eq!(sniff_format(&[0, 1, 2, 0, 9]), None);
         assert_eq!(sniff_format(b""), None);
+    }
+
+    #[test]
+    fn names_come_from_the_file_name_or_the_link() {
+        let parts = |s: &str| {
+            let (t, e) = name_parts(s);
+            (t, e)
+        };
+        assert_eq!(parts("Dune.pdf"), ("Dune".into(), "pdf".into()));
+        assert_eq!(parts("My Book (draft).EPUB"), ("My Book (draft)".into(), "epub".into()));
+        assert_eq!(parts("content://com.android.providers.downloads.documents/document/1234"), ("Untitled".into(), "".into()));
+        assert_eq!(
+            parts("content://com.android.externalstorage.documents/document/primary%3ADownload%2FSolaris.pdf"),
+            ("Solaris".into(), "pdf".into())
+        );
+        assert_eq!(parts("Notes. Chapter one"), ("Notes. Chapter one".into(), "".into()));
+    }
+
+    #[test]
+    fn importing_again_names_a_book_that_had_no_name() {
+        let root = std::env::temp_dir().join(format!("readahead-name-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let lib = Library::open(root).unwrap();
+        let first = lib.add_book(b"%PDF-1.7 same bytes", "pdf", UNTITLED).unwrap();
+        assert_eq!(first.book.title, "Untitled");
+        let again = lib.add_book(b"%PDF-1.7 same bytes", "pdf", "Solaris").unwrap();
+        assert!(!again.is_new);
+        assert_eq!(again.book.title, "Solaris");
+        // A name it has already is kept.
+        assert_eq!(lib.add_book(b"%PDF-1.7 same bytes", "pdf", "Other").unwrap().book.title, "Solaris");
+    }
+
+    #[test]
+    fn a_book_is_shared_under_its_title() {
+        assert_eq!(safe_file_name("Dune: Part 1/2?"), "Dune Part 1 2");
+        assert_eq!(safe_file_name("../.."), "book");
+        assert_eq!(safe_file_name(&"Ж".repeat(200)).chars().count(), 80);
+        let root = std::env::temp_dir().join(format!("readahead-share-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let lib = Library::open(root.clone()).unwrap();
+        let book = lib.add_book(b"%PDF-1.7 to share", "pdf", "Solaris").unwrap().book;
+        let copy = lib.copy_for_sharing(&book.id, &root.join("share")).unwrap();
+        assert_eq!(copy.file_name().unwrap(), "Solaris.pdf");
+        assert_eq!(std::fs::read(copy).unwrap(), b"%PDF-1.7 to share");
+    }
+
+    #[test]
+    fn binary_requests_are_read_raw_or_as_android_sends_them() {
+        let raw = InvokeBody::Raw(vec![255, 216, 0]);
+        assert_eq!(body_bytes(&raw).unwrap().as_ref(), [255, 216, 0]);
+        let list = InvokeBody::Json(serde_json::json!([255, 216, 0]));
+        assert_eq!(body_bytes(&list).unwrap().as_ref(), [255, 216, 0]);
+        assert!(body_bytes(&InvokeBody::Json(serde_json::json!({ "no": 1 }))).is_err());
+        assert!(body_bytes(&InvokeBody::Json(serde_json::json!([256]))).is_err());
     }
 
     #[test]

@@ -1,5 +1,7 @@
 <script lang="ts" module>
   // Rounded, 1.5px-stroke line icons on a 24px grid (round caps and joins).
+  // The cloud the sync icons share.
+  const CLOUD = '<path d="M7 19a4.5 4.5 0 0 1-.5-8.97 6 6 0 0 1 11.5 1.2A3.9 3.9 0 0 1 17 19z"/>'
   const paths = {
     minimize: '<path d="M6 12h12"/>',
     maximize: '<rect x="6" y="6" width="12" height="12" rx="3"/>',
@@ -24,6 +26,7 @@
     redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
     marker: '<path d="M14.5 4.5l5 5-9 9H5.5v-5z"/><path d="M4 21h9"/>',
     underline: '<path d="M7 4.5v7a5 5 0 0 0 10 0v-7"/><path d="M5 20h14"/>',
+    share: '<circle cx="6" cy="12" r="2.4"/><circle cx="17.5" cy="6" r="2.4"/><circle cx="17.5" cy="18" r="2.4"/><path d="M8.2 10.9l7.1-3.7M8.2 13.1l7.1 3.7"/>',
     copy: '<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 9V6.5a2 2 0 0 0-2-2H6.5a2 2 0 0 0-2 2V13a2 2 0 0 0 2 2H9"/>',
     bookmark: '<path d="M7.5 4.5h9a1.5 1.5 0 0 1 1.5 1.5v14l-6-4.2L6 20V6a1.5 1.5 0 0 1 1.5-1.5z"/>',
     notes: '<path d="M5 7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v8.5L14.5 20H8a3 3 0 0 1-3-3z"/><path d="M14.5 20v-2.5a2 2 0 0 1 2-2H19"/><path d="M9 9h6M9 12.5h3.5"/>',
@@ -31,13 +34,21 @@
     exitFullscreen: '<path d="M9 4v3a2 2 0 0 1-2 2H4M20 9h-3a2 2 0 0 1-2-2V4M15 20v-3a2 2 0 0 1 2-2h3M4 15h3a2 2 0 0 1 2 2v3"/>',
     pencil: '<path d="M4.5 19.5l1-4.5L16 4.5a2.1 2.1 0 0 1 3 3L8.5 18z"/><path d="M14 6.5l3 3"/>',
     toc: '<path d="M9.5 6h10.5M9.5 12h10.5M9.5 18h10.5"/><circle cx="4.7" cy="6" r="0.9"/><circle cx="4.7" cy="12" r="0.9"/><circle cx="4.7" cy="18" r="0.9"/>',
+    external: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v3.5a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 4 17.5v-9A2.5 2.5 0 0 1 6.5 6H10"/>',
+    info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><path d="M12 8h.01"/>',
+    gear: '<path d="M10.69 4.92L10.94 2.66L13.06 2.66L13.31 4.92L16.08 6.07L17.85 4.64L19.36 6.15L17.93 7.92L19.08 10.69L21.34 10.94L21.34 13.06L19.08 13.31L17.93 16.08L19.36 17.85L17.85 19.36L16.08 17.93L13.31 19.08L13.06 21.34L10.94 21.34L10.69 19.08L7.92 17.93L6.15 19.36L4.64 17.85L6.07 16.08L4.92 13.31L2.66 13.06L2.66 10.94L4.92 10.69L6.07 7.92L4.64 6.15L6.15 4.64L7.92 6.07z"/><circle cx="12" cy="12" r="3"/>',
+    folder: '<path d="M4 7a2 2 0 0 1 2-2h3.5l2 2.5H18a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>',
+    folderPlus: '<path d="M4 7a2 2 0 0 1 2-2h3.5l2 2.5H18a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M12 10.5v5M9.5 13h5"/>',
+    tag: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11l8.6 8.6a1.5 1.5 0 0 1 0 2.1l-4.9 4.9a1.5 1.5 0 0 1-2.1 0L4 11z"/><circle cx="8.2" cy="8.2" r="1.1"/>',
+    pin: '<path d="M9 4.5h6M10 4.5l-.5 5L6.5 12.5v1.2h11v-1.2l-3-3-.5-5"/><path d="M12 13.7v5.8"/>',
     sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
-    cloudCheck: '<path d="M7.5 18.5h9a4 4 0 0 0 .8-7.92A5.5 5.5 0 0 0 6.7 9.6a4.5 4.5 0 0 0 .8 8.9z"/><path d="M9.6 13.8l1.9 1.9 3.4-3.6"/>',
-    cloudAlert: '<path d="M7.5 18.5h9a4 4 0 0 0 .8-7.92A5.5 5.5 0 0 0 6.7 9.6a4.5 4.5 0 0 0 .8 8.9z"/><path d="M12 11.6v2.6M12 16.3v.1"/>',
-    cloudOff: '<path d="M7.5 18.5h9a4 4 0 0 0 .8-7.92A5.5 5.5 0 0 0 6.7 9.6a4.5 4.5 0 0 0 .8 8.9z"/><path d="M4 4l16 16"/>',
-    cloudUp: '<path d="M7.5 18.5h9a4 4 0 0 0 .8-7.92A5.5 5.5 0 0 0 6.7 9.6a4.5 4.5 0 0 0 .8 8.9z"/><path d="M12 16.4v-4.6M10 13.6l2-2 2 2"/>',
-    cloudSync: '<path d="M7.5 18.5h9a4 4 0 0 0 .8-7.92A5.5 5.5 0 0 0 6.7 9.6a4.5 4.5 0 0 0 .8 8.9z"/>',
+    cloudCheck: `${CLOUD}<path d="M9.4 14.6l2.1 2.1 3.9-4.2"/>`,
+    cloudAlert: `${CLOUD}<path d="M12 12.2v3M12 17.2v.1"/>`,
+    cloudOff: `${CLOUD}<path d="M4 4l16 16"/>`,
+    cloudUp: `${CLOUD}<path d="M12 17.2v-4.6M10.2 14.2l1.8-1.8 1.8 1.8"/>`,
+    // Syncing: an arrow down and an arrow up. The two groups take turns fading (see SyncStatus).
+    cloudSync: `${CLOUD}<path class="sync-down" d="M10.2 12.7v4.4M8.7 15.6l1.5 1.5 1.5-1.5"/><path class="sync-up" d="M13.8 17.1v-4.4M12.3 14.2l1.5-1.5 1.5 1.5"/>`,
     refresh: '<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>',
     play: '<path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.8l-10-6.5A1 1 0 0 0 8 5.5z"/>',
     upload: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M5 15v2.5A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5V15"/>',

@@ -8,15 +8,27 @@
 
   let {
     title = '',
+    brand = true,
+    divider = true,
+    fullscreenButton = true,
     leading,
     actions,
+    middle,
     reveal = false,
     overlay = false,
     onleave,
   }: {
     title?: string
+    /** Show the app's logo and name at the left (a page that shows them itself turns this off). */
+    brand?: boolean
+    /** Draw a line under the bar (a page whose content starts with its own header can do without). */
+    divider?: boolean
+    /** Show the full screen button (the reader has it in its settings instead). */
+    fullscreenButton?: boolean
     leading?: Snippet
     actions?: Snippet
+    /** Fills the space between `leading` and `actions` instead of the title (phones and native title bars). */
+    middle?: Snippet
     /** In full screen: show the bar now (the reader's controls are up), whether or not the pointer is at the top. */
     reveal?: boolean
     /** Keep the bar off the page until `reveal` (a phone's reader: the bar comes up with the other controls on a tap in the middle). */
@@ -47,16 +59,20 @@
 <!-- svelte-ignore a11y_no_static_element_interactions (the handler only reports the pointer leaving) -->
 <div class="shell" class:fs={fullscreen.on && !overlay} class:overlay class:reveal onpointerleave={onleave}>
 {#if custom}
-  <div class="titlebar" class:maximized data-tauri-drag-region>
+  <div class="titlebar" class:maximized class:divider data-tauri-drag-region>
     {#if leading}<div class="leading">{@render leading()}</div>{/if}
-    <img class="logo" src={logo} alt="" data-tauri-drag-region />
-    <!-- The app name shows only where there is no book title to show instead. -->
-    {#if !title}<span class="app" data-tauri-drag-region>Readahead</span>{/if}
+    {#if brand}
+      <img class="logo" src={logo} alt="" data-tauri-drag-region />
+      <!-- The app name shows only where there is no book title to show instead. -->
+      {#if !title}<span class="app" data-tauri-drag-region>Readahead</span>{/if}
+    {/if}
     <span class="title" data-tauri-drag-region>{title}</span>
     <div class="actions">{@render actions?.()}</div>
-    <button class="ghost nav" onclick={toggleFullscreen} title={fullscreen.on ? 'Exit full screen (F11)' : 'Full screen (F11)'} aria-label="Full screen">
-      <Icon name={fullscreen.on ? 'exitFullscreen' : 'fullscreen'} />
-    </button>
+    {#if fullscreenButton}
+      <button class="ghost nav" onclick={toggleFullscreen} title={fullscreen.on ? 'Exit full screen (F11)' : 'Full screen (F11)'} aria-label="Full screen">
+        <Icon name={fullscreen.on ? 'exitFullscreen' : 'fullscreen'} />
+      </button>
+    {/if}
     <div class="controls">
       <button aria-label="Minimize" onclick={() => win.minimize()}>
         <Icon name="minimize" />
@@ -70,11 +86,15 @@
     </div>
   </div>
 {:else}
-  <div class="toolbar">
+  <div class="toolbar" class:divider>
     {#if leading}<div class="leading">{@render leading()}</div>{/if}
-    <span class="title">{title}</span>
+    {#if middle}
+      <div class="middle">{@render middle()}</div>
+    {:else}
+      <span class="title">{title}</span>
+    {/if}
     <div class="actions">{@render actions?.()}</div>
-    {#if !isMobile}
+    {#if !isMobile && fullscreenButton}
       <button class="ghost nav" onclick={toggleFullscreen} title={fullscreen.on ? 'Exit full screen (F11)' : 'Full screen (F11)'} aria-label="Full screen">
         <Icon name={fullscreen.on ? 'exitFullscreen' : 'fullscreen'} />
       </button>
@@ -110,17 +130,21 @@
     flex-shrink: 0;
     padding-left: 0.75rem;
     user-select: none;
-    border-bottom: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
   }
+  .divider { border-bottom: 1px solid color-mix(in srgb, var(--muted) 25%, transparent); }
   .toolbar { padding-right: 0.75rem; }
+  /* A field fills the space; a lone button takes only its own width, leaving the rest to `leading`. */
+  .middle { display: flex; flex: none; align-items: center; margin-left: auto; }
+  .middle:has(:global(input)) { flex: 1; min-width: 0; padding: 0 0.35rem; }
   .logo { width: 22px; height: 22px; }
   .app { font-weight: 600; font-size: 0.92rem; }
   .title { color: var(--muted); font-size: 0.92rem; }
   .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .actions, .leading { display: flex; gap: 0.25rem; }
+  /* align-items: a button shorter than the row (the outlined +) sits in the middle of it, not at the top. */
+  .actions, .leading { display: flex; align-items: center; gap: 0.25rem; }
   .titlebar :global(.ghost), .toolbar :global(.ghost) { height: 36px; font-size: 0.92rem; }
   .titlebar :global(.ghost svg), .toolbar :global(.ghost svg) { width: 20px; height: 20px; }
-  .leading { margin-left: -0.25rem; }
+  .leading { margin-left: -0.25rem; min-width: 0; }
 
   .controls { display: flex; align-self: stretch; gap: 2px; padding: 4px; }
   .controls button {

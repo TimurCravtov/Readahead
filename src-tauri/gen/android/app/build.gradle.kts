@@ -46,6 +46,11 @@ android {
     }
     buildTypes {
         getByName("debug") {
+            // `tauri android dev` installs this build. Signed with the release key (when there is one) it installs
+            // over the real app as an update, keeping its books; with the debug key Android refuses the update.
+            if (keystoreProperties.isNotEmpty()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             manifestPlaceholders["usesCleartextTraffic"] = "true"
             isDebuggable = true
             isJniDebuggable = true

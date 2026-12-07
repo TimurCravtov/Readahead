@@ -1,3 +1,9 @@
+<script lang="ts" module>
+  type Tab = 'theme' | 'text' | 'layout' | 'sync' | 'more'
+  /** The tab used last, so the panel opens where you left it. */
+  let lastTab: Tab = 'theme'
+</script>
+
 <script lang="ts">
   import {
     settings,
@@ -23,9 +29,33 @@
   import Icon, { type IconName } from './Icon.svelte'
   import SyncSection from './SyncSection.svelte'
   import UpdateSection from './UpdateSection.svelte'
+  import AboutDialog from './AboutDialog.svelte'
+  import { fullscreen, toggleFullscreen } from './fullscreen.svelte'
+  import { isMobile } from './platform'
 
   /** Fixed-layout books (comics) have no text to reflow, so only the theme applies. */
   let { fixedLayout = false, placement = 'above' }: { fixedLayout?: boolean; placement?: 'above' | 'below' } = $props()
+
+  // The settings are in tabs, in a panel of one fixed height, so the page behind it stays in view while a setting changes.
+  const TABS: { id: Tab; label: string }[] = [
+    { id: 'theme', label: 'Theme' },
+    { id: 'text', label: 'Text' },
+    { id: 'layout', label: 'Layout' },
+    { id: 'sync', label: 'Sync' },
+    { id: 'more', label: 'More' },
+  ]
+  // Syncing is about the library, not one book, so its tab is only in the library's panel.
+  const tabs = $derived(
+    TABS.filter((t) => (t.id === 'sync' ? placement === 'below' : !fixedLayout || t.id === 'theme' || t.id === 'more')),
+  )
+  let tab = $state<Tab>(lastTab)
+  let aboutOpen = $state(false)
+  const active = $derived(tabs.some((t) => t.id === tab) ? tab : 'theme')
+  $effect(() => {
+    lastTab = tab
+  })
+  /** Whether a group of settings is on show: only the chosen tab's. */
+  const show = (t: Tab) => active === t
 
   /** How a theme's swatch looks: its own colors; "System" is half light, half dark; an unmade custom theme a rainbow. */
   function swatch(id: ThemeName): string {
@@ -91,6 +121,13 @@
 {/snippet}
 
 <div class="panel" class:below={placement === 'below'} role="dialog" aria-label="Appearance">
+  <div class="tabs" role="tablist">
+    {#each tabs as t}
+      <button role="tab" aria-selected={active === t.id} class:active={active === t.id} onclick={() => (tab = t.id)}>{t.label}</button>
+    {/each}
+  </div>
+  <div class="body">
+  {#if show('theme')}
   {#if placement === 'below'}<p class="note">These apply to every book you read.</p>{/if}
   <section>
     <h3>Theme</h3>
@@ -152,8 +189,10 @@
       </label>
     </details>
   </section>
+  {/if}
 
   {#if !fixedLayout}
+    {#if show('text')}
     <section>
       <h3>Font</h3>
       <div class="fonts">
@@ -198,7 +237,30 @@
         <span class="px">{settings.fontSize} px</span>
       </div>
     </section>
+    <section>
+      <h3>Spacing</h3>
+      {@render slider('Line spacing', settings.lineHeight, LINE_HEIGHT, (n) => n.toFixed(2), (v) => updateSettings({ lineHeight: v }))}
+      {@render slider('Paragraph spacing', settings.paragraphSpacing, PARAGRAPH_SPACING, (n) => `${n.toFixed(1)} em`, (v) => updateSettings({ paragraphSpacing: v }))}
+      {@render slider('First-line indent', settings.indent, INDENT, (n) => `${n} em`, (v) => updateSettings({ indent: v }))}
+      <div class="row">
+        <div class="row-head"><span>Alignment</span></div>
+        <div class="aligns">
+          {#each ALIGNS as a}
+            <button
+              class="align"
+              class:active={settings.align === a.id}
+              onclick={() => updateSettings({ align: a.id })}
+              aria-pressed={settings.align === a.id}
+            >
+              {a.label}
+            </button>
+          {/each}
+        </div>
+      </div>
+    </section>
+    {/if}
 
+    {#if show('layout')}
     <section>
       <h3>Layout</h3>
       <div class="layouts">
@@ -248,30 +310,11 @@
         <span>Large</span>
       </div>
     </section>
+    {/if}
 
-    <section>
-      <h3>Text</h3>
-      {@render slider('Line spacing', settings.lineHeight, LINE_HEIGHT, (n) => n.toFixed(2), (v) => updateSettings({ lineHeight: v }))}
-      {@render slider('Paragraph spacing', settings.paragraphSpacing, PARAGRAPH_SPACING, (n) => `${n.toFixed(1)} em`, (v) => updateSettings({ paragraphSpacing: v }))}
-      {@render slider('First-line indent', settings.indent, INDENT, (n) => `${n} em`, (v) => updateSettings({ indent: v }))}
-      <div class="row">
-        <div class="row-head"><span>Alignment</span></div>
-        <div class="aligns">
-          {#each ALIGNS as a}
-            <button
-              class="align"
-              class:active={settings.align === a.id}
-              onclick={() => updateSettings({ align: a.id })}
-              aria-pressed={settings.align === a.id}
-            >
-              {a.label}
-            </button>
-          {/each}
-        </div>
-      </div>
-    </section>
   {/if}
 
+  {#if show('more')}
   {#if placement === 'below'}
     <section>
       <h3>Library</h3>
@@ -289,6 +332,13 @@
 
   <section>
     <h3>Full screen</h3>
+    {#if !isMobile}
+      <button class="fs" onclick={toggleFullscreen}>
+        <Icon name={fullscreen.on ? 'exitFullscreen' : 'fullscreen'} size={16} />
+        {fullscreen.on ? 'Exit full screen' : 'Enter full screen'}
+        <kbd>F11</kbd>
+      </button>
+    {/if}
     <label class="switch">
       <span>Show time and battery</span>
       <input
@@ -300,10 +350,22 @@
     </label>
   </section>
 
-  <!-- Syncing is about the library, not one book, so it is only offered from the library. -->
-  {#if placement === 'below'}<SyncSection />{/if}
   <UpdateSection />
+
+  <section>
+    <h3>About</h3>
+    <button class="fs" onclick={() => (aboutOpen = true)}>
+      <Icon name="info" size={16} />
+      About Readahead
+    </button>
+  </section>
+  {/if}
+
+  {#if show('sync') && placement === 'below'}<SyncSection />{/if}
+  </div>
 </div>
+
+{#if aboutOpen}<AboutDialog onClose={() => (aboutOpen = false)} />{/if}
 
 <style>
   .switch { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; cursor: pointer; }
@@ -318,6 +380,38 @@
     color: var(--fg); font-size: 0.85rem; text-align: left;
   }
   .panel.below { bottom: auto; top: 0; max-height: calc(100vh - 100px); }
+  .body { display: flex; flex-direction: column; gap: 1rem; }
+
+  /* A panel of one fixed height (it does not grow or shrink from tab to tab) with tabs along its top;
+     only the chosen tab's settings scroll inside it. */
+  .panel { overflow: hidden; padding: 0; gap: 0; height: min(58dvh, 440px); max-height: none; }
+  .panel.below { height: min(70dvh, 520px); }
+  .panel .body { flex: 1; min-height: 0; overflow-y: auto; padding: 0.8rem 0.9rem 1rem; }
+  .tabs {
+    display: flex; flex-shrink: 0; gap: 0.1rem; padding: 0.3rem 0.5rem 0; /* the tabs share the width: no sideways scrolling */
+    border-bottom: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
+  }
+  .tabs button {
+    flex: 1 1 0; min-width: 0; padding: 0.5rem 0; border: none; border-bottom: 2px solid transparent; border-radius: 8px 8px 0 0;
+    background: transparent; color: var(--muted); font-size: 0.85rem; font-weight: 600;
+  }
+  .tabs button:hover { color: var(--fg); }
+  .tabs button.active { color: var(--accent); border-bottom-color: var(--accent); }
+  /* Fonts as wrapping chips and smaller swatches, so a tab shows more at once. */
+  .panel .fonts { flex-direction: row; flex-wrap: wrap; gap: 0.35rem; }
+  .panel .font, :global(html.mobile) .panel .font {
+    padding: 0.45rem 0.8rem; border-radius: 999px; font-size: 0.95rem; background: color-mix(in srgb, var(--fg) 6%, transparent);
+  }
+  .panel .font.active, :global(html.mobile) .panel .font.active { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .panel .swatch, :global(html.mobile) .panel .swatch { height: 40px; font-size: 1.05rem; }
+  .panel .theme, :global(html.mobile) .panel .theme { font-size: 0.78rem; }
+  .fs {
+    display: flex; align-items: center; gap: 0.5rem; width: 100%; margin-bottom: 0.6rem; padding: 0.5rem 0.7rem;
+    border-radius: 8px; font-size: 0.85rem; color: var(--fg);
+    background: color-mix(in srgb, var(--fg) 6%, transparent);
+  }
+  .fs:hover { background: color-mix(in srgb, var(--fg) 11%, transparent); color: var(--fg); }
+  .fs kbd { margin-left: auto; font: inherit; font-size: 0.72rem; color: var(--muted); }
   .note { margin: 0; color: var(--muted); font-size: 0.78rem; }
   h3 { margin: 0 0 0.5rem; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
   button { border: 1px solid transparent; }
@@ -412,4 +506,9 @@
   :global(html.mobile) .align { padding: 0.8rem 0; font-size: 1rem; }
   :global(html.mobile) .layout { padding: 0.8rem 0.2rem; font-size: 0.95rem; }
   :global(html.mobile) .switch input { width: 3.2rem; height: 1.8rem; }
+  /* Phones: shorter than the full sheet, so the page above it can be seen. */
+  :global(html.mobile) .panel { padding: 0; gap: 0; height: min(46dvh, 380px); max-height: none; font-size: 1rem; }
+  :global(html.mobile) .panel.below { height: min(70dvh, 560px); }
+  :global(html.mobile) .panel .body { gap: 1.2rem; padding: 0.9rem 1rem 1.2rem; }
+  :global(html.mobile) .tabs button { padding: 0.55rem 0; font-size: 0.95rem; }
 </style>

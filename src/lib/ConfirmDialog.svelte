@@ -47,11 +47,11 @@
 
 <style>
   .backdrop {
-    position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 1rem;
+    position: fixed; inset: 0; z-index: 100; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; padding: 1rem;
     background: rgb(0 0 0 / 0.45); backdrop-filter: blur(2px); animation: fade 120ms ease-out;
   }
   .dialog {
-    width: min(100%, 380px); padding: 1.2rem 1.2rem 1rem; border-radius: 16px; color: var(--fg);
+    width: 100%; max-width: 380px; padding: 1.2rem 1.2rem 1rem; border-radius: 16px; color: var(--fg);
     background: color-mix(in srgb, var(--fg) 5%, var(--bg));
     border: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
     box-shadow: 0 20px 60px rgb(0 0 0 / 0.35); animation: pop 140ms ease-out;
@@ -65,7 +65,7 @@
   .confirm:hover { filter: brightness(1.08); color: #fff; border-color: transparent; }
   .confirm:not(.danger):hover { color: var(--bg); }
 
-  :global(html.mobile) .dialog { width: min(100%, 440px); }
+  :global(html.mobile) .dialog { max-width: 440px; }
   :global(html.mobile) button { min-height: 46px; font-size: 1rem; }
 
   @keyframes fade { from { opacity: 0; } }

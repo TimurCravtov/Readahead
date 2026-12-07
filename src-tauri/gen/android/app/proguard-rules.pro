@@ -19,3 +19,8 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# The app's JavaScript bridges (MainActivity.kt): the webview finds their methods by name.
+-keepclassmembers class dev.readahead.app.Browser, dev.readahead.app.Files, dev.readahead.app.Share {
+    @android.webkit.JavascriptInterface public *;
+}

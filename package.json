@@ -1,7 +1,7 @@
 {
   "name": "readahead",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,7 +9,8 @@
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "tauri": "tauri",
     "icon": "node scripts/set-icon.mjs icon.svg",
-    "icon:bw": "node scripts/set-icon.mjs icon-bw.svg"
+    "icon:bw": "node scripts/set-icon.mjs icon-bw.svg",
+    "release": "node scripts/release.mjs"
   },
   "devDependencies": {
     "@fontsource-variable/literata": "^5.3.0",

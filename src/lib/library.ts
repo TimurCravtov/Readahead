@@ -21,6 +21,9 @@ export interface Book {
   syncEnabled: boolean
   /** When the book was last confirmed to be in the sync store; null if not yet. */
   syncedAt: number | null
+  /** The folder the book is in; null at the top level. */
+  folderId: string | null
+  tags: string[]
 }
 
 export const SUPPORTED_EXTENSIONS = ['epub', 'mobi', 'azw3', 'azw', 'fb2', 'fbz', 'cbz', 'pdf', 'txt', 'md', 'markdown']
@@ -32,6 +35,20 @@ export const removeBook = (id: string, everywhere: boolean) => invoke<void>('rem
 
 /** Keep a book in sync, or keep it on this device only. */
 export const setBookSync = (id: string, enabled: boolean) => invoke<void>('set_book_sync', { id, enabled })
+
+const APP_LINK = 'https://github.com/TimurCravtov/Readahead'
+
+// Android's share sheet (MainActivity.kt); desktop has none.
+const sharer = (window as unknown as { ReadaheadShare?: { file(path: string, text: string): boolean } }).ReadaheadShare
+export const canShare = !!sharer
+
+/** Send a book to another app (a messenger): its file, and a line saying where it was read. */
+export async function shareBook(book: Book): Promise<void> {
+  const path = await invoke<string>('share_copy', { id: book.id })
+  const by = book.author ? ` by ${book.author}` : ''
+  // A shared message is plain text, so the link cannot sit behind the app's name: it goes on its own line.
+  if (!sharer?.file(path, `I read ${book.title}${by} with Readahead\n${APP_LINK}`)) throw new Error('Android refused the file')
+}
 
 async function readBookBytes(book: Book): Promise<ArrayBuffer> {
   return invoke<ArrayBuffer>('read_library_book', { id: book.id })
@@ -62,7 +79,31 @@ export const coverUrl = (book: Book) =>
  * its real title, author and cover are read afterwards by `readMetadata`.
  */
 export async function importBook(path: string): Promise<{ book: Book; isNew: boolean }> {
-  return invoke<ImportResult>(isContentUri(path) ? 'import_book_uri' : 'import_book', isContentUri(path) ? { uri: path } : { path })
+  if (!isContentUri(path)) return invoke<ImportResult>('import_book', { path })
+  // The link often does not hold the file's name (…/document/1234); Android knows it (MainActivity.kt).
+  const files = (window as unknown as { ReadaheadFiles?: { name(uri: string): string } }).ReadaheadFiles
+  let name: string | null = null
+  try {
+    name = files?.name(path) || null
+  } catch (e) {
+    console.warn('Could not get the file name', e)
+  }
+  return invoke<ImportResult>('import_book_uri', { uri: path, name })
+}
+
+/**
+ * A title from a book's own metadata, or '' when it is one that tools fill in by themselves ("Untitled", "Document1",
+ * "Microsoft Word - notes.docx"), which says less than the file name.
+ */
+export function usableTitle(title: string): string {
+  const t = title
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^Microsoft (Word|PowerPoint|Excel) - /i, '')
+    .replace(/\.(docx?|pptx?|xlsx?|odt|rtf|txt|tex|dvi|ps|pdf|indd|pages|key|html?|md)$/i, '')
+    .trim()
+  if (/^untitled\b/i.test(t) || /^(new )?(document|doc|presentation|title|no title|unknown|none|null|anonymous)[\s\d_-]*$/i.test(t)) return ''
+  return /[\p{L}\p{N}]/u.test(t) && !/^\d+$/.test(t) ? t : ''
 }
 
 /** Reading a book's metadata is given this long; a format that stalls (pdf.js in some webviews) must not hold anything up. */
@@ -74,36 +115,73 @@ const METADATA_TIMEOUT_MS = 20_000
  */
 let metadataQueue: Promise<void> = Promise.resolve()
 
+/** Books whose cover has been seen to since the app started: one that fails is not tried again until the next start. */
+const coverTried = new Set<string>()
+
 /** One book at a time: a pile of imports must not parse a pile of books at once. */
-export function readMetadata(book: Book): Promise<void> {
-  const run = metadataQueue.then(() => readMetadataNow(book))
+function queued(work: () => Promise<unknown>): Promise<void> {
+  const timeout = () =>
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('reading the book took too long')), METADATA_TIMEOUT_MS),
+    )
+  const run = metadataQueue.then(async () => {
+    try {
+      await Promise.race([work(), timeout()])
+    } catch (e) {
+      console.warn('Could not read the book', e)
+    }
+  })
   metadataQueue = run
   return run
 }
 
-async function readMetadataNow(book: Book): Promise<void> {
-  const work = async () => {
-    const file = await readBookFile(book)
-    const parsed = (file instanceof File ? await makeBook(file) : file) as unknown as ParsedBook
-    const title = formatLanguageMap(parsed.metadata?.title) || book.title
-    const author = formatContributor(parsed.metadata?.author)
-    await invoke('set_book_meta', { id: book.id, title, author })
-
-    const cover = await parsed.getCover?.()
-    if (cover && cover.size > 0) {
-      await invoke<string>('save_cover', await cover.arrayBuffer(), {
-        headers: { 'x-book-id': book.id, 'content-type': cover.type || 'image/jpeg' },
-      })
+export function readMetadata(book: Book): Promise<void> {
+  coverTried.add(book.id)
+  return queued(async () => {
+    const parsed = await parseBook(book)
+    try {
+      const title = usableTitle(formatLanguageMap(parsed.metadata?.title)) || book.title
+      const author = formatContributor(parsed.metadata?.author)
+      await invoke('set_book_meta', { id: book.id, title, author })
+      await saveCover(book, parsed)
+    } finally {
+      parsed.destroy?.()
     }
+  })
+}
+
+/**
+ * Make the covers that are missing (a PDF's is its first page). Importing does that already; this is for books it missed:
+ * added before it did, too slow to read then, or added on Android while covers could not be saved there. Text and
+ * Markdown files have none. `onCover` is called after each one.
+ */
+export function fillMissingCovers(books: Book[], onCover: () => void) {
+  for (const book of books) {
+    if (textKind(book.format) || book.coverPath || coverTried.has(book.id)) continue
+    coverTried.add(book.id)
+    queued(async () => {
+      const parsed = await parseBook(book)
+      try {
+        if (await saveCover(book, parsed)) onCover()
+      } finally {
+        parsed.destroy?.()
+      }
+    })
   }
-  const timeout = new Promise<never>((_, reject) =>
-    setTimeout(() => reject(new Error('reading the metadata took too long')), METADATA_TIMEOUT_MS),
-  )
-  try {
-    await Promise.race([work(), timeout])
-  } catch (e) {
-    console.warn('Could not read metadata', e)
-  }
+}
+
+async function parseBook(book: Book): Promise<ParsedBook> {
+  const file = await readBookFile(book)
+  return (file instanceof File ? await makeBook(file) : file) as unknown as ParsedBook
+}
+
+async function saveCover(book: Book, parsed: ParsedBook): Promise<boolean> {
+  const cover = await parsed.getCover?.()
+  if (!cover?.size) return false
+  await invoke<string>('save_cover', await cover.arrayBuffer(), {
+    headers: { 'x-book-id': book.id, 'content-type': cover.type || 'image/jpeg' },
+  })
+  return true
 }
 
 type ImportResult = { book: Book; isNew: boolean }
@@ -118,6 +196,7 @@ type LanguageMap = string | Record<string, string> | undefined
 interface ParsedBook {
   metadata?: { title?: LanguageMap; author?: Contributor | Contributor[] }
   getCover?: () => Promise<Blob | null>
+  destroy?: () => void
 }
 
 function formatLanguageMap(x: LanguageMap): string {

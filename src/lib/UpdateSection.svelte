@@ -1,6 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { updater, loadCurrentVersion, checkForUpdates, installUpdate } from './updater.svelte'
+  import { updateNotes } from './changelog'
+  import ReleaseNotesList from './ReleaseNotesList.svelte'
+
+  // What the update brings: the notes of every version since this one.
+  const notes = $derived(updater.available ? updateNotes(updater.available) : [])
 
   onMount(() => {
     loadCurrentVersion()
@@ -29,8 +34,8 @@
     <p class="line">
       <strong>v{updater.available.version}</strong> is available.
     </p>
-    {#if updater.available.notes}
-      <p class="note notes">{updater.available.notes}</p>
+    {#if notes.length}
+      <div class="notes"><ReleaseNotesList releases={notes} /></div>
     {/if}
     <div class="actions">
       <button class="primary" onclick={installUpdate} disabled={updater.installing}>
@@ -60,7 +65,10 @@
   p { margin: 0 0 0.5rem; }
   .line { font-size: 0.85rem; }
   .note { color: var(--muted); font-size: 0.78rem; line-height: 1.4; }
-  .notes { white-space: pre-line; max-height: 8rem; overflow-y: auto; }
+  .notes {
+    max-height: 14rem; overflow-y: auto; margin: 0 0 0.6rem; padding: 0.6rem 0.75rem; border-radius: 10px;
+    border: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
+  }
   .actions { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.5rem; }
   button, .btn-link {
     padding: 0.4rem 0.75rem; border-radius: 8px; font-size: 0.8rem;

@@ -1,11 +1,18 @@
 # Updates and releases
 
-Pushing a `v*.*.*` tag builds a signed Windows installer and a signed Android APK, publishes them as a
-GitHub Release and uploads a `latest.json` that the apps read to learn about new versions.
+`npm run release` puts out a new version through a pull request, and pushing its `v*.*.*` tag builds a signed Windows
+installer and a signed Android APK, publishes them as a GitHub Release and uploads a `latest.json` that the apps read
+to learn about new versions.
 
+- `scripts/release.mjs` (`npm run release`) bumps the version, moves the changelog's notes under it, opens the release
+  pull request, merges it once CI passes, pulls main, tags it and follows the Release workflow (see below).
+- `CHANGELOG.md` is what changed in each version. The app has it built in (`src/lib/changelog.ts`); the Release
+  workflow puts the notes on the release page and the newest versions' notes in `latest.json`
+  (`scripts/changelog.mjs`).
 - `.github/workflows/release.yml` builds and publishes (the Windows job creates a draft release, the Android
-  job adds the APK and the Android link to `latest.json`, the last job un-drafts it).
-- `.github/workflows/ci.yml` type-checks, builds the frontend and runs the Rust tests on every push and pull request.
+  job adds the APK, the Android link and the notes to `latest.json`, the last job un-drafts it).
+- `.github/workflows/ci.yml` type-checks, builds the frontend and runs the Rust tests on every push and pull request,
+  and approves release pull requests once that passes.
 - `.github/workflows/pages.yml` publishes `website/` to GitHub Pages.
 - `src-tauri/src/updater.rs`, `src/lib/updater.svelte.ts`, `UpdateSection.svelte` (Settings) and
   `UpdateBanner.svelte` (library) are the in-app side.
@@ -62,18 +69,50 @@ users for their own client.
 
 Settings → Pages → Source → **GitHub Actions**.
 
+### 5. Approving release pull requests
+
+Settings → Actions → General → Workflow permissions → tick **Allow GitHub Actions to create and approve pull
+requests**, so CI can approve the release pull request (you cannot approve your own). Or:
+
+```sh
+gh api -X PUT repos/TimurCravtov/Readahead/actions/permissions/workflow -f default_workflow_permissions=read -F can_approve_pull_request_reviews=true
+```
+
+Without it CI only warns and the release goes on: main has no rule that needs an approval.
+
 ---
 
 ## Cutting a release
 
-1. Bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` (keep them equal).
-2. Commit, then tag and push:
+1. Write what changed under `## Unreleased` in `CHANGELOG.md`, for the people using the app: `### New`,
+   `### Improved` and `### Fixed`, each a list. (Left empty, the release writes it from the feat, perf and fix commit
+   messages since the last tag.) It can stay uncommitted: it goes into the release commit.
+2. On an up-to-date `main`, run:
    ```sh
-   git tag v0.2.0
-   git push origin main --tags
+   npm run release              # minor if there are new features since the last tag, else patch
+   npm run release -- 1.2.0     # or patch, minor, major, or the exact version
+   npm run release -- --dry-run # only print the version and the notes
    ```
-3. Wait for the **Release** workflow. It can also be started by hand (Actions → Release → Run workflow), which uses
-   the version in `package.json` as the tag.
+   It writes the version into `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`
+   and `src-tauri/tauri.conf.json`, moves the Unreleased notes under it, commits that as `chore(release): vX.Y.Z` on
+   `release/vX.Y.Z`, pushes it and opens a pull request into main. CI checks it and approves it; the script merges it
+   (a merge commit, so local main fast-forwards to it), pulls main, deletes the branch, tags the merge `vX.Y.Z`, pushes
+   the tag and watches the **Release** workflow, then checks the release has the installer, the APK and a
+   `latest.json` with the Android link and the notes.
+3. If CI fails on the pull request, fix it on `release/vX.Y.Z`, commit, and run `npm run release` again from that
+   branch: it carries on. If the Release workflow fails, fix it, `gh run rerun <id> --failed`, then
+   `npm run release -- --check vX.Y.Z`.
+
+The Release workflow can also be started by hand (Actions → Release → Run workflow), which uses the version in
+`package.json` as the tag; `CHANGELOG.md` must have notes for it.
+
+## The changelog in the app
+
+- After an update, the app shows what changed since the version it last ran (once; `readahead:whatsNew:seen` in
+  local storage). Not on a first install.
+- An available update's banner has **What's new**, and Settings → More → Updates lists the notes: the versions in
+  `latest.json`'s notes that are newer than the app.
+- Settings → More → About Readahead → **What's new** shows every version.
 
 ## Local builds
 

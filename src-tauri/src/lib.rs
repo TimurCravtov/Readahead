@@ -1,4 +1,5 @@
 mod library;
+mod organize;
 mod sync;
 mod updater;
 
@@ -51,6 +52,7 @@ pub fn run() {
             library::read_library_book,
             library::set_book_meta,
             library::save_cover,
+            library::share_copy,
             library::save_progress,
             library::remove_book,
             library::set_book_sync,
@@ -63,6 +65,13 @@ pub fn run() {
             library::save_bookmark,
             library::delete_bookmark,
             library::rename_bookmark,
+            organize::list_folders,
+            organize::create_folder,
+            organize::rename_folder,
+            organize::move_folder,
+            organize::delete_folder,
+            organize::set_book_folder,
+            organize::set_book_tags,
             sync::sync_status,
             sync::sync_use_folder,
             sync::sync_connect_gdrive,
@@ -74,6 +83,17 @@ pub fn run() {
             updater::update_check,
             updater::update_install,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Readahead");
+        .build(tauri::generate_context!())
+        .expect("error while building Readahead")
+        .run(|_app, _event| {
+            // Phones: the Google sign-in needs to know when the app is back in front (see gdrive::IN_FRONT).
+            #[cfg(mobile)]
+            if let tauri::RunEvent::WindowEvent { event, .. } = &_event {
+                match event {
+                    tauri::WindowEvent::Suspended => sync::gdrive::set_in_front(false),
+                    tauri::WindowEvent::Resumed => sync::gdrive::set_in_front(true),
+                    _ => {}
+                }
+            }
+        });
 }

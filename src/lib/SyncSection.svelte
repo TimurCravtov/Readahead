@@ -17,7 +17,19 @@
   let clientId = $state('')
   let clientSecret = $state('')
   /** Waiting for Google in the browser. */
-  let signingIn = $state(false)
+  const signingIn = $derived(sync.signInUntil !== null)
+  /** Ticks every second while signing in, for the time left on the button ("2:41"). */
+  let now = $state(Date.now())
+  $effect(() => {
+    if (!sync.signInUntil) return
+    now = Date.now()
+    const tick = setInterval(() => (now = Date.now()), 1000)
+    return () => clearInterval(tick)
+  })
+  const timeLeft = $derived.by(() => {
+    const s = Math.max(0, Math.ceil(((sync.signInUntil ?? 0) - now) / 1000))
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+  })
 
   onMount(() => {
     loadSyncStatus().catch(() => {})
@@ -35,9 +47,7 @@
   }
 
   async function connectDrive(own: boolean) {
-    signingIn = true
     await connectGoogleDrive(own ? clientId : undefined, own ? clientSecret : undefined)
-    signingIn = false
     if (!sync.error) {
       choosing = null
       clientSecret = ''
@@ -74,7 +84,7 @@
     <input placeholder="Client secret" type="password" bind:value={clientSecret} autocomplete="off" />
     <div class="actions">
       <button class="primary" onclick={() => connectDrive(true)} disabled={sync.busy || !clientId.trim() || !clientSecret.trim()}>
-        {sync.busy ? 'Waiting for the browser…' : 'Sign in with Google'}
+        {signingIn ? `Waiting for the browser… ${timeLeft}` : 'Sign in with Google'}
       </button>
       {#if signingIn}
         <button onclick={cancelSignIn}>Cancel</button>
@@ -87,7 +97,7 @@
     <div class="actions">
       {#if st?.gdriveBuiltin}
         <button onclick={() => connectDrive(false)} disabled={sync.busy}>
-          {sync.busy ? 'Waiting for the browser…' : 'Google Drive'}
+          {signingIn ? `Waiting for the browser… ${timeLeft}` : 'Google Drive'}
         </button>
       {:else}
         <button onclick={() => (choosing = 'own')}>Google Drive</button>
@@ -99,7 +109,9 @@
       {/if}
     </div>
     {#if signingIn}
-      <p class="note wait">Finish signing in in your browser. If Google shows an error there instead, cancel here.</p>
+      <p class="note wait">
+        Finish signing in in your browser within {timeLeft}. If Google shows an error there instead, cancel here.
+      </p>
     {/if}
     {#if st?.gdriveBuiltin && !signingIn}
       <button class="link" onclick={() => (choosing = 'own')} disabled={sync.busy}>Advanced: use my own Google client</button>

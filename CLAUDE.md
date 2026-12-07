@@ -5,8 +5,10 @@ Do not commit unless asked. When asked, use conventional commits and do not appe
 
 ## Releases
 
-"Publish a new release" means: pick the next version (minor for features, patch for fixes), set it in `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and `src-tauri/tauri.conf.json`, commit it as `chore(release): vX.Y.Z`, push `main`, wait for the CI workflow to pass, create and push the `vX.Y.Z` tag, watch the Release workflow until it is green (fix and re-run on failure), then check the GitHub release has the Windows installer, the signed APK and `latest.json` (with an `android.url`). Setup, secrets and details are in `docs/updates.md`. Report the release link, and say plainly what was not verified.
+"Publish a new release" means:
 
-## Releases
+1. Make sure `## Unreleased` in `CHANGELOG.md` says what changed since the last tag, in plain words for the people using the app (`### New`, `### Improved`, `### Fixed`), and covers every feat, perf and fix commit since then (`git log vLAST..main`). The app shows these notes to users. Leaving it uncommitted is fine.
+2. Check with `npm run release -- --dry-run`, then run `npm run release` (in the background: it takes about half an hour). It picks the version (minor for features, patch for fixes; pass `patch`, `minor` or `X.Y.Z` to override), writes it into the five version files, commits `chore(release): vX.Y.Z` on `release/vX.Y.Z`, opens a pull request into main, waits for CI (which approves it), merges it, pulls main, tags and pushes `vX.Y.Z`, watches the Release workflow, and checks the release has the Windows installer, the signed APK and `latest.json` with an `android.url` and the notes.
+3. On a CI failure, fix it on the release branch, commit, and run `npm run release` again from that branch. On a Release workflow failure, fix it, re-run it, and finish with `npm run release -- --check vX.Y.Z`.
 
-"Publish a new release" means: pick the next version (minor for features, patch for fixes), set it in `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and `src-tauri/tauri.conf.json`, commit it as `chore(release): vX.Y.Z`, push `main`, wait for the CI workflow to pass, create and push the `vX.Y.Z` tag, watch the Release workflow until it is green (fix and re-run on failure), then check the GitHub release has the Windows installer, the signed APK and `latest.json` (with an `android.url`). Setup, secrets and details are in `docs/updates.md`. Report the release link, and say plainly what was not verified.
+Setup, secrets and details are in `docs/updates.md`. Report the release link, and say plainly what was not verified.

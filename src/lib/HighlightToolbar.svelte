@@ -31,12 +31,14 @@
   const GAP = 10
   const TOP_LIMIT = 48 // keep clear of the title bar
 
-  // Centered above the text; below it when there is no room above.
+  // Centered above the text; below it when there is no room above, and never off the bottom of the screen.
   const left = $derived(
     Math.max(8, Math.min(window.innerWidth - width - 8, (anchor.left + anchor.right) / 2 - width / 2)),
   )
   const top = $derived(
-    anchor.top - height - GAP >= TOP_LIMIT ? anchor.top - height - GAP : anchor.bottom + GAP,
+    anchor.top - height - GAP >= TOP_LIMIT
+      ? anchor.top - height - GAP
+      : Math.min(anchor.bottom + GAP, window.innerHeight - height - 8),
   )
 </script>
 
@@ -129,4 +131,11 @@
   }
   .color:hover { transform: scale(1.18); color: #fff; }
   .color.current { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--c); }
+
+  /* A phone gives every button 44px of height, which made these tall and the colours pill-shaped: a little larger
+     than with a mouse is enough. */
+  :global(html.mobile) button { min-height: 0; }
+  :global(html.mobile) .styles button, :global(html.mobile) .tool { width: 36px; height: 34px; }
+  :global(html.mobile) .color { width: 26px; height: 26px; }
+  :global(html.mobile) .colors { gap: 8px; }
 </style>

@@ -15,6 +15,10 @@
   }
 }
 * { box-sizing: border-box; }
+/* A tap on a phone flashes a grey rectangle over the control by default; the controls show their own pressed state. */
+* { -webkit-tap-highlight-color: transparent; }
+/* A touch also leaves a focus ring on the button that was tapped. Keyboard focus keeps its ring. */
+button:focus:not(:focus-visible), select:focus:not(:focus-visible) { outline: none; }
 html, body, #app { height: 100%; margin: 0; overflow: hidden; }
 body { background: var(--bg); color: var(--fg); }
 button {
@@ -42,4 +46,4 @@ html.mobile input[type='range']::-webkit-slider-thumb {
   background: var(--accent); border: none; box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
 }
 /* Narrow phones: the reader's Library button keeps just its arrow. */
-@media (max-width: 420px) { html.mobile .toolbar .leading button span { display: none; } }
+@media (max-width: 420px) { html.mobile .toolbar .leading > button span { display: none; } }

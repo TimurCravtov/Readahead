@@ -1,6 +1,32 @@
 const createSVGElement = tag =>
     document.createElementNS('http://www.w3.org/2000/svg', tag)
 
+// Readahead: the rectangles to paint for a range. `range.getClientRects()` on a range that covers whole paragraphs also
+// returns each paragraph's box (full width, first-line indent included), which painted the empty end of every short line.
+// Only the text is wanted, so the rectangles come from each text node's part of the range.
+const textRects = range => {
+    const root = range.commonAncestorContainer
+    if (root.nodeType === 3) return range.getClientRects()
+    const doc = root.ownerDocument
+    const rects = []
+    const walker = doc.createTreeWalker(root, 4) // 4: show text nodes only
+    let started = false
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!range.intersectsNode(node)) {
+            if (started) break // the text nodes in the range are consecutive: this is past its end
+            continue
+        }
+        started = true
+        const part = doc.createRange()
+        part.selectNodeContents(node)
+        if (node === range.startContainer) part.setStart(node, range.startOffset)
+        if (node === range.endContainer) part.setEnd(node, range.endOffset)
+        if (part.collapsed) continue
+        for (const rect of part.getClientRects()) rects.push(rect)
+    }
+    return rects.length ? rects : range.getClientRects()
+}
+
 export class Overlayer {
     #svg = createSVGElement('svg')
     #map = new Map()
@@ -17,7 +43,7 @@ export class Overlayer {
     add(key, range, draw, options) {
         if (this.#map.has(key)) this.remove(key)
         if (typeof range === 'function') range = range(this.#svg.getRootNode())
-        const rects = range.getClientRects()
+        const rects = textRects(range)
         const element = draw(rects, options)
         this.#svg.append(element)
         this.#map.set(key, { range, draw, options, element, rects })
@@ -31,7 +57,7 @@ export class Overlayer {
         for (const obj of this.#map.values()) {
             const { range, draw, options, element } = obj
             this.#svg.removeChild(element)
-            const rects = range.getClientRects()
+            const rects = textRects(range)
             const el = draw(rects, options)
             this.#svg.append(el)
             obj.element = el

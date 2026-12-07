@@ -69,11 +69,15 @@
   /** Where the pointer last was, in window coordinates. */
   let pointer = { x: 0, y: 0 }
 
+  /** How far a touch selection's handle reaches below its line. */
+  const HANDLE_DROP = 24
+
   /**
    * Where to put the toolbar: above the line the pointer was on, centred on the
    * pointer. A range's own coordinates are relative to the book's iframe, so the
    * frame's offset is added. Without a pointer (keyboard selection) it goes at
-   * the end of the selection.
+   * the end of the selection. On a phone it keeps clear of all of the selection
+   * that is on the page, so it hides none of it.
    */
   function anchorOf(doc: Document, range: Range, at?: { x: number; y: number }): Anchor | null {
     const rects = Array.from(range.getClientRects())
@@ -81,6 +85,18 @@
     const f = doc.defaultView?.frameElement?.getBoundingClientRect()
     const dx = f?.left ?? 0
     const dy = f?.top ?? 0
+    if (isMobile) {
+      // The selection may run on to other pages, which lie off this one sideways.
+      const page = view?.renderer.getBoundingClientRect()
+      const shown = rects.filter((r) => r.width > 0 && (!page || (r.left + dx >= page.left - 1 && r.right + dx <= page.right + 1)))
+      if (shown.length) {
+        const x = at?.x ?? (Math.min(...shown.map((r) => r.left)) + Math.max(...shown.map((r) => r.right))) / 2 + dx
+        const top = Math.min(...shown.map((r) => r.top)) + dy
+        // Below, it also has to clear the handle that hangs under the end of the selection.
+        const bottom = Math.max(...shown.map((r) => r.bottom)) + dy + HANDLE_DROP
+        return { left: x, right: x, top, bottom }
+      }
+    }
     const last = rects[rects.length - 1]!
     if (!at) return { left: last.right + dx, right: last.right + dx, top: last.top + dy, bottom: last.bottom + dy }
     const y = at.y - dy
@@ -212,7 +228,10 @@
   })
   const bookmarked = $derived(pageBookmarks.length > 0)
 
-  async function toggleBookmark() {
+  const toggleBookmark = () => bookmarkPage(true)
+
+  /** Bookmark this page, or remove its bookmarks. With `openList` a new one opens the list, its name ready to type over. */
+  async function bookmarkPage(openList: boolean) {
     const d = lastDetail
     if (!d) return
     if (pageBookmarks.length) {
@@ -231,10 +250,89 @@
       createdAt: Date.now(),
     }
     bookmarks = [...bookmarks, b]
-    // Open the list with the new bookmark's name ready to type over.
-    drawer = 'bookmarks'
-    renameCfi = b.cfi
+    if (openList) {
+      drawer = 'bookmarks'
+      renameCfi = b.cfi
+    }
     await saveBookmark(book.id, b)
+  }
+
+  // Pull the page down with one finger to bookmark it, or to remove its bookmark (phones; as in Readest). The page
+  // follows the finger at half speed; let go past PULL_AT to do it.
+  const PULL_AT = 64
+  const PULL_MAX = 110
+  let pull = $state(0)
+  /** The finger is on the page: no easing while the page follows it. */
+  let pulling = $state(false)
+  const pullReady = $derived(pull >= PULL_AT)
+
+  /** Whether a downward swipe may bookmark: paginated, nothing selected or zoomed, no panel open, pages side by side. */
+  function canPull(doc: Document): boolean {
+    const r = view?.renderer
+    if (!r || r.scrolled || handles || drawer || tocOpen || pageZoom != null) return false
+    if (doc.getSelection()?.isCollapsed === false || (globalThis.visualViewport?.scale ?? 1) > 1) return false
+    // In vertical writing, pages turn with a vertical swipe.
+    return !doc.body || !getComputedStyle(doc.body).writingMode.startsWith('vertical')
+  }
+
+  /**
+   * Watch a book page for a pull. It listens before the paginator, and keeps the moves of a pull from it. A fixed page
+   * (PDF) has no paginator and nothing to scroll while it fits, so there it only listens, which keeps scrolling smooth.
+   */
+  function attachPull(doc: Document, fixed: boolean) {
+    let from: { x: number; y: number } | null = null
+    let engaged = false
+    const reset = () => {
+      from = null
+      engaged = false
+      pulling = false
+    }
+    doc.addEventListener(
+      'touchstart',
+      (e) => {
+        reset()
+        const t = e.touches[0]
+        if (e.touches.length === 1 && t) from = { x: t.screenX, y: t.screenY }
+      },
+      { capture: true, passive: true },
+    )
+    doc.addEventListener(
+      'touchmove',
+      (e) => {
+        if (!from) return
+        const t = e.touches[0]
+        if (e.touches.length !== 1 || !t) {
+          pull = 0
+          return reset()
+        }
+        const dx = t.screenX - from.x
+        const dy = t.screenY - from.y
+        if (!engaged) {
+          if (Math.hypot(dx, dy) < 12) return
+          // Only a clear downward swipe; anything else (a page turn, a pinch) is left to the book.
+          if (dy < Math.abs(dx) * 1.5 || !canPull(doc)) return void (from = null)
+          engaged = true
+          pulling = true
+        }
+        if (!fixed) {
+          e.preventDefault()
+          e.stopPropagation()
+        }
+        pull = Math.min(PULL_MAX, Math.max(0, dy) / 2)
+      },
+      { capture: true, passive: fixed },
+    )
+    const release = () => {
+      const done = engaged && pullReady
+      reset()
+      pull = 0
+      if (done) bookmarkPage(false)
+    }
+    doc.addEventListener('touchend', release, { capture: true })
+    doc.addEventListener('touchcancel', () => {
+      reset()
+      pull = 0
+    }, { capture: true })
   }
 
   /** A bookmark just made, which the panel opens for naming. */
@@ -441,6 +539,8 @@
     doc: Document
     /** Where the selection began; null when the browser is handling the selection (double click, shift+click). */
     anchor: { node: Node; offset: number } | null
+    /** A finger on one of the reader's selection handles (phones), not the mouse. */
+    touch: boolean
     since: number
     turning: boolean
     timer: ReturnType<typeof setInterval>
@@ -449,10 +549,10 @@
   const DWELL = 450 // ms before the first turn
   const REPEAT = 750 // ms between further turns
 
-  function startDrag(doc: Document, anchor: { node: Node; offset: number } | null) {
+  function startDrag(doc: Document, anchor: { node: Node; offset: number } | null, touch = false) {
     endDrag()
     view?.renderer.pinScroll?.(true)
-    drag = { doc, anchor, since: 0, turning: false, timer: setInterval(dragTick, 80) }
+    drag = { doc, anchor, touch, since: 0, turning: false, timer: setInterval(dragTick, 80) }
   }
 
   /**
@@ -524,7 +624,7 @@
     if (!d?.anchor || d.turning) return
     const found = textPosition(d.doc)
     if (!found) return
-    d.doc.getSelection()?.setBaseAndExtent(d.anchor.node, d.anchor.offset, found.at.startContainer, found.at.startOffset)
+    select(d.doc, d.anchor.node, d.anchor.offset, found.at.startContainer, found.at.startOffset)
   }
 
   /** Which way the pointer is pushing, if it is at an edge: 1 forward, -1 back, 0 neither. */
@@ -535,6 +635,16 @@
     const columns = settings.layout === 'double' ? 2 : 1
     const inLast = columns === 1 || x > r.left + r.width / 2
     const inFirst = columns === 1 || x < r.left + r.width / 2
+    if (drag?.touch) {
+      // A handle pushes on when it is dragged below the last line (or the finger reaches the bottom of the screen: the
+      // handle hangs below its line, so with small margins the finger is there already) or above the first line. Not at
+      // the sides: with small margins the end of every line is at the side, and that is where Android's back gesture is.
+      const f = drag.doc.defaultView?.frameElement?.getBoundingClientRect()
+      if (!f) return 0
+      if (inLast && (y > Math.min(f.bottom, r.bottom) - 2 || finger.y > innerHeight - SCREEN_BOTTOM)) return 1
+      if (inFirst && y < Math.max(f.top, r.top)) return -1
+      return 0
+    }
     if (x > r.right - EDGE || (y > r.bottom - EDGE && inLast)) return 1
     if (x < r.left + EDGE || (y < r.top + EDGE && inFirst)) return -1
     return 0
@@ -550,7 +660,7 @@
     const dir = edgeDirection()
     const r = v.renderer
     // Only within the chapter: turning past its last page would leave the selection behind.
-    const canTurn = dir > 0 ? (r.page ?? 0) < (r.pages ?? 1) - 1 : dir < 0 ? (r.page ?? 0) > 0 : false
+    const canTurn = dir > 0 ? (r.page ?? 0) < (r.pages ?? 2) - 2 : dir < 0 ? (r.page ?? 0) > 1 : false
     if (!dir || !canTurn) {
       d.since = 0
       return
@@ -574,6 +684,145 @@
     // The page moved under a still pointer, so the browser won't move the end
     // of the selection by itself: put it where the pointer now is.
     if (drag === d) updateSelection()
+  }
+
+  // Selecting on a phone. Android's own selection handles can't be worked with: dragging one sends the page no events,
+  // and below the last line of a page Chrome picks text a page or two back and scrolls there. So the reader takes a
+  // touch selection over as soon as Android makes one (a long press): it sets the same selection again itself, which
+  // takes Android's handles away, and shows two handles of its own. Dragging one of those is the same drag as with the
+  // mouse (see startDrag): the page is held still and the selection follows the finger. Held below the last line (or
+  // above the first), the handle turns the page, and the selection carries on there.
+  type Spot = { x: number; top: number; bottom: number }
+  const ENDS = ['start', 'end'] as const
+  /** Where each end of the selection is on screen; null for an end on another page. */
+  let handles = $state<{ start: Spot | null; end: Spot | null } | null>(null)
+  /** The chapter the handles' selection is in. */
+  let handleDoc: { doc: Document; index: number } | null = null
+  /** The selection the reader set last, so one that Android makes can be told from it. */
+  let ownSelection: { a: Node; ao: number; f: Node; fo: number } | null = null
+  /** The finger during a handle drag, and how far the end of the selection is from it (the handle hangs below the line). */
+  let finger = { x: 0, y: 0 }
+  let grab = { dx: 0, dy: 0 }
+  const SCREEN_BOTTOM = 6 // px from the bottom of the screen where a finger on a handle turns the page
+  let placing = false
+
+  function select(doc: Document, a: Node, ao: number, f: Node, fo: number) {
+    ownSelection = { a, ao, f, fo }
+    doc.getSelection()?.setBaseAndExtent(a, ao, f, fo)
+  }
+
+  function isOwn(sel: Selection): boolean {
+    const o = ownSelection
+    return !!o && sel.anchorNode === o.a && sel.anchorOffset === o.ao && sel.focusNode === o.f && sel.focusOffset === o.fo
+  }
+
+  /** The box of one character of a text node, or null. */
+  function charBox(doc: Document, node: Node, offset: number): DOMRect | null {
+    if (node.nodeType !== Node.TEXT_NODE || offset < 0 || offset >= (node.nodeValue?.length ?? 0)) return null
+    const r = doc.createRange()
+    r.setStart(node, offset)
+    r.setEnd(node, offset + 1)
+    const rects = r.getClientRects()
+    return rects[rects.length - 1] ?? null
+  }
+
+  /**
+   * Put the handles at the ends of the selection. Done once for any number of calls in a row, after the code that
+   * moved the selection or the page has run but before the screen is drawn, so the handles move with the text.
+   */
+  function placeHandles() {
+    if (placing) return
+    placing = true
+    queueMicrotask(() => {
+      placing = false
+      const h = handleDoc
+      const sel = h?.doc.getSelection()
+      const f = h?.doc.defaultView?.frameElement?.getBoundingClientRect()
+      const page = view?.renderer.getBoundingClientRect()
+      if (!h || !sel || sel.isCollapsed || !sel.rangeCount || !f || !page) {
+        handles = null
+        return
+      }
+      const range = sel.getRangeAt(0)
+      const boxes = [...range.getClientRects()].filter((b) => b.width > 0 && b.height > 0)
+      // The first and last selected characters; the range's own boxes if an end is not inside text.
+      const first = charBox(h.doc, range.startContainer, range.startOffset) ?? boxes[0]
+      const last = charBox(h.doc, range.endContainer, range.endOffset - 1) ?? boxes[boxes.length - 1]
+      const spot = (x: number | undefined, box: DOMRect | undefined): Spot | null => {
+        if (x === undefined || !box) return null
+        const at = x + f.left
+        // Text on the pages either side lies off the page, sideways.
+        return at >= page.left - 1 && at <= page.right + 1 ? { x: at, top: box.top + f.top, bottom: box.bottom + f.top } : null
+      }
+      handles = { start: spot(first?.left, first), end: spot(last?.right, last) }
+    })
+  }
+
+  function dropHandles() {
+    handleDoc = null
+    handles = null
+  }
+
+  /** The selection changed in a chapter: take it over if Android made it, and move the handles. */
+  function onTouchSelection(doc: Document, index: number) {
+    if (!isMobile || view?.isFixedLayout || settings.layout === 'scroll') return
+    const sel = doc.getSelection()
+    if (!sel || sel.isCollapsed || !sel.rangeCount) {
+      if (handleDoc?.doc === doc && !drag?.touch) dropHandles()
+      return
+    }
+    handleDoc = { doc, index }
+    if (!drag && !isOwn(sel)) {
+      // Cleared and set again: two real changes, so Chrome drops its handles and its Copy/Share menu (setting the same
+      // selection again might count as no change).
+      const range = sel.getRangeAt(0).cloneRange()
+      sel.removeAllRanges()
+      select(doc, range.startContainer, range.startOffset, range.endContainer, range.endOffset)
+      offerHighlight(doc, index)
+    }
+    placeHandles()
+  }
+
+  function moveFinger(e: PointerEvent) {
+    finger = { x: e.clientX, y: e.clientY }
+    pointer = { x: e.clientX + grab.dx, y: e.clientY + grab.dy }
+  }
+
+  function grabHandle(which: 'start' | 'end', e: PointerEvent) {
+    const h = handleDoc
+    const sel = h?.doc.getSelection()
+    const spot = handles?.[which]
+    if (!h || !spot || !sel?.rangeCount) return
+    e.preventDefault()
+    e.stopPropagation()
+    ;(e.currentTarget as Element).setPointerCapture(e.pointerId)
+    // The other end stays where it is. This one follows the finger at the distance it was picked up at: on the middle
+    // of its line, just inside the selected text (a point in the right half of a letter means after it).
+    const range = sel.getRangeAt(0)
+    const anchor =
+      which === 'end'
+        ? { node: range.startContainer, offset: range.startOffset }
+        : { node: range.endContainer, offset: range.endOffset }
+    grab = { dx: spot.x + (which === 'end' ? -1 : 1) - e.clientX, dy: (spot.top + spot.bottom) / 2 - e.clientY }
+    moveFinger(e)
+    closeToolbar()
+    startDrag(h.doc, anchor, true)
+  }
+
+  function dragHandle(e: PointerEvent) {
+    if (!drag?.touch) return
+    e.stopPropagation()
+    moveFinger(e)
+    updateSelection()
+  }
+
+  function releaseHandle(e: PointerEvent) {
+    if (!drag?.touch) return
+    e.stopPropagation()
+    endDrag()
+    const h = handleDoc
+    if (h) offerHighlight(h.doc, h.index, pointer)
+    placeHandles()
   }
 
   /** Pointer position in window coordinates, whether it came from the page or its iframe. */
@@ -709,6 +958,7 @@
 
   function onResize() {
     relayout()
+    if (handles) placeHandles()
   }
 
   /** Screen counts depend on the layout: remeasure everything. */
@@ -828,8 +1078,7 @@
           preview = null
           v.style.transform = ''
           host.style.overflow = ''
-          pageZoom = null
-          v.renderer.setAttribute('zoom', 'fit-page')
+          fitPage(v)
         } else {
           await zoomText(v, DEFAULT_FONT_SIZE - settings.fontSize, centre())
         }
@@ -883,7 +1132,7 @@
   // of the distance. Once the gesture has stopped and the glide has settled, the
   // page is resized for real in one go (and pdf.js redraws it sharp), in the same
   // frame the transform is removed, so nothing visibly jumps.
-  let preview: { base: number; k: number; target: number; at: ZoomPoint; idleAt: number } | null = null
+  let preview: { base: number; k: number; target: number; at: ZoomPoint; idleAt: number; fit: number } | null = null
   let gliding = 0
   const GLIDE = 0.3 // share of the remaining distance covered per frame (~150 ms to settle)
   const SETTLE_MS = 140 // quiet time after the last gesture event before the real resize
@@ -895,13 +1144,31 @@
     return parseFloat(doc?.documentElement.style.getPropertyValue('--scale-factor') ?? '') / devicePixelRatio || 1
   }
 
+  /** The scale at which the page (or both pages of a spread) just fits the view: what no zoom shows. */
+  function fitZoom(v: FoliateView): number {
+    const r = v.renderer
+    const area = r.getBoundingClientRect()
+    let w = 0
+    let h = 0
+    for (const { doc } of r.getContents?.() ?? []) {
+      const b = doc.defaultView?.frameElement?.getBoundingClientRect()
+      if (b && b.width > 0) {
+        w += b.width
+        h = Math.max(h, b.height)
+      }
+    }
+    return w && h ? shownZoom(v) * Math.min(area.width / w, area.height / h) : 0
+  }
+
   function zoomPageSmoothly(steps: number, at: ZoomPoint) {
     const v = view
     if (!v) return
     // The point stays where the gesture started, so the picture and the real resize agree.
-    preview ??= { base: shownZoom(v), k: 1, target: 1, at, idleAt: 0 }
+    preview ??= { base: shownZoom(v), k: 1, target: 1, at, idleAt: 0, fit: fitZoom(v) }
     const p = preview
-    p.target = Math.min(6, Math.max(0.3, p.base * p.target * ZOOM_STEP ** steps)) / p.base
+    // Smaller than fitting the page shows nothing more: a pinch may go a little past it, and springs back.
+    const least = p.fit ? p.fit * 0.75 : 0.3
+    p.target = Math.min(6, Math.max(least, p.base * p.target * ZOOM_STEP ** steps)) / p.base
     p.idleAt = performance.now() + SETTLE_MS
     gliding ||= requestAnimationFrame(glide)
   }
@@ -913,11 +1180,16 @@
     if (!v?.isFixedLayout || !p) return
     const ratio = p.target / p.k
     p.k = Math.abs(ratio - 1) < 0.002 ? p.target : p.k * ratio ** GLIDE
-    if (p.k === p.target && performance.now() >= p.idleAt) {
+    const settled = p.k === p.target && performance.now() >= p.idleAt
+    if (settled && p.base * p.k < p.fit * 0.999) {
+      p.target = p.fit / p.base // zoomed out past the fit: glide back to it
+    } else if (settled) {
       preview = null
       host.style.overflow = ''
       v.style.transform = ''
-      setPageZoom(v, p.base * p.k, p.at)
+      // Back at (or within a hair of) the fit: no zoom at all, so the page fits again when the window changes.
+      if (p.base * p.k <= p.fit * 1.02) fitPage(v)
+      else setPageZoom(v, p.base * p.k, p.at)
       return
     }
     const box = host.getBoundingClientRect()
@@ -934,6 +1206,12 @@
       if (rect && rect.width > 0) return rect
     }
     return null
+  }
+
+  /** Show the page fitting the view, as when the book opens. */
+  function fitPage(v: FoliateView) {
+    pageZoom = null
+    v.renderer.setAttribute('zoom', 'fit-page')
   }
 
   /** Show the page at `zoom`, keeping the spot under `at` where it is. */
@@ -986,6 +1264,7 @@
       if (note) closeNote() // the page moved on
       closeToolbar()
       settle(detail)
+      if (handles) placeHandles()
     })
     // Foliate asks us to draw each stored highlight once its chapter is on screen.
     v.addEventListener('create-overlay', (e) => {
@@ -1030,18 +1309,33 @@
     v.addEventListener('load', (e) => {
       const { doc, index } = (e as CustomEvent<{ doc: Document; index: number }>).detail
       doc.addEventListener('keydown', onKey)
-      // Events inside the book's frame don't reach the window; its coordinates are the frame's own.
-      attachZoom(doc, zoomSteps, (x, y) => {
-        const f = doc.defaultView?.frameElement?.getBoundingClientRect()
-        return { x: x + (f?.left ?? 0), y: y + (f?.top ?? 0) }
-      })
+      // Events inside the book's frame don't reach the window; its coordinates are the frame's own. A fixed page
+      // (PDF) turns off the browser's own pinch in its CSS, so its listeners need not hold up scrolling.
+      attachZoom(
+        doc,
+        zoomSteps,
+        (x, y) => {
+          const f = doc.defaultView?.frameElement?.getBoundingClientRect()
+          return { x: x + (f?.left ?? 0), y: y + (f?.top ?? 0) }
+        },
+        { passive: v.isFixedLayout },
+      )
       doc.addEventListener('keydown', (ev) => ev.key === 'F11' && toggleFullscreen())
+      attachPull(doc, v.isFixedLayout)
       // Selecting across pages: see startDrag.
       doc.addEventListener('mousedown', (ev) => {
         if (ev.button === 0) onSelectStart(doc, ev)
       })
       doc.addEventListener('dragend', endDrag)
       doc.addEventListener('blur', endDrag)
+      // A phone: no Copy/Share menu from Android over a selection, as the highlight bar (which has Copy) stands in for it.
+      // Fixed pages (PDF) have no bar, so they keep it.
+      doc.addEventListener('contextmenu', (ev) => {
+        if (!isMobile || v.isFixedLayout) return
+        ev.preventDefault()
+        // In scroll layout the reader doesn't take the selection over (see onTouchSelection), so offer the bar here.
+        if (settings.layout === 'scroll') setTimeout(() => offerHighlight(doc, index), 0)
+      })
       // Offer to highlight when a selection is finished with the mouse or the keyboard.
       doc.addEventListener('mouseup', (ev) => {
         endDrag()
@@ -1054,7 +1348,11 @@
       })
       doc.addEventListener('selectionchange', () => {
         if (toolbar?.mode === 'new' && doc.getSelection()?.isCollapsed) closeToolbar()
+        onTouchSelection(doc, index)
       })
+      // A tap (or click) that clears a selection only clears it: by the time of its click the selection is gone already.
+      let selectedAtPress = false
+      doc.addEventListener('pointerdown', () => (selectedAtPress = doc.getSelection()?.isCollapsed === false), true)
       // Pointer events inside the iframe have iframe-relative coordinates;
       // add the frame's own offset to get window coordinates.
       const toWindow = (ev: MouseEvent): [number, number] => {
@@ -1073,7 +1371,7 @@
         // Leave links, double-clicks and text selections alone.
         if (ev.defaultPrevented || ev.detail > 1) return
         if ((ev.target as Element | null)?.closest?.('a, button, input, select, textarea, summary')) return
-        if (doc.getSelection()?.isCollapsed === false) return
+        if (selectedAtPress || doc.getSelection()?.isCollapsed === false) return
         const x = toWindow(ev)[0]
         // Foliate reports a click on a highlight in its own listener, which runs
         // just after this one: wait for it, and leave highlight clicks to the toolbar.
@@ -1083,6 +1381,8 @@
       })
     })
     await v.open(file)
+    // The selection handles follow the page while it moves (a swipe, a turn).
+    v.renderer.addEventListener('scroll', () => handles && placeHandles())
     fixedLayout = v.isFixedLayout
     toc = v.book.toc ?? null
     applySettings(settings)
@@ -1182,7 +1482,7 @@
   }}
 />
 
-<TitleBar title={book.author ? `${book.author} - ${book.title}` : book.title} reveal={controlsVisible} overlay onleave={armHide}>
+<TitleBar title={book.author ? `${book.author} - ${book.title}` : book.title} reveal={controlsVisible} overlay fullscreenButton={false} onleave={armHide}>
   {#snippet leading()}
     <button class="ghost" onclick={onBack} title="Back to library (Esc)">
       <Icon name="back" />
@@ -1247,8 +1547,17 @@
   onpointermove={(e) => onPoint(e.clientX, e.clientY)}
 >
   <!-- Clicks on the page margins reach us here; clicks on the text arrive via the iframe handler. -->
+  <!-- The running head: the chapter being read, above the page. -->
+  <header class="chapter" class:beside-clock={fullscreen.on && settings.fullscreenInfo}>{chapter}</header>
+  <div class="pull" class:ready={pullReady} class:settling={!pulling} style:height="{pull}px" aria-hidden="true">
+    <span class="pull-tag"><Icon name="bookmark" filled={bookmarked !== pullReady} size={18} /></span>
+    <span>{pullReady ? 'Release to' : 'Pull to'} {bookmarked ? 'remove the bookmark' : 'bookmark'}</span>
+  </div>
+  {#if bookmarked}<span class="ribbon" aria-label="This page is bookmarked"></span>{/if}
   <div
     class="reader"
+    class:settling={!pulling}
+    style:transform={pull ? `translateY(${pull}px)` : undefined}
     role="presentation"
     onclick={(e) => {
       if (e.target === e.currentTarget || (e.target as Element).tagName === 'FOLIATE-VIEW') onZoneClick(e.clientX)
@@ -1302,7 +1611,6 @@
     <div class="note-body" bind:this={noteHost}></div>
   </div>
   <footer class:faded={controlsVisible}>
-    <span class="chapter">{chapter}</span>
     <span class="num">{formatPage(page)}</span>
     <span class="num pct">{formatPercent(page)}</span>
   </footer>
@@ -1349,21 +1657,40 @@
       <button
         class="aa"
         class:active={settingsOpen}
-        aria-label="Appearance: theme, font and layout"
+        aria-label="Settings"
         aria-expanded={settingsOpen}
-        title="Theme, font and layout"
+        title="Settings: theme, font, layout and full screen"
         onclick={() => {
           settingsOpen = !settingsOpen
           armHide()
         }}
       >
-        <Icon name="font" size={18} />
+        <Icon name="gear" size={18} />
       </button>
       </div>
     </div>
     {#if settingsOpen}<SettingsPanel {fixedLayout} />{/if}
   </div>
 </div>
+
+<!-- A touch selection's handles (phones, see onTouchSelection). Both stay in the page while the selection is on, so a
+     dragged one keeps the finger even when the other end is on another page. -->
+{#if handles}
+  {#each ENDS as which (which)}
+    {@const spot = handles[which]}
+    <div
+      class="handle {which}"
+      style:visibility={spot ? 'visible' : 'hidden'}
+      style:left="{spot?.x ?? 0}px"
+      style:top="{spot?.bottom ?? 0}px"
+      role="presentation"
+      onpointerdown={(e) => grabHandle(which, e)}
+      onpointermove={dragHandle}
+      onpointerup={releaseHandle}
+      onpointercancel={releaseHandle}
+    ></div>
+  {/each}
+{/if}
 
 {#if toolbar}
   <HighlightToolbar
@@ -1382,11 +1709,34 @@
   /* overflow: hidden keeps the off-screen controls from making the page scrollable. */
   :global(.ghost.nav) { width: 36px; padding: 0; justify-content: center; }
   :global(.ghost.nav.on) { color: var(--accent); }
-  .stage { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; overflow: hidden; }
+  /* The chapter name above the page and the status line under it each take --footer-h, so the margin above the text and
+     below it come out equal. */
+  .stage { --footer-h: 28px; flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; overflow: hidden; }
   .reader { flex: 1; min-height: 0; position: relative; }
+  /* Padded clear of the bookmark ribbon in the corner, and of the full screen clock when that is shown. */
+  header.chapter {
+    height: var(--footer-h); line-height: var(--footer-h); flex-shrink: 0; padding: 0 2.75rem 0 1rem;
+    font-size: 0.8rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  header.chapter.beside-clock { padding-right: 9.5rem; }
   .host { position: absolute; inset: 0; }
-  footer { display: flex; align-items: center; gap: 1rem; padding: 0.3rem 1rem; font-size: 0.8rem; color: var(--muted); }
-  .chapter { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .reader.settling { transition: transform 0.2s ease-out; }
+  /* What a pull down on the page will do, in the space it opens above the page. */
+  .pull {
+    position: absolute; top: var(--footer-h); left: 0; right: 0; z-index: 2; overflow: hidden;
+    display: flex; align-items: center; justify-content: center; gap: 0.4rem;
+    color: var(--muted); font-size: 0.8rem; pointer-events: none;
+  }
+  .pull.settling { transition: height 0.2s ease-out; }
+  .pull.ready { color: var(--accent); }
+  .pull-tag { display: flex; transition: transform 0.15s; }
+  .pull.ready .pull-tag { transform: scale(1.2); }
+  /* A bookmarked page wears a ribbon in its top corner. */
+  .ribbon {
+    position: absolute; top: 0; right: 18px; z-index: 2; width: 14px; height: 24px; pointer-events: none;
+    background: var(--accent); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
+  }
+  footer { display: flex; align-items: center; justify-content: flex-end; gap: 1rem; height: var(--footer-h); flex-shrink: 0; padding: 0 1rem; font-size: 0.8rem; color: var(--muted); }
   .num { font-variant-numeric: tabular-nums; }
   .pct { min-width: 3.5em; text-align: right; }
   .error { position: absolute; top: 0.5rem; left: 1rem; right: 1rem; z-index: 5; margin: 0; color: #c0392b; }
@@ -1447,6 +1797,15 @@
   .hist :global(svg) { width: 20px; height: 20px; }
   .aa :global(svg) { width: 22px; height: 22px; }
   .aa:hover, .aa.active { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+
+  /* A selection handle: a drop hanging from the end of the selection, its point on the end. The element around it is a bigger,
+     invisible target for the finger. Below the controls bar, which covers it while it is up. */
+  .handle { position: fixed; z-index: 9; width: 44px; height: 44px; touch-action: none; -webkit-user-select: none; user-select: none; }
+  .handle.end { margin-left: -10px; }
+  .handle.start { margin-left: -34px; }
+  .handle::before { content: ''; position: absolute; top: 0; width: 22px; height: 22px; background: var(--accent); }
+  .handle.end::before { left: 10px; border-radius: 0 50% 50% 50%; }
+  .handle.start::before { right: 10px; border-radius: 50% 0 50% 50%; }
 
   /* Phones: full-width bar in two rows (the progress line on its own row, then chapter, history, page, text settings) with big buttons. */
   :global(html.mobile) .controls { padding: 0 0.6rem; }
