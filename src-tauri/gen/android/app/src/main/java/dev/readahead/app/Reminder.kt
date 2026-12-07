@@ -97,11 +97,11 @@ object Reminder {
     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
   )
 
-  /** Posts the notification now; false when Android does not let the app send any. */
+  /** Posts the notification, if Android lets the app send any. */
   @SuppressLint("MissingPermission") // areNotificationsEnabled() is that check
-  fun show(context: Context): Boolean {
+  fun show(context: Context) {
     val manager = NotificationManagerCompat.from(context)
-    if (!manager.areNotificationsEnabled()) return false
+    if (!manager.areNotificationsEnabled()) return
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       context.getSystemService(NotificationManager::class.java).createNotificationChannel(
         NotificationChannel(CHANNEL, "Reading reminder", NotificationManager.IMPORTANCE_HIGH),
@@ -124,7 +124,6 @@ object Reminder {
       .setAutoCancel(true)
       .build()
     manager.notify(1, notification)
-    return true
   }
 }
 
@@ -145,8 +144,6 @@ class Reminders(private val activity: Activity) {
   @JavascriptInterface fun say(title: String) = Reminder.say(activity, title)
 
   @JavascriptInterface fun allowed(): Boolean = NotificationManagerCompat.from(activity).areNotificationsEnabled()
-
-  @JavascriptInterface fun test(): Boolean = Reminder.show(activity)
 
   /** Android 13 and later ask before an app may send notifications. */
   @JavascriptInterface

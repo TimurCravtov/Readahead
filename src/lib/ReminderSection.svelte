@@ -4,8 +4,6 @@
 
   let reminder = $state(loadReminder())
   let allowed = $state(bridge!.allowed())
-  let tried = $state(false)
-  let sent = $state(false)
 
   // Android asks for the permission in its own dialog, and notifications can be switched off in its settings:
   // neither tells the page, so look again every second while this is on screen.
@@ -17,16 +15,7 @@
   function change(next: Partial<Reminder>) {
     reminder = { ...reminder, ...next }
     saveReminder(reminder)
-    if (next.on && !bridge!.allowed()) {
-      tried = true
-      bridge!.ask()
-    }
-  }
-
-  function test() {
-    tried = true
-    sent = bridge!.test()
-    if (!sent) bridge!.ask()
+    if (next.on && !bridge!.allowed()) bridge!.ask()
   }
 </script>
 
@@ -42,12 +31,10 @@
       <input type="time" value={reminder.time} onchange={(e) => e.currentTarget.value && change({ time: e.currentTarget.value })} />
     </label>
   {/if}
-  {#if !allowed && (reminder.on || tried)}
+  {#if !allowed && reminder.on}
     <p class="note" role="alert">Android is not letting Readahead send notifications.</p>
     <button onclick={() => bridge!.openSettings()}>Open notification settings</button>
   {/if}
-  <button onclick={test}>Send a test notification</button>
-  {#if sent && allowed}<p class="note" role="status">Sent. Look in your notifications.</p>{/if}
 </section>
 
 <style>

@@ -8,7 +8,6 @@ interface Bridge {
   allowed(): boolean
   ask(): void
   openSettings(): void
-  test(): boolean
 }
 
 /** The daily reading reminder (Reminder.kt). Only Android has it. */
