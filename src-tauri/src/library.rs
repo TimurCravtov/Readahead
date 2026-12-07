@@ -245,6 +245,20 @@ impl Library {
         self.root.join("books").join(format!("{id}.{format}"))
     }
 
+    /** A copy of a book's file in `dir`, named after the book rather than its id. */
+    fn copy_for_sharing(&self, id: &str, dir: &Path) -> Result<PathBuf, String> {
+        let (title, format): (String, String) = self
+            .db
+            .lock()
+            .map_err(err)?
+            .query_row("SELECT title, format FROM books WHERE id = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?)))
+            .map_err(err)?;
+        fs::create_dir_all(dir).map_err(err)?;
+        let to = dir.join(format!("{}.{format}", safe_file_name(&title)));
+        fs::copy(self.book_file(id, &format), &to).map_err(err)?;
+        Ok(to)
+    }
+
     fn row_to_book(&self, row: &Row) -> rusqlite::Result<Book> {
         let cover: Option<String> = row.get("cover")?;
         Ok(Book {
@@ -469,6 +483,24 @@ pub async fn set_book_meta(
 
 /// Store a cover image. Raw body = image bytes; headers carry the book id
 /// and the image MIME type.
+/// A title as a file name: without the characters file systems refuse, and short enough for them.
+fn safe_file_name(title: &str) -> String {
+    let clean: String = title.chars().map(|c| if c.is_control() || r#"/\:*?"<>|"#.contains(c) { ' ' } else { c }).collect();
+    let short: String = clean.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
+    let name = short.trim_matches(|c| c == '.' || c == ' ');
+    if name.is_empty() { "book".into() } else { name.into() }
+}
+
+/// For the phone's share sheet, which takes files from the app's cache only. Returns the copy's path.
+#[tauri::command]
+pub async fn share_copy(app: tauri::AppHandle, lib: State<'_, Library>, id: String) -> Result<String, String> {
+    use tauri::Manager;
+    let dir = app.path().app_cache_dir().map_err(err)?.join("share");
+    // Only the latest one is kept.
+    let _ = fs::remove_dir_all(&dir);
+    Ok(lib.copy_for_sharing(&id, &dir)?.to_string_lossy().into_owned())
+}
+
 /// The bytes of a binary request. Android's webview cannot send them raw: there they arrive as a JSON list of numbers.
 fn body_bytes(body: &InvokeBody) -> Result<Cow<'_, [u8]>, String> {
     match body {
@@ -850,6 +882,20 @@ mod tests {
         assert_eq!(again.book.title, "Solaris");
         // A name it has already is kept.
         assert_eq!(lib.add_book(b"%PDF-1.7 same bytes", "pdf", "Other").unwrap().book.title, "Solaris");
+    }
+
+    #[test]
+    fn a_book_is_shared_under_its_title() {
+        assert_eq!(safe_file_name("Dune: Part 1/2?"), "Dune Part 1 2");
+        assert_eq!(safe_file_name("../.."), "book");
+        assert_eq!(safe_file_name(&"Ж".repeat(200)).chars().count(), 80);
+        let root = std::env::temp_dir().join(format!("readahead-share-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let lib = Library::open(root.clone()).unwrap();
+        let book = lib.add_book(b"%PDF-1.7 to share", "pdf", "Solaris").unwrap().book;
+        let copy = lib.copy_for_sharing(&book.id, &root.join("share")).unwrap();
+        assert_eq!(copy.file_name().unwrap(), "Solaris.pdf");
+        assert_eq!(std::fs::read(copy).unwrap(), b"%PDF-1.7 to share");
     }
 
     #[test]

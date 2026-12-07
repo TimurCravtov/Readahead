@@ -7,6 +7,7 @@
     importBook,
     readMetadata,
     fillMissingCovers,
+    shareBook,
     removeBook,
     isContentUri,
     setBookSync,
@@ -234,6 +235,15 @@
     if (everywhere && syncOn) syncNow() // send the removal out now rather than at the next sync
   }
 
+  async function share(book: Book) {
+    try {
+      await shareBook(book)
+    } catch (e) {
+      console.error(e)
+      say(`Couldn't share “${book.title}”`)
+    }
+  }
+
   async function setSync(book: Book, enabled: boolean) {
     await setBookSync(book.id, enabled)
     await refresh()
@@ -354,6 +364,7 @@
       onSync={setSync}
       onMove={(book) => (dialog = { kind: 'moveBook', book })}
       onTags={(book) => (dialog = { kind: 'tags', book })}
+      onShare={share}
       onAdd={pickFiles}
     />
   {/if}

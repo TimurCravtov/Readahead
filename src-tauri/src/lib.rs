@@ -52,6 +52,7 @@ pub fn run() {
             library::read_library_book,
             library::set_book_meta,
             library::save_cover,
+            library::share_copy,
             library::save_progress,
             library::remove_book,
             library::set_book_sync,

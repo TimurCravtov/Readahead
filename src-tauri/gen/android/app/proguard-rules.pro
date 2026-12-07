@@ -21,6 +21,6 @@
 #-renamesourcefileattribute SourceFile
 
 # The app's JavaScript bridges (MainActivity.kt): the webview finds their methods by name.
--keepclassmembers class dev.readahead.app.Browser, dev.readahead.app.Files {
+-keepclassmembers class dev.readahead.app.Browser, dev.readahead.app.Files, dev.readahead.app.Share {
     @android.webkit.JavascriptInterface public *;
 }

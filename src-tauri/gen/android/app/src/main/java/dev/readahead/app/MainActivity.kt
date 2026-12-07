@@ -1,6 +1,8 @@
 package dev.readahead.app
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
@@ -8,6 +10,8 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.core.content.FileProvider
+import java.io.File
 
 class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -18,6 +22,7 @@ class MainActivity : TauriActivity() {
   override fun onWebViewCreate(webView: WebView) {
     webView.addJavascriptInterface(Browser(this), "ReadaheadBrowser")
     webView.addJavascriptInterface(Files(this), "ReadaheadFiles")
+    webView.addJavascriptInterface(Share(this), "ReadaheadShare")
   }
 
   override fun onResume() {
@@ -38,6 +43,30 @@ class Files(private val activity: Activity) {
     } catch (e: Exception) {
       ""
     }
+}
+
+/** Android's share sheet, for sending a book to a messenger: the file, with a line of text. */
+class Share(private val activity: Activity) {
+  @JavascriptInterface
+  fun file(path: String, text: String): Boolean {
+    val file = File(path).canonicalFile
+    // Only what was copied there to be shared (the library's share_copy).
+    if (!file.isFile || !file.path.startsWith(File(activity.cacheDir, "share").canonicalPath + File.separator)) return false
+    val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", file)
+    val send = Intent(Intent.ACTION_SEND).apply {
+      type = when (file.extension.lowercase()) {
+        "epub" -> "application/epub+zip"
+        "pdf" -> "application/pdf"
+        else -> "application/octet-stream"
+      }
+      putExtra(Intent.EXTRA_STREAM, uri)
+      putExtra(Intent.EXTRA_TEXT, text)
+      clipData = ClipData.newRawUri(file.name, uri)
+      addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    activity.runOnUiThread { activity.startActivity(Intent.createChooser(send, null)) }
+    return true
+  }
 }
 
 /** Opens a web page as a Custom Tab on top of the app, so the app stays alive while it is shown. */

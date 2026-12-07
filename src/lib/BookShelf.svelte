@@ -14,6 +14,7 @@
     onSync,
     onMove,
     onTags,
+    onShare,
     onAdd,
   }: {
     books: Book[]
@@ -26,6 +27,7 @@
     onSync: (b: Book, enabled: boolean) => void
     onMove: (b: Book) => void
     onTags: (b: Book) => void
+    onShare: (b: Book) => void
     onAdd: () => void
   } = $props()
 </script>
@@ -33,7 +35,7 @@
 {#if books.length || canAdd}
   <div class="books {layout}">
     {#each books as book (book.id)}
-      <BookCard {book} {layout} {syncOn} {onOpen} {onRemove} {onSync} {onMove} {onTags} />
+      <BookCard {book} {layout} {syncOn} {onOpen} {onRemove} {onSync} {onMove} {onTags} {onShare} />
     {/each}
     {#if canAdd}
       <button class="add-tile" onclick={onAdd} title="Add books" aria-label="Add books">

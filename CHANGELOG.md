@@ -11,6 +11,8 @@ each with a list.
 
 ### New
 
+- On Android, a book's menu has **Share…**: send its file to Telegram or another app, with a line about it and a link
+  to Readahead.
 - Folders for your books, inside each other up to three levels deep, and tags to filter the library by. Both sync
   between your devices.
 - Create a folder inside another from its menu.

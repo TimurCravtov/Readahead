@@ -36,6 +36,20 @@ export const removeBook = (id: string, everywhere: boolean) => invoke<void>('rem
 /** Keep a book in sync, or keep it on this device only. */
 export const setBookSync = (id: string, enabled: boolean) => invoke<void>('set_book_sync', { id, enabled })
 
+const APP_LINK = 'https://github.com/TimurCravtov/Readahead'
+
+// Android's share sheet (MainActivity.kt); desktop has none.
+const sharer = (window as unknown as { ReadaheadShare?: { file(path: string, text: string): boolean } }).ReadaheadShare
+export const canShare = !!sharer
+
+/** Send a book to another app (a messenger): its file, and a line saying where it was read. */
+export async function shareBook(book: Book): Promise<void> {
+  const path = await invoke<string>('share_copy', { id: book.id })
+  const by = book.author ? ` by ${book.author}` : ''
+  // A shared message is plain text, so the link cannot sit behind the app's name: it goes on its own line.
+  if (!sharer?.file(path, `I read ${book.title}${by} with Readahead\n${APP_LINK}`)) throw new Error('Android refused the file')
+}
+
 async function readBookBytes(book: Book): Promise<ArrayBuffer> {
   return invoke<ArrayBuffer>('read_library_book', { id: book.id })
 }

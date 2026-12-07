@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { coverUrl, type Book } from './library'
+  import { canShare, coverUrl, type Book } from './library'
   import Icon, { type IconName } from './Icon.svelte'
   import { ago } from './sync.svelte'
   import { bookMenu, menuAction as act, openMenuAtPointer, toggleMenuAtButton } from './bookMenu.svelte'
@@ -15,6 +15,7 @@
     onSync,
     onMove,
     onTags,
+    onShare,
   }: {
     book: Book
     layout?: 'grid' | 'list'
@@ -25,6 +26,7 @@
     onSync: (b: Book, enabled: boolean) => void
     onMove: (b: Book) => void
     onTags: (b: Book) => void
+    onShare: (b: Book) => void
   } = $props()
 
   const cover = $derived(coverUrl(book))
@@ -115,6 +117,11 @@
     <button role="menuitem" onclick={act(() => onTags(book))}>
       <Icon name="tag" size={14} /> Tags…
     </button>
+    {#if canShare}
+      <button role="menuitem" onclick={act(() => onShare(book))}>
+        <Icon name="share" size={14} /> Share…
+      </button>
+    {/if}
 
     {#if syncOn}
       <hr />
