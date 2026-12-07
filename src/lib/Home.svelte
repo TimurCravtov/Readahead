@@ -55,7 +55,7 @@
   let folders = $state<Folder[]>([])
   let pickedTags = $state<string[]>([])
   let dialog = $state<
-    | { kind: 'new' }
+    | { kind: 'new'; parent: string | null }
     | { kind: 'rename' | 'moveFolder'; folder: Folder }
     | { kind: 'moveBook' | 'tags'; book: Book }
     | null
@@ -99,6 +99,12 @@
   function goTo(id: string | null) {
     libraryNav.folder = id
     pickedTags = []
+  }
+
+  /** Make a folder and open the one it is in, so it shows. */
+  async function newFolder(name: string, parent: string | null) {
+    await saveName(createFolder(name, parent))
+    goTo(parent)
   }
 
   function say(msg: string) {
@@ -316,7 +322,7 @@
       current={libraryNav.folder}
       showFolders={!narrowed}
       onGo={goTo}
-      onNew={() => (dialog = { kind: 'new' })}
+      onNew={(parent) => (dialog = { kind: 'new', parent })}
       onRename={(folder) => (dialog = { kind: 'rename', folder })}
       onMove={(folder) => (dialog = { kind: 'moveFolder', folder })}
       onDelete={removeFolder}
@@ -337,10 +343,11 @@
 </div>
 
 {#if dialog?.kind === 'new'}
+  {@const parent = dialog.parent}
   <FolderNameDialog
     title="New folder"
     confirmLabel="Create"
-    onSave={(name) => saveName(createFolder(name, libraryNav.folder))}
+    onSave={(name) => newFolder(name, parent)}
     onCancel={() => (dialog = null)}
   />
 {:else if dialog?.kind === 'rename'}

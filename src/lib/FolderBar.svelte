@@ -22,7 +22,7 @@
     /** Hidden while searching or filtering, when the shelf lists matches from the subfolders too. */
     showFolders: boolean
     onGo: (id: string | null) => void
-    onNew: () => void
+    onNew: (parentId: string | null) => void
     onRename: (f: Folder) => void
     onMove: (f: Folder) => void
     onDelete: (f: Folder) => void
@@ -65,6 +65,12 @@
       </div>
       {#if bookMenu.id === `folder:${folder.id}`}
         <Menu>
+          <!-- These folders are one level below the path, and the deepest level holds no folders. -->
+          {#if path.length + 1 < MAX_DEPTH}
+            <button role="menuitem" onclick={menuAction(() => onNew(folder.id))}>
+              <Icon name="folderPlus" size={14} /> New folder inside
+            </button>
+          {/if}
           <button role="menuitem" onclick={menuAction(() => onRename(folder))}><Icon name="pencil" size={14} /> Rename</button>
           <button role="menuitem" onclick={menuAction(() => onMove(folder))}><Icon name="folder" size={14} /> Move to…</button>
           <hr />
@@ -76,7 +82,7 @@
     {/each}
     <!-- The path holds the folders above, so its length is the current depth. -->
     {#if path.length < MAX_DEPTH}
-      <button class="new" onclick={onNew}><Icon name="plus" size={15} /> New folder</button>
+      <button class="new" onclick={() => onNew(current)}><Icon name="plus" size={15} /> New folder</button>
     {/if}
   </div>
 {/if}
