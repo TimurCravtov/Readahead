@@ -52,7 +52,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<article class="card {layout}" oncontextmenu={(e) => openMenuAtPointer(book.id, e)}>
+<article class="card {layout}" data-book={book.id} oncontextmenu={(e) => openMenuAtPointer(book.id, e)}>
   <button class="cover" onclick={() => onOpen(book)} title="Read {book.title}">
     {#if cover}
       <img src={cover} alt="" loading="lazy" class:page={book.format === 'pdf'} />

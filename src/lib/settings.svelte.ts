@@ -47,6 +47,8 @@ export interface ReaderSettings {
   showContinue: boolean
   /** The animation when the page turns. */
   pageTurn: PageTurnName
+  /** Off: nothing in the app moves or fades (page turns included). */
+  animations: boolean
 }
 
 export const FONT_SIZE_MIN = 12
@@ -206,6 +208,8 @@ const defaults: ReaderSettings = { theme: 'system', customTheme: null, bookCss: 
   fullscreenInfo: true,
   showContinue: true,
   pageTurn: 'normal',
+  // A system set to reduce motion starts with them off.
+  animations: !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
 }
 
 function load(): ReaderSettings {
@@ -227,6 +231,7 @@ function load(): ReaderSettings {
     if (saved.highlightStyle === 'highlight' || saved.highlightStyle === 'underline') s.highlightStyle = saved.highlightStyle
     if (typeof saved.fullscreenInfo === 'boolean') s.fullscreenInfo = saved.fullscreenInfo
     if (typeof saved.showContinue === 'boolean') s.showContinue = saved.showContinue
+    if (typeof saved.animations === 'boolean') s.animations = saved.animations
     if (PAGE_TURNS.some((p) => p.id === saved.pageTurn)) s.pageTurn = saved.pageTurn!
     s.lineHeight = clampOrNull(saved.lineHeight, LINE_HEIGHT)
     s.paragraphSpacing = clampOrNull(saved.paragraphSpacing, PARAGRAPH_SPACING)
@@ -252,6 +257,7 @@ userStyle.id = 'readahead-app-css'
 export function applyTheme() {
   const root = document.documentElement
   root.dataset.theme = settings.theme
+  root.classList.toggle('no-motion', !settings.animations)
   const p = paletteOf(settings)
   for (const v of VARS) p ? root.style.setProperty(`--${v}`, p[v]) : root.style.removeProperty(`--${v}`)
   p ? root.style.setProperty('color-scheme', p.dark ? 'dark' : 'light') : root.style.removeProperty('color-scheme')

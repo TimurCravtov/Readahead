@@ -10,6 +10,7 @@
   import { bookCSS, onThemeChange } from './bookStyles'
   import { readBookFile, saveProgress, type Book } from './library'
   import { remindAbout } from './reminder'
+  import { bookShown } from './openBook'
   import TitleBar from './TitleBar.svelte'
   import Icon from './Icon.svelte'
   import ProgressBar from './ProgressBar.svelte'
@@ -976,7 +977,7 @@
     const r = view?.renderer
     if (!view || !r) return
     r.setStyles?.(bookCSS(s))
-    const ms = PAGE_TURNS.find((p) => p.id === s.pageTurn)?.ms ?? 0
+    const ms = s.animations ? (PAGE_TURNS.find((p) => p.id === s.pageTurn)?.ms ?? 0) : 0
     if (ms) {
       r.setAttribute('animated', '')
       r.setAttribute('animation-duration', String(ms))
@@ -1019,6 +1020,7 @@
       indent: settings.indent,
       align: settings.align,
       pageTurn: settings.pageTurn,
+      animations: settings.animations,
       bookCss: settings.bookCss,
     }
     untrack(() => {
@@ -1183,7 +1185,7 @@
     const p = preview
     if (!v?.isFixedLayout || !p) return
     const ratio = p.target / p.k
-    p.k = Math.abs(ratio - 1) < 0.002 ? p.target : p.k * ratio ** GLIDE
+    p.k = !settings.animations || Math.abs(ratio - 1) < 0.002 ? p.target : p.k * ratio ** GLIDE
     const settled = p.k === p.target && performance.now() >= p.idleAt
     if (settled && p.base * p.k < p.fit * 0.999) {
       p.target = p.fit / p.base // zoomed out past the fit: glide back to it
@@ -1236,7 +1238,10 @@
   onMount(() => {
     const offZoom = attachZoom(window, zoomSteps)
     const offTheme = onThemeChange(() => view?.renderer.setStyles?.(bookCSS(settings)))
-    open().catch((e) => (error = String(e)))
+    open().catch((e) => {
+      error = String(e)
+      bookShown()
+    })
     return () => {
       offZoom()
       cancelAnimationFrame(gliding)
@@ -1396,6 +1401,7 @@
     // `startAt`: a place picked elsewhere (a note in the library) wins over where the reader left off.
     const where = startAt ?? book.location
     await v.init({ lastLocation: where, showTextStart: !where })
+    bookShown() // the cover that grew over the screen can go
     // Highlights saved before positions were tracked: use where their chapter starts.
     const starts = v.getSectionFractions()
     for (const h of highlights) {

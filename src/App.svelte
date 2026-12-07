@@ -11,6 +11,7 @@
   import { takeWhatsNew, usedBefore, type ReleaseNotes } from './lib/changelog'
   import type { Book } from './lib/library'
   import { libraryNav } from './lib/libraryNav.svelte'
+  import { openWithCover } from './lib/openBook'
 
   // The book being read, or null for the library.
   let reading = $state<Book | null>(null)
@@ -60,10 +61,11 @@
     <UpdateBanner />
     <Home
       bind:page={libraryPage}
-      onOpen={(b, at) => {
-        reading = b
-        startAt = at ?? null
-      }}
+      onOpen={(b, at) =>
+        openWithCover(b.id, () => {
+          reading = b
+          startAt = at ?? null
+        })}
     />
   {/if}
   {#if whatsNew}

@@ -284,6 +284,7 @@
 
     <section>
       <h3>Page turn animation</h3>
+      {#if !settings.animations}<p class="note">All animations are off, under More.</p>{/if}
       <div class="aligns turns">
         {#each PAGE_TURNS as p}
           <button
@@ -335,6 +336,19 @@
   {/if}
 
   {#if placement === 'page' && reminders}<ReminderSection />{/if}
+
+  <section>
+    <h3>Motion</h3>
+    <label class="switch">
+      <span>Animations</span>
+      <input
+        type="checkbox"
+        role="switch"
+        checked={settings.animations}
+        onchange={(e) => updateSettings({ animations: e.currentTarget.checked })}
+      />
+    </label>
+  </section>
 
   <section>
     <h3>Full screen</h3>

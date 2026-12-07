@@ -9,7 +9,7 @@
   const label = $derived(`Continue reading ${name} (${percent}%)`)
 </script>
 
-<div class="chip">
+<div class="chip" data-book={book.id}>
   <button class="open" title={label} aria-label={label} onclick={() => onOpen(book)}>
     <span class="name">{name}</span>
     <span class="pct">{percent}%</span>

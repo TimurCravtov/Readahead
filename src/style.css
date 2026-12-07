@@ -15,6 +15,10 @@
   }
 }
 * { box-sizing: border-box; }
+/* "Animations" turned off in the settings. */
+html.no-motion *, html.no-motion *::before, html.no-motion *::after {
+  animation: none !important; transition: none !important; scroll-behavior: auto !important;
+}
 /* A tap on a phone flashes a grey rectangle over the control by default; the controls show their own pressed state. */
 * { -webkit-tap-highlight-color: transparent; }
 /* A touch also leaves a focus ring on the button that was tapped. Keyboard focus keeps its ring. */
