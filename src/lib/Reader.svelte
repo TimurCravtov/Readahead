@@ -239,6 +239,19 @@
     cornerOpen = false
   })
 
+  /** Whether the open menu follows a bookmark just made from it. */
+  let cornerFresh = $state(false)
+  $effect(() => {
+    if (!cornerOpen) cornerFresh = false
+  })
+
+  async function addFromCorner() {
+    bookmarkPage(false)
+    await tick() // the menu closes as the page becomes bookmarked; open it again after that
+    cornerFresh = true
+    cornerOpen = true
+  }
+
   function renameFromCorner() {
     cornerOpen = false
     renameCfi = pageBookmarks[0].cfi
@@ -874,11 +887,14 @@
   let headPressedAt = 0
   const TAP_MS = 400
 
-  /** A tap on the running head does what a tap in the middle of the page does (phones; a mouse only has to go there). */
-  function onHeadTap() {
-    if (!isMobile || performance.now() - headPressedAt > TAP_MS) return
+  function tapMiddle() {
     const r = stage.getBoundingClientRect()
     onZoneClick(r.left + r.width / 2)
+  }
+
+  /** A tap on the running head does what a tap in the middle of the page does (phones; a mouse only has to go there). */
+  function onHeadTap() {
+    if (isMobile && performance.now() - headPressedAt <= TAP_MS) tapMiddle()
   }
 
   /** Left quarter: previous page. Right quarter: next page. Middle: show or hide controls. */
@@ -1605,10 +1621,14 @@
     <span class="pull-tag"><Icon name="bookmark" filled={bookmarked !== pullReady} size={18} /></span>
     <span>{pullReady ? 'Release to' : 'Pull to'} {bookmarked ? 'remove the bookmark' : 'bookmark'}</span>
   </div>
-  {#if bookmarked}
+  {#if here}
     <BookmarkCorner
-      name={pageBookmarks[0].name || pageBookmarks[0].label || 'Bookmark'}
+      {bookmarked}
+      name={pageBookmarks[0]?.name || pageBookmarks[0]?.label || 'Bookmark'}
       bind:open={cornerOpen}
+      fresh={cornerFresh}
+      onAdd={addFromCorner}
+      onTap={tapMiddle}
       onRename={renameFromCorner}
       onRemove={() => bookmarkPage(false)}
     />

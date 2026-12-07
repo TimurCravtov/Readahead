@@ -11,7 +11,8 @@ each with a list.
 
 ### New
 
-- Rest the mouse on a bookmark's ribbon, or press it on a phone, to rename or remove the bookmark.
+- Rest the mouse on a page's top right corner, or hold it on a phone, to bookmark the page, or to rename or remove its bookmark.
+- An OK button when naming a bookmark, and on phones the bookmarks and notes panel leaves a third of the page in view.
 - On Android, a daily reading reminder: turn it on and pick the time in Settings → More. It names the book you are
   reading, with a cheeky line to get you back to it. On Xiaomi phones, also turn on **Autostart** for Readahead, or
   it can't reach you while the app is closed.

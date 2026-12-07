@@ -170,22 +170,28 @@
       {/if}
 
       {#if shownBookmarks.length}
-        <ul>
+        <ul class="marks">
           {#each shownBookmarks as b (b.cfi)}
             <li>
               {#if editing === b.cfi}
-                <input
-                  class="rename"
-                  aria-label="Bookmark name"
-                  bind:value={draft}
-                  use:focusSelect
-                  onblur={() => finishRename(true)}
-                  onkeydown={(e) => {
-                    e.stopPropagation()
-                    if (e.key === 'Enter') e.currentTarget.blur()
-                    else if (e.key === 'Escape') finishRename(false)
-                  }}
-                />
+                <div class="naming">
+                  <input
+                    class="rename"
+                    aria-label="Bookmark name"
+                    bind:value={draft}
+                    use:focusSelect
+                    onblur={() => finishRename(true)}
+                    onkeydown={(e) => {
+                      e.stopPropagation()
+                      if (e.key === 'Enter') e.currentTarget.blur()
+                      else if (e.key === 'Escape') finishRename(false)
+                    }}
+                  />
+                  <!-- Pressing it must not take the focus first: leaving the field saves, and the button would be gone. -->
+                  <button class="ok" aria-label="OK" title="OK (Enter)" onpointerdown={(e) => e.preventDefault()} onclick={() => finishRename(true)}>
+                    <Icon name="check" size={18} />
+                  </button>
+                </div>
               {:else}
                 <button class="item" onclick={() => onJump(b.cfi)}>
                   <span class="head">
@@ -311,8 +317,14 @@
   }
   .field:focus-within { border-color: var(--accent); }
   .field input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; color: var(--fg); font: inherit; font-size: 0.85rem; }
+  .naming { display: flex; align-items: stretch; gap: 0.35rem; }
+  .ok {
+    display: grid; place-items: center; width: 36px; flex-shrink: 0; padding: 0; border: none; border-radius: 10px;
+    background: var(--accent); color: #fff;
+  }
+  .ok:hover { background: var(--accent); color: #fff; filter: brightness(1.1); }
   .rename {
-    width: 100%; box-sizing: border-box; padding: 0.5rem 0.7rem; border-radius: 10px; font: inherit; font-size: 0.85rem; font-weight: 600;
+    flex: 1; min-width: 0; box-sizing: border-box; padding: 0.5rem 0.7rem; border-radius: 10px; font: inherit; font-size: 0.85rem; font-weight: 600;
     color: var(--fg); background: transparent; border: 1px solid var(--accent); outline: none;
   }
   .chapter { font-size: 0.75rem; color: var(--muted); }
@@ -324,14 +336,24 @@
   .empty { margin: 2rem 1rem; text-align: center; color: var(--muted); font-size: 0.85rem; line-height: 1.5; }
 
   /* Phones: nothing hides until hover, and everything is finger-sized. */
-  :global(html.mobile) .panel { width: min(92%, 440px); top: 52px; }
-  :global(html.mobile) .tabs button { padding: 0.6rem 0.9rem; font-size: 1rem; }
-  :global(html.mobile) .close { width: 44px; height: 44px; }
+  :global(html.mobile) .panel { width: min(max(67%, 260px), 440px); top: 52px; }
+  /* The three tabs and the close button share the narrower width. */
+  :global(html.mobile) header { gap: 0; padding: 0.35rem 0.25rem; }
+  :global(html.mobile) .tabs { gap: 0; }
+  :global(html.mobile) .tabs button { flex: 1 1 auto; padding: 0.6rem 0.15rem; font-size: 0.88rem; white-space: nowrap; }
+  :global(html.mobile) .close { width: 34px; height: 44px; flex-shrink: 0; }
+  :global(html.mobile) kbd { display: none; }
   :global(html.mobile) .add { padding: 0.8rem; font-size: 1rem; }
   :global(html.mobile) .field { height: 46px; }
   :global(html.mobile) .field input, :global(html.mobile) .rename { font-size: 1rem; }
-  :global(html.mobile) .item { padding: 0.8rem 5.6rem 0.8rem 0.8rem; font-size: 1rem; }
+  :global(html.mobile) .item { padding: 0.8rem 3rem 0.8rem 0.8rem; font-size: 1rem; }
+  /* A bookmark's two buttons sit beside its name only, so the text below has the full width. */
+  :global(html.mobile) .marks .item { padding-right: 0.8rem; }
+  :global(html.mobile) .marks .head { flex-direction: column; align-items: flex-start; gap: 0.1rem; padding-right: 4.4rem; min-height: 34px; }
+  :global(html.mobile) .marks .label { white-space: normal; overflow-wrap: anywhere; }
+  :global(html.mobile) .ok { width: 46px; }
   :global(html.mobile) .text { font-size: 0.9rem; }
   :global(html.mobile) .row-actions { opacity: 1; top: 0.5rem; right: 0.3rem; gap: 0; }
   :global(html.mobile) .del { width: 44px; height: 44px; }
+  :global(html.mobile) .marks .del { width: 38px; height: 38px; }
 </style>
