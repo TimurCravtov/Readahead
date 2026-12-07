@@ -145,19 +145,69 @@ export async function loadFeed(url: string): Promise<Feed> {
   return parseFeed(page.body, page.url)
 }
 
-/** The address of the results for a search of the catalog. */
-export async function searchUrl(search: NonNullable<Feed['search']>, query: string): Promise<string> {
+export type Field = 'title' | 'author' | 'translator' | 'subject' | 'language'
+
+export interface Searcher {
+  /** What can be searched by besides plain words; differs from catalog to catalog. */
+  fields: Field[]
+  /** The address of the results. */
+  url(words: string, by: Partial<Record<Field, string>>): string
+}
+
+/** The names catalogs give those fields in their search addresses. */
+const FIELDS: Record<string, Field> = { title: 'title', author: 'author', contributor: 'translator' }
+
+export async function prepareSearch(search: NonNullable<Feed['search']>): Promise<Searcher> {
+  // Project Gutenberg takes fields as prefixes among the words ("a.twain"), and the description it links to is gone.
+  if (/(^|\.)gutenberg\.org$/.test(new URL(search.base).hostname)) {
+    const prefix: Partial<Record<Field, string>> = { title: 't', author: 'a', subject: 's', language: 'l' }
+    return {
+      fields: Object.keys(prefix) as Field[],
+      url(words, by) {
+        const marked = Object.entries(by).flatMap(([field, value]) =>
+          value.split(/\s+/).filter(Boolean).map((w) => `${prefix[field as Field]}.${w}`),
+        )
+        const query = [words, ...marked].filter(Boolean).join(' ')
+        return `https://www.gutenberg.org/ebooks/search.opds/?query=${encodeURIComponent(query)}`
+      },
+    }
+  }
+
   if (search.description) {
     const page = await fetchPage(resolve(search.href, search.base))
-    const opensearch = getOpenSearch(parseXml(page.body))
-    return resolve(opensearch.search(new Map([[null, new Map([['searchTerms', query]])]])), page.url)
+    const doc = parseXml(page.body)
+    // Often a web page is listed first: take the address that answers with a feed.
+    const addresses = [...doc.getElementsByTagNameNS('*', 'Url')]
+    const feeds = addresses.filter((u) => u.getAttribute('type')?.startsWith('application/atom+xml'))
+    if (feeds.length) addresses.filter((u) => !feeds.includes(u)).forEach((u) => u.remove())
+    const opensearch = getOpenSearch(doc)
+    const params: { ns: string | null; name: string }[] = opensearch.params
+    return {
+      fields: params.flatMap((p) => FIELDS[p.name] ?? []),
+      url(words, by) {
+        const values = new Map<string | null, Map<string, string>>()
+        for (const { ns, name } of params) {
+          const value = name === 'searchTerms' ? words : by[FIELDS[name]!]
+          if (value) (values.get(ns) ?? values.set(ns, new Map()).get(ns)!).set(name, value)
+        }
+        return resolve(opensearch.search(values), page.url)
+      },
+    }
   }
-  const value = encodeURIComponent(query)
-  const filled = search.href
-    .replace(/\{\?[^}]*\}/, `?query=${value}`)
-    .replace(/\{(searchTerms|query)\??\}/g, value)
-    .replace(/\{[^}]*\}/g, '')
-  return resolve(filled, search.base)
+
+  // A template: `{searchTerms}` and `{atom:author}` (OPDS 1), or `{?query,title,author}` (OPDS 2).
+  const listed = /\{\?([^}]*)\}/.exec(search.href)
+  const names = listed ? listed[1]!.split(',') : [...search.href.matchAll(/\{(?:[^}:]*:)?([^}?]+)\??\}/g)].map((m) => m[1]!)
+  return {
+    fields: names.flatMap((n) => FIELDS[n] ?? []),
+    url(words, by) {
+      const value = (name: string) => (name === 'query' || name === 'searchTerms' ? words : (by[FIELDS[name]!] ?? ''))
+      const filled = listed
+        ? search.href.replace(listed[0], `?${new URLSearchParams(names.filter(value).map((n) => [n, value(n)]))}`)
+        : search.href.replace(/\{(?:[^}:]*:)?([^}?]+)\??\}/g, (_, name) => encodeURIComponent(value(name)))
+      return resolve(filled, search.base)
+    },
+  }
 }
 
 export const downloadBook = (file: NonNullable<CatalogBook['file']>, title: string) =>

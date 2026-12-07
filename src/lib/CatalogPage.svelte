@@ -5,7 +5,7 @@
   import Menu from './Menu.svelte'
   import { bookMenu, menuAction, openMenuAtPointer } from './bookMenu.svelte'
   import { BUILTIN, catalogs, loadCatalogs, removeCatalog, type Catalog } from './catalogs.svelte'
-  import { downloadBook, loadFeed, searchUrl, type CatalogBook, type Feed } from './opds'
+  import { downloadBook, loadFeed, prepareSearch, type CatalogBook, type Feed, type Field, type Searcher } from './opds'
   import { readMetadata, type Book } from './library'
   import { setBookFolder } from './folders'
   import { libraryNav } from './libraryNav.svelte'
@@ -26,6 +26,17 @@
   let failed = $state('')
   let attempt = $state(0)
   let query = $state('')
+  /** Searching by author, title and so on: open or not, and what the catalog allows (null: not asked yet). */
+  let advanced = $state(false)
+  let searcher = $state<Searcher | null>(null)
+  let by = $state<Partial<Record<Field, string>>>({})
+  const LABELS: Record<Field, string> = {
+    title: 'Title',
+    author: 'Author',
+    translator: 'Translator',
+    subject: 'Subject',
+    language: 'Language (en, fr, de…)',
+  }
   let more = $state(false)
   /** The dialog for a new catalog (true) or for changing one of the reader's. */
   let editing = $state<Catalog | true | null>(null)
@@ -42,6 +53,9 @@
     failed = ''
     more = false
     unfolded = null
+    advanced = false
+    searcher = null
+    by = {}
     if (!url) return
     let stale = false
     loadFeed(url).then(
@@ -53,11 +67,30 @@
 
   const go = (url: string, title: string) => catalogs.trail.push({ url, title })
 
+  async function toggleAdvanced() {
+    advanced = !advanced
+    const from = feed
+    if (!advanced || searcher || !from?.search) return
+    try {
+      const prepared = await prepareSearch(from.search)
+      if (feed === from) searcher = prepared
+    } catch (e) {
+      advanced = false
+      say(reason(e))
+    }
+  }
+
   async function search() {
     const words = query.trim()
-    if (!words || !feed?.search) return
+    const filled = Object.fromEntries(
+      Object.entries(advanced ? by : {})
+        .map(([field, value]) => [field, value.trim()])
+        .filter(([, value]) => value),
+    )
+    if (!feed?.search || (!words && !Object.keys(filled).length)) return
     try {
-      go(await searchUrl(feed.search, words), `“${words}”`)
+      const prepared = searcher ?? (await prepareSearch(feed.search))
+      go(prepared.url(words, filled), `“${[words, ...Object.values(filled)].filter(Boolean).join(', ')}”`)
       query = ''
     } catch (e) {
       say(reason(e))
@@ -151,8 +184,24 @@
   {:else}
     {#if feed.search}
       <form onsubmit={(e) => (e.preventDefault(), search())}>
-        <Icon name="search" size={15} />
-        <input type="search" enterkeyhint="search" placeholder="Search this catalog" aria-label="Search this catalog" bind:value={query} />
+        <div class="field">
+          <Icon name="search" size={15} />
+          <input type="search" enterkeyhint="search" placeholder="Search this catalog" aria-label="Search this catalog" bind:value={query} />
+          <button type="button" class="more-by" aria-expanded={advanced} onclick={toggleAdvanced}>Advanced</button>
+        </div>
+        {#if advanced && searcher}
+          {#each searcher.fields as field (field)}
+            <label class="field">
+              <span>{LABELS[field]}</span>
+              <input type="text" enterkeyhint="search" bind:value={by[field]} />
+            </label>
+          {:else}
+            <p class="note">This catalog can only search by words.</p>
+          {/each}
+          {#if searcher.fields.length}<button type="submit" class="own">Search</button>{/if}
+        {:else if advanced}
+          <p class="note">Asking the catalog…</p>
+        {/if}
       </form>
     {/if}
     {#each feed.sections as s, i (i)}
@@ -239,6 +288,10 @@
   .own:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 14%, transparent); }
   .own :global(svg) { color: var(--accent); }
   .note { color: var(--muted); text-align: center; overflow-wrap: anywhere; }
-  form { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.9rem; padding: 0 0.75rem; border-radius: 10px; color: var(--muted); background: color-mix(in srgb, var(--fg) 7%, transparent); }
+  form { display: flex; flex-direction: column; gap: 0.4rem; margin-bottom: 0.9rem; }
+  form .note { margin: 0.2rem 0; font-size: 0.85rem; }
+  .field { display: flex; align-items: center; gap: 0.5rem; padding: 0 0.75rem; border-radius: 10px; color: var(--muted); background: color-mix(in srgb, var(--fg) 7%, transparent); }
+  .field span { flex-shrink: 0; min-width: 5.5rem; font-size: 0.85rem; }
+  .more-by { flex-shrink: 0; padding: 0; border: none; font-size: 0.85rem; color: var(--accent); background: none; }
   input { flex: 1; min-width: 0; height: 40px; border: none; outline: none; font: inherit; color: var(--fg); background: none; }
 </style>

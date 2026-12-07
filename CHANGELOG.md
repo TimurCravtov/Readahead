@@ -17,8 +17,8 @@ each with a list.
   Tap a bookmark or note to start reading there.
 - Hold a tag (or right click it) to rename it, merge it with other tags, or delete it from all books.
 - Online catalogs: **+** now offers free OPDS libraries (Project Gutenberg and others) next to your own files.
-  Search them, download a book straight into your library, or add your own catalog address; the ones you add sync with your library, and holding one (or right clicking) edits it.
-- Open EPUB, FB2 and Kindle (MOBI, AZW3) books with Readahead from Downloads or a file manager, on Android and Windows.
+  Search them (by author, title and more where the catalog allows it), download a book straight into your library, or add your own catalog address; the ones you add sync with your library, and holding one (or right clicking) edits it.
+- Open EPUB, FB2, Kindle (MOBI, AZW3) and PDF books with Readahead from Downloads or a file manager, on Android and Windows. On Android you can also share them to it.
 - Tap the top left corner of a page to switch between light and dark: the last light and the last dark theme you
   picked in Settings.
 - Open Word documents (.docx), PowerPoint slides (.pptx) and spreadsheets (.xlsx, .csv). Slides show their text,
