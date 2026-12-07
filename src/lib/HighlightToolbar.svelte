@@ -31,12 +31,14 @@
   const GAP = 10
   const TOP_LIMIT = 48 // keep clear of the title bar
 
-  // Centered above the text; below it when there is no room above.
+  // Centered above the text; below it when there is no room above, and never off the bottom of the screen.
   const left = $derived(
     Math.max(8, Math.min(window.innerWidth - width - 8, (anchor.left + anchor.right) / 2 - width / 2)),
   )
   const top = $derived(
-    anchor.top - height - GAP >= TOP_LIMIT ? anchor.top - height - GAP : anchor.bottom + GAP,
+    anchor.top - height - GAP >= TOP_LIMIT
+      ? anchor.top - height - GAP
+      : Math.min(anchor.bottom + GAP, window.innerHeight - height - 8),
   )
 </script>
 

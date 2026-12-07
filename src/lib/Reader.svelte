@@ -69,11 +69,15 @@
   /** Where the pointer last was, in window coordinates. */
   let pointer = { x: 0, y: 0 }
 
+  /** How far a touch selection's handle reaches below its line. */
+  const HANDLE_DROP = 24
+
   /**
    * Where to put the toolbar: above the line the pointer was on, centred on the
    * pointer. A range's own coordinates are relative to the book's iframe, so the
    * frame's offset is added. Without a pointer (keyboard selection) it goes at
-   * the end of the selection.
+   * the end of the selection. On a phone it keeps clear of all of the selection
+   * that is on the page, so it hides none of it.
    */
   function anchorOf(doc: Document, range: Range, at?: { x: number; y: number }): Anchor | null {
     const rects = Array.from(range.getClientRects())
@@ -81,6 +85,18 @@
     const f = doc.defaultView?.frameElement?.getBoundingClientRect()
     const dx = f?.left ?? 0
     const dy = f?.top ?? 0
+    if (isMobile) {
+      // The selection may run on to other pages, which lie off this one sideways.
+      const page = view?.renderer.getBoundingClientRect()
+      const shown = rects.filter((r) => r.width > 0 && (!page || (r.left + dx >= page.left - 1 && r.right + dx <= page.right + 1)))
+      if (shown.length) {
+        const x = at?.x ?? (Math.min(...shown.map((r) => r.left)) + Math.max(...shown.map((r) => r.right))) / 2 + dx
+        const top = Math.min(...shown.map((r) => r.top)) + dy
+        // Below, it also has to clear the handle that hangs under the end of the selection.
+        const bottom = Math.max(...shown.map((r) => r.bottom)) + dy + HANDLE_DROP
+        return { left: x, right: x, top, bottom }
+      }
+    }
     const last = rects[rects.length - 1]!
     if (!at) return { left: last.right + dx, right: last.right + dx, top: last.top + dy, bottom: last.bottom + dy }
     const y = at.y - dy
@@ -1312,6 +1328,14 @@
       })
       doc.addEventListener('dragend', endDrag)
       doc.addEventListener('blur', endDrag)
+      // A phone: no Copy/Share menu from Android over a selection, as the highlight bar (which has Copy) stands in for it.
+      // Fixed pages (PDF) have no bar, so they keep it.
+      doc.addEventListener('contextmenu', (ev) => {
+        if (!isMobile || v.isFixedLayout) return
+        ev.preventDefault()
+        // In scroll layout the reader doesn't take the selection over (see onTouchSelection), so offer the bar here.
+        if (settings.layout === 'scroll') setTimeout(() => offerHighlight(doc, index), 0)
+      })
       // Offer to highlight when a selection is finished with the mouse or the keyboard.
       doc.addEventListener('mouseup', (ev) => {
         endDrag()

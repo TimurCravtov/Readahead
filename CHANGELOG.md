@@ -46,6 +46,8 @@ each with a list.
 - On narrow phones, “Continue reading” shows the book again, not just its close button.
 - A book's or folder's menu closes when you scroll or swipe outside it.
 - On phones, the highlight bar is compact and its colours are round again.
+- On phones, selecting text in a book no longer brings up Android's own menu, and the highlight bar no longer covers
+  what you selected.
 - Books added on Android get their covers: saving them always failed there. Ones added earlier get them too.
 - A zoomed-in PDF page can be scrolled to its left and top edges, and keeps its place while you zoom.
 - Books added on Android are named after their file instead of “Untitled”, and junk titles inside PDFs
