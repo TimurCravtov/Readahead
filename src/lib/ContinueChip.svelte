@@ -2,7 +2,7 @@
   import type { Book } from './library'
   import Icon from './Icon.svelte'
 
-  // "Continue reading" in the title bar: the book you were last in, one click from where you stopped.
+  // "Continue reading" at the top of the library: the book you were last in, one click from where you stopped.
   let { book, onOpen, onHide }: { book: Book; onOpen: (b: Book) => void; onHide: () => void } = $props()
   const percent = $derived(Math.round(book.progress * 100))
   const name = $derived(book.author ? `${book.author} – ${book.title}` : book.title)
@@ -37,7 +37,9 @@
   /* How far into the book, as a line along the bottom edge. */
   .bar { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--accent); pointer-events: none; }
 
-  :global(html.mobile) .chip { height: 44px; max-width: none; }
-  :global(html.mobile) .open { font-size: 1rem; }
+  /* On a phone it spans the page, with the percent and the play button at the far end. */
+  :global(html.mobile) .chip { height: 48px; max-width: none; flex: 1; }
+  :global(html.mobile) .open { flex: 1; font-size: 1rem; }
+  :global(html.mobile) .name { flex: 1; text-align: left; }
   :global(html.mobile) .close { width: 32px; }
 </style>

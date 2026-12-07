@@ -133,9 +133,7 @@
   }
   .divider { border-bottom: 1px solid color-mix(in srgb, var(--muted) 25%, transparent); }
   .toolbar { padding-right: 0.75rem; }
-  /* A field fills the space; a lone button takes only its own width, leaving the rest to `leading`. */
-  .middle { display: flex; flex: none; align-items: center; margin-left: auto; }
-  .middle:has(:global(input)) { flex: 1; min-width: 0; padding: 0 0.35rem; }
+  .middle { display: flex; flex: 1; min-width: 0; align-items: center; padding: 0 0.35rem; }
   .logo { width: 22px; height: 22px; }
   .app { font-weight: 600; font-size: 0.92rem; }
   .title { color: var(--muted); font-size: 0.92rem; }

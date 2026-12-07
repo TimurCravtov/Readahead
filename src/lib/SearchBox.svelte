@@ -2,29 +2,12 @@
   import Icon from './Icon.svelte'
 
   // The library's search field: among the library's controls on desktop, in the title bar on a phone.
-  let {
-    query = $bindable(),
-    focus = false,
-    onblur,
-  }: { query: string; /** Take the keyboard as soon as it is shown. */ focus?: boolean; onblur?: () => void } = $props()
-
-  let input: HTMLInputElement
-  $effect(() => {
-    if (focus) input.focus()
-  })
+  let { query = $bindable() }: { query: string } = $props()
 </script>
 
 <label class="search">
   <Icon name="search" size={15} />
-  <input
-    bind:this={input}
-    type="search"
-    placeholder="Search"
-    title="Search title, author or tag"
-    aria-label="Search title, author or tag"
-    bind:value={query}
-    {onblur}
-  />
+  <input type="search" placeholder="Search" title="Search title, author or tag" aria-label="Search title, author or tag" bind:value={query} />
 </label>
 
 <style>

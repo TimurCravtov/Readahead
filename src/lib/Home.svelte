@@ -88,12 +88,8 @@
   // While searching or filtering by tag, matches from subfolders are listed too, instead of the folders.
   const narrowed = $derived(!!query.trim() || pickedTags.length > 0)
   const current = $derived(currentBook(books))
-  // A phone's search is in the title bar. With "Continue reading" there too, it is an icon until wanted, and the
-  // field then takes the chip's place until it is left empty.
-  let searchOpen = $state(false)
+  // A phone's search is in the title bar.
   const barSearch = $derived(isMobile && page === 'library' && (books.length > 0 || folders.length > 0))
-  const searching = $derived(barSearch && (searchOpen || !!query))
-  const chip = $derived(!!current && settings.showContinue && !searching)
   const shown = $derived(
     visibleBooks(
       narrowed ? tagged : books.filter((b) => b.folderId === libraryNav.folder),
@@ -281,21 +277,10 @@
 </script>
 
 {#snippet search()}
-  {#if chip}
-    <button class="ghost nav" aria-label="Search" title="Search" onclick={() => (searchOpen = true)}>
-      <Icon name="search" />
-    </button>
-  {:else}
-    <SearchBox bind:query focus={searchOpen} onblur={() => (searchOpen = false)} />
-  {/if}
+  <SearchBox bind:query />
 {/snippet}
 
 <TitleBar brand={false} divider={false} middle={barSearch ? search : undefined}>
-  {#snippet leading()}
-    {#if chip && current}
-      <ContinueChip book={current} {onOpen} onHide={hideContinue} />
-    {/if}
-  {/snippet}
   {#snippet actions()}
     <button
       class="ghost nav"
@@ -335,6 +320,9 @@
     <EmptyLibrary onAdd={pickFiles} />
   {:else if loaded}
     <PageHeader />
+    {#if current && settings.showContinue && !narrowed}
+      <div class="continue"><ContinueChip book={current} {onOpen} onHide={hideContinue} /></div>
+    {/if}
     <LibraryControls bind:query bind:sort bind:layout />
     <TagFilter tags={tagChoices} bind:picked={pickedTags} />
     <FolderBar
@@ -426,6 +414,7 @@
   .home { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 1.5rem 2rem 3rem; }
 
   :global(.ghost.nav.on) { color: var(--accent); }
+  .continue { display: flex; margin-bottom: 1.1rem; }
 
   /* An outlined + : fills with the accent on hover. */
   .add-outline {
