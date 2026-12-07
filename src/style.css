@@ -37,6 +37,22 @@ button.ghost {
 button.ghost:disabled { opacity: 0.35; cursor: default; }
 button.ghost:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
 
+/* On/off settings are switches: a pill with a knob that slides across. */
+input[type='checkbox'][role='switch'] {
+  --w: 2.5rem; --h: 1.4rem; --pad: 3px;
+  appearance: none; -webkit-appearance: none; position: relative; flex-shrink: 0; width: var(--w); height: var(--h); margin: 0;
+  border: none; border-radius: 999px; background: color-mix(in srgb, var(--fg) 22%, transparent); cursor: pointer;
+  transition: background-color 180ms ease;
+}
+input[type='checkbox'][role='switch']::before {
+  content: ''; position: absolute; top: var(--pad); left: var(--pad);
+  width: calc(var(--h) - 2 * var(--pad)); height: calc(var(--h) - 2 * var(--pad)); border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.35); transition: transform 180ms ease;
+}
+input[type='checkbox'][role='switch']:checked { background: var(--accent); }
+input[type='checkbox'][role='switch']:checked::before { transform: translateX(calc(var(--w) - var(--h))); }
+html.mobile input[type='checkbox'][role='switch'] { --w: 3.2rem; --h: 1.8rem; }
+
 /* Phones (html.mobile is set in lib/platform.ts): fingers need bigger targets than a pointer. */
 html.mobile button { min-height: 44px; }
 html.mobile button.ghost { height: 44px; padding: 0 0.9rem; font-size: 1rem; }

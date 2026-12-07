@@ -40,7 +40,6 @@
 <style>
   h3 { margin: 0 0 0.7rem; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
   .line { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 2.4rem; cursor: pointer; }
-  input[type='checkbox'] { accent-color: var(--accent); width: 3.2rem; height: 1.8rem; margin: 0; }
   input[type='time'] {
     padding: 0.35rem 0.6rem; border-radius: 8px; font: inherit; color: var(--fg); background: transparent;
     border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);

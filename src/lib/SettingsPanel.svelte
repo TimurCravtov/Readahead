@@ -416,7 +416,6 @@
 
 <style>
   .switch { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; cursor: pointer; }
-  .switch input { accent-color: var(--accent); width: 2.1rem; height: 1.1rem; margin: 0; cursor: pointer; }
   .panel {
     position: absolute; right: 0.75rem; bottom: calc(100% + 0.5rem); width: 300px;
     max-height: calc(100vh - 140px); overflow-y: auto;
@@ -565,7 +564,6 @@
   :global(html.mobile) .reset { padding: 0.45rem 0.8rem; font-size: 0.9rem; }
   :global(html.mobile) .align { padding: 0.8rem 0; font-size: 1rem; }
   :global(html.mobile) .layout { padding: 0.8rem 0.2rem; font-size: 0.95rem; }
-  :global(html.mobile) .switch input { width: 3.2rem; height: 1.8rem; }
   /* Phones: shorter than the full sheet, so the page above it can be seen. */
   :global(html.mobile) .panel { padding: 0; gap: 0; height: min(46dvh, 380px); max-height: none; font-size: 1rem; }
   :global(html.mobile) .panel .body { gap: 1.2rem; padding: 0.9rem 1rem 1.2rem; }
