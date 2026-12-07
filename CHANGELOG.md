@@ -27,6 +27,7 @@ each with a list.
 
 - The Google sign-in button shows how much time is left, and gives up after 3 minutes instead of waiting on.
 - On Android, the app icon shows the whole logo on a white rounded tile.
+- PDFs: zooming out stops where the whole page fits, and panning and zooming are lighter on phones.
 
 ### Fixed
 
@@ -37,6 +38,7 @@ each with a list.
 - On phones: no grey flash or ring when you tap a button, no stuck hover colours, dialogs in the middle of the
   screen, and the settings panel at full width.
 - Clearer sync icons: a larger cloud, with arrows that fade while syncing.
+- A zoomed-in PDF page can be scrolled to its left and top edges, and keeps its place while you zoom.
 
 ## 0.2.0 — 2026-12-05
 

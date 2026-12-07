@@ -24,6 +24,8 @@ export function attachZoom(
   target: Window | Document,
   onSteps: (steps: number, at: ZoomPoint) => void,
   toWindow: (x: number, y: number) => ZoomPoint = (x, y) => ({ x, y }),
+  /** For a page whose CSS already turns off the browser's pinch (`touch-action`): touch moves never wait on this. */
+  { passive = false } = {},
 ): () => void {
   let pending = 0
   let at: ZoomPoint = { x: 0, y: 0 }
@@ -56,7 +58,7 @@ export function attachZoom(
   const touchMove = (e: Event) => {
     const t = (e as TouchEvent).touches
     if (t.length !== 2 || !last) return
-    e.preventDefault() // no native pinch-zoom of the page
+    if (!passive) e.preventDefault() // no native pinch-zoom of the page
     at = toWindow((t[0]!.clientX + t[1]!.clientX) / 2, (t[0]!.clientY + t[1]!.clientY) / 2)
     const d = spread(t)
     if (d > 0) push(Math.log(d / last) / Math.log(PINCH_STEP))
@@ -66,7 +68,7 @@ export function attachZoom(
 
   target.addEventListener('wheel', wheel, { passive: false })
   target.addEventListener('touchstart', touchStart, { passive: true })
-  target.addEventListener('touchmove', touchMove, { passive: false })
+  target.addEventListener('touchmove', touchMove, { passive })
   target.addEventListener('touchend', touchEnd)
   target.addEventListener('touchcancel', touchEnd)
   return () => {

@@ -259,8 +259,11 @@
     return !doc.body || !getComputedStyle(doc.body).writingMode.startsWith('vertical')
   }
 
-  /** Watch a book page for a pull. It listens before the paginator, and keeps the moves of a pull from it. */
-  function attachPull(doc: Document) {
+  /**
+   * Watch a book page for a pull. It listens before the paginator, and keeps the moves of a pull from it. A fixed page
+   * (PDF) has no paginator and nothing to scroll while it fits, so there it only listens, which keeps scrolling smooth.
+   */
+  function attachPull(doc: Document, fixed: boolean) {
     let from: { x: number; y: number } | null = null
     let engaged = false
     const reset = () => {
@@ -295,11 +298,13 @@
           engaged = true
           pulling = true
         }
-        e.preventDefault()
-        e.stopPropagation()
+        if (!fixed) {
+          e.preventDefault()
+          e.stopPropagation()
+        }
         pull = Math.min(PULL_MAX, Math.max(0, dy) / 2)
       },
-      { capture: true, passive: false },
+      { capture: true, passive: fixed },
     )
     const release = () => {
       const done = engaged && pullReady
@@ -1057,8 +1062,7 @@
           preview = null
           v.style.transform = ''
           host.style.overflow = ''
-          pageZoom = null
-          v.renderer.setAttribute('zoom', 'fit-page')
+          fitPage(v)
         } else {
           await zoomText(v, DEFAULT_FONT_SIZE - settings.fontSize, centre())
         }
@@ -1112,7 +1116,7 @@
   // of the distance. Once the gesture has stopped and the glide has settled, the
   // page is resized for real in one go (and pdf.js redraws it sharp), in the same
   // frame the transform is removed, so nothing visibly jumps.
-  let preview: { base: number; k: number; target: number; at: ZoomPoint; idleAt: number } | null = null
+  let preview: { base: number; k: number; target: number; at: ZoomPoint; idleAt: number; fit: number } | null = null
   let gliding = 0
   const GLIDE = 0.3 // share of the remaining distance covered per frame (~150 ms to settle)
   const SETTLE_MS = 140 // quiet time after the last gesture event before the real resize
@@ -1124,13 +1128,31 @@
     return parseFloat(doc?.documentElement.style.getPropertyValue('--scale-factor') ?? '') / devicePixelRatio || 1
   }
 
+  /** The scale at which the page (or both pages of a spread) just fits the view: what no zoom shows. */
+  function fitZoom(v: FoliateView): number {
+    const r = v.renderer
+    const area = r.getBoundingClientRect()
+    let w = 0
+    let h = 0
+    for (const { doc } of r.getContents?.() ?? []) {
+      const b = doc.defaultView?.frameElement?.getBoundingClientRect()
+      if (b && b.width > 0) {
+        w += b.width
+        h = Math.max(h, b.height)
+      }
+    }
+    return w && h ? shownZoom(v) * Math.min(area.width / w, area.height / h) : 0
+  }
+
   function zoomPageSmoothly(steps: number, at: ZoomPoint) {
     const v = view
     if (!v) return
     // The point stays where the gesture started, so the picture and the real resize agree.
-    preview ??= { base: shownZoom(v), k: 1, target: 1, at, idleAt: 0 }
+    preview ??= { base: shownZoom(v), k: 1, target: 1, at, idleAt: 0, fit: fitZoom(v) }
     const p = preview
-    p.target = Math.min(6, Math.max(0.3, p.base * p.target * ZOOM_STEP ** steps)) / p.base
+    // Smaller than fitting the page shows nothing more: a pinch may go a little past it, and springs back.
+    const least = p.fit ? p.fit * 0.75 : 0.3
+    p.target = Math.min(6, Math.max(least, p.base * p.target * ZOOM_STEP ** steps)) / p.base
     p.idleAt = performance.now() + SETTLE_MS
     gliding ||= requestAnimationFrame(glide)
   }
@@ -1142,11 +1164,16 @@
     if (!v?.isFixedLayout || !p) return
     const ratio = p.target / p.k
     p.k = Math.abs(ratio - 1) < 0.002 ? p.target : p.k * ratio ** GLIDE
-    if (p.k === p.target && performance.now() >= p.idleAt) {
+    const settled = p.k === p.target && performance.now() >= p.idleAt
+    if (settled && p.base * p.k < p.fit * 0.999) {
+      p.target = p.fit / p.base // zoomed out past the fit: glide back to it
+    } else if (settled) {
       preview = null
       host.style.overflow = ''
       v.style.transform = ''
-      setPageZoom(v, p.base * p.k, p.at)
+      // Back at (or within a hair of) the fit: no zoom at all, so the page fits again when the window changes.
+      if (p.base * p.k <= p.fit * 1.02) fitPage(v)
+      else setPageZoom(v, p.base * p.k, p.at)
       return
     }
     const box = host.getBoundingClientRect()
@@ -1163,6 +1190,12 @@
       if (rect && rect.width > 0) return rect
     }
     return null
+  }
+
+  /** Show the page fitting the view, as when the book opens. */
+  function fitPage(v: FoliateView) {
+    pageZoom = null
+    v.renderer.setAttribute('zoom', 'fit-page')
   }
 
   /** Show the page at `zoom`, keeping the spot under `at` where it is. */
@@ -1260,13 +1293,19 @@
     v.addEventListener('load', (e) => {
       const { doc, index } = (e as CustomEvent<{ doc: Document; index: number }>).detail
       doc.addEventListener('keydown', onKey)
-      // Events inside the book's frame don't reach the window; its coordinates are the frame's own.
-      attachZoom(doc, zoomSteps, (x, y) => {
-        const f = doc.defaultView?.frameElement?.getBoundingClientRect()
-        return { x: x + (f?.left ?? 0), y: y + (f?.top ?? 0) }
-      })
+      // Events inside the book's frame don't reach the window; its coordinates are the frame's own. A fixed page
+      // (PDF) turns off the browser's own pinch in its CSS, so its listeners need not hold up scrolling.
+      attachZoom(
+        doc,
+        zoomSteps,
+        (x, y) => {
+          const f = doc.defaultView?.frameElement?.getBoundingClientRect()
+          return { x: x + (f?.left ?? 0), y: y + (f?.top ?? 0) }
+        },
+        { passive: v.isFixedLayout },
+      )
       doc.addEventListener('keydown', (ev) => ev.key === 'F11' && toggleFullscreen())
-      attachPull(doc)
+      attachPull(doc, v.isFixedLayout)
       // Selecting across pages: see startDrag.
       doc.addEventListener('mousedown', (ev) => {
         if (ev.button === 0) onSelectStart(doc, ev)

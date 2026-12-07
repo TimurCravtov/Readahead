@@ -48,12 +48,14 @@ export class FixedLayout extends HTMLElement {
 
         const sheet = new CSSStyleSheet()
         this.#root.adoptedStyleSheets = [sheet]
+        // Readahead patch: `safe` centring. A zoomed page wider or taller than the view is put at the start instead of
+        // the middle, or what overflows on the left or top would be cut off where scrolling cannot reach it.
         sheet.replaceSync(`:host {
             width: 100%;
             height: 100%;
             display: flex;
-            justify-content: center;
-            align-items: center;
+            justify-content: safe center;
+            align-items: safe center;
             overflow: auto;
         }`)
 
