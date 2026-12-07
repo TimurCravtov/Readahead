@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import Icon from './Icon.svelte'
+  import { bookDrag } from './bookDrag'
   import { sync, syncNow } from './sync.svelte'
 
   // Pull the library down from its top to sync (phones). It sits first in the scrolling page and listens on it.
@@ -23,6 +24,12 @@
       start = !working && e.touches.length === 1 && page.scrollTop <= 0 ? { x: t.clientX, y: t.clientY } : null
     }
     const move = (e: TouchEvent) => {
+      // A held book is being moved about, not the page.
+      if (bookDrag.held) {
+        start = null
+        pulling = false
+        pull = 0
+      }
       if (!start) return
       const dx = e.touches[0].clientX - start.x
       const dy = e.touches[0].clientY - start.y

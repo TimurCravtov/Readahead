@@ -15,6 +15,7 @@
     type Book,
   } from './library'
   import TitleBar from './TitleBar.svelte'
+  import BookDrag from './BookDrag.svelte'
   import Icon from './Icon.svelte'
   import PageHeader from './PageHeader.svelte'
   import ContinueChip from './ContinueChip.svelte'
@@ -50,6 +51,9 @@
     tagsOf,
     hasTag,
     subtree,
+    childFolders,
+    folderPath,
+    MAX_DEPTH,
     type Folder,
   } from './folders'
 
@@ -65,6 +69,7 @@
     | { kind: 'new'; parent: string | null }
     | { kind: 'rename' | 'moveFolder'; folder: Folder }
     | { kind: 'moveBook' | 'tags'; book: Book }
+    | { kind: 'group'; books: string[]; parent: string | null; name: string }
     | null
   >(null)
   let loaded = $state(false)
@@ -169,6 +174,39 @@
     await change
     dialog = null
     await refresh()
+  }
+
+  /** A book dragged onto a folder (or onto a step of the path above it). */
+  async function dropOnFolder(id: string, folder: string | null) {
+    const book = books.find((b) => b.id === id)
+    if (!book || book.folderId === folder) return
+    await organise(setBookFolder(id, folder))
+    say(`Moved “${book.title}” to ${folders.find((f) => f.id === folder)?.name ?? 'the library'}`)
+  }
+
+  /** A book dragged onto another: ask what to call the folder that will hold both. */
+  function dropOnBook(id: string, other: string) {
+    const target = books.find((b) => b.id === other)
+    if (!target) return
+    const parent = target.folderId
+    if (folderPath(folders, parent).length >= MAX_DEPTH) return say(`Folders only go ${MAX_DEPTH} deep`)
+    const taken = new Set(childFolders(folders, parent).map((f) => f.name.toLowerCase()))
+    let name = 'Folder'
+    for (let n = 2; taken.has(name.toLowerCase()); n++) name = `Folder ${n}`
+    dialog = { kind: 'group', books: [other, id], parent, name }
+  }
+
+  async function group(name: string, ids: string[], parent: string | null) {
+    await saveName(
+      createFolder(name, parent).then(async (folder) => {
+        for (const id of ids) await setBookFolder(id, folder.id)
+      }),
+    )
+  }
+
+  function dropOnBin(id: string) {
+    const book = books.find((b) => b.id === id)
+    if (book) remove(book, false)
   }
 
   async function flattenFolder(folder: Folder) {
@@ -399,7 +437,18 @@
   {/key}
 </div>
 
-{#if dialog?.kind === 'new'}
+{#if page === 'library'}<BookDrag onFolder={dropOnFolder} onBook={dropOnBook} onRemove={dropOnBin} />{/if}
+
+{#if dialog?.kind === 'group'}
+  {@const into = dialog}
+  <FolderNameDialog
+    title="New folder"
+    confirmLabel="Create"
+    initial={into.name}
+    onSave={(name) => group(name, into.books, into.parent)}
+    onCancel={() => (dialog = null)}
+  />
+{:else if dialog?.kind === 'new'}
   {@const parent = dialog.parent}
   <FolderNameDialog
     title="New folder"

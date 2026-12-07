@@ -36,10 +36,14 @@
 
 {#if current}
   <nav aria-label="Folder path">
-    <button onclick={() => onGo(null)}>Library</button>
+    <button data-drop-folder="" onclick={() => onGo(null)}>Library</button>
     {#each path as f, i (f.id)}
       <Icon name="chevron" size={13} />
-      <button aria-current={i === path.length - 1 ? 'page' : undefined} onclick={() => onGo(f.id)}>{f.name}</button>
+      <button
+        aria-current={i === path.length - 1 ? 'page' : undefined}
+        data-drop-folder={i === path.length - 1 ? undefined : f.id}
+        onclick={() => onGo(f.id)}>{f.name}</button
+      >
     {/each}
   </nav>
 {/if}
@@ -49,7 +53,7 @@
     {#each children as folder (folder.id)}
       {@const count = booksWithin(books, folders, folder.id).length}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="folder" oncontextmenu={(e) => openMenuAtPointer(`folder:${folder.id}`, e)}>
+      <div class="folder" data-drop-folder={folder.id} oncontextmenu={(e) => openMenuAtPointer(`folder:${folder.id}`, e)}>
         <button class="open" onclick={() => onGo(folder.id)} title="{folder.name}, {count} {count === 1 ? 'book' : 'books'}">
           <Icon name="folder" size={18} />
           <span class="name">{folder.name}</span>
