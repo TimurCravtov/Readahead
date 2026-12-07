@@ -1,5 +1,6 @@
 // The Android launcher icon: the logo whole, with a margin, on a white rounded tile.
-//   node scripts/android-icon.mjs [icon.svg]      (npm run icon runs it after `tauri icon`)
+//   node scripts/android-icon.mjs [logo.svg]      (npm run icon runs it after `tauri icon`)
+// Without an argument it uses the logo the app has now (public/favicon.svg, which npm run icon sets).
 // `tauri icon` scales the logo to the full adaptive-icon canvas, so the launcher's mask cuts its edges off, and leaves
 // the older icons transparent. This draws the three icons as SVGs and has `tauri icon` render them at each density:
 //   ic_launcher_foreground  adaptive icon (Android 8+): the logo inside the 66 dp circle that no mask ever cuts,
@@ -11,7 +12,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-const source = readFileSync(process.argv[2] ?? 'icon.svg', 'utf8')
+const source = readFileSync(process.argv[2] ?? 'public/favicon.svg', 'utf8')
 // The logo's own drawing, without its <svg> element and title, to place inside another canvas.
 const inner = source.slice(source.indexOf('>', source.indexOf('<svg')) + 1, source.lastIndexOf('</svg>')).replace(/<title>.*?<\/title>/s, '')
 /** How wide the logo is on its 512 canvas (the open pages, ink wobble included). */
