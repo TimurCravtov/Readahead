@@ -31,6 +31,7 @@ each with a list.
 
 ### Fixed
 
+- Clicking between the lines of a highlight now opens its menu.
 - On phones, tapping a highlight no longer hides its menu straight away.
 - Scripts inside a book no longer run, so a book cannot reach into the app.
 - On Android, Back on the notes page returns to the library instead of closing the app.

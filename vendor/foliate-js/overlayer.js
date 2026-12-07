@@ -73,6 +73,28 @@ export class Overlayer {
                 if (top <= y && left <= x && bottom > y && right > x)
                     return [key, obj.range]
         }
+        // Readahead: a click in the space between two lines of one highlight is on it too
+        for (let i = arr.length - 1; i >= 0; i--) {
+            const [key, obj] = arr[i]
+            const lines = []
+            for (const { left, top, right, bottom } of obj.rects) {
+                const line = lines[lines.length - 1]
+                if (line && top < line.bottom && bottom > line.top) {
+                    line.left = Math.min(line.left, left)
+                    line.right = Math.max(line.right, right)
+                    line.top = Math.min(line.top, top)
+                    line.bottom = Math.max(line.bottom, bottom)
+                } else lines.push({ left, top, right, bottom })
+            }
+            for (let j = 1; j < lines.length; j++) {
+                const a = lines[j - 1], b = lines[j]
+                // not across a column break, nor over a wide space such as one around a picture
+                const gap = b.top - a.bottom
+                if (gap < 0 || gap > 1.5 * (a.bottom - a.top)) continue
+                if (a.bottom <= y && b.top > y && Math.min(a.left, b.left) <= x && Math.max(a.right, b.right) > x)
+                    return [key, obj.range]
+            }
+        }
         return []
     }
     static underline(rects, options = {}) {
