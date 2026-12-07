@@ -282,7 +282,14 @@
   <SearchBox bind:query />
 {/snippet}
 
-<TitleBar brand={false} divider={false} middle={barSearch ? search : undefined}>
+{#snippet back()}
+  <button class="ghost named" onclick={() => (page = 'library')} title="Back to library (Esc)">
+    <Icon name="back" />
+    <span>Library</span>
+  </button>
+{/snippet}
+
+<TitleBar brand={false} divider={false} leading={page === 'settings' ? back : undefined} middle={barSearch ? search : undefined}>
   {#snippet actions()}
     <button
       class="ghost nav"
@@ -317,7 +324,7 @@
   {#if page === 'notes'}
     <NotesPage {books} {onOpen} onBack={() => (page = 'library')} />
   {:else if page === 'settings'}
-    <SettingsPage onBack={() => (page = 'library')} />
+    <SettingsPage />
   {:else if loaded && books.length === 0 && folders.length === 0}
     <EmptyLibrary onAdd={pickFiles} />
   {:else if loaded}

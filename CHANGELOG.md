@@ -17,7 +17,7 @@ each with a list.
 
 ### Improved
 
-- Settings open as a page of their own, with a button back to the library.
+- Settings open as a page of their own, with a button back to the library in the title bar.
 - Continue reading is below the Readahead name on the library page, with more room for the book's title. On phones,
   the search field is always in the title bar.
 
