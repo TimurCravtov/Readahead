@@ -13,11 +13,13 @@ use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::{
+    borrow::Cow,
     fs,
     path::{Path, PathBuf},
     sync::Mutex,
     time::{SystemTime, UNIX_EPOCH},
 };
+use serde::Deserialize;
 use tauri::{
     ipc::{InvokeBody, Request, Response},
     State,
@@ -467,11 +469,17 @@ pub async fn set_book_meta(
 
 /// Store a cover image. Raw body = image bytes; headers carry the book id
 /// and the image MIME type.
+/// The bytes of a binary request. Android's webview cannot send them raw: there they arrive as a JSON list of numbers.
+fn body_bytes(body: &InvokeBody) -> Result<Cow<'_, [u8]>, String> {
+    match body {
+        InvokeBody::Raw(bytes) => Ok(Cow::Borrowed(bytes)),
+        InvokeBody::Json(list) => Vec::<u8>::deserialize(list).map(Cow::Owned).map_err(|_| "Expected image bytes".into()),
+    }
+}
+
 #[tauri::command]
 pub async fn save_cover(lib: State<'_, Library>, request: Request<'_>) -> Result<String, String> {
-    let InvokeBody::Raw(bytes) = request.body() else {
-        return Err("Expected raw image bytes".into());
-    };
+    let bytes = body_bytes(request.body())?;
     let header = |name: &str| {
         request
             .headers()
@@ -842,6 +850,16 @@ mod tests {
         assert_eq!(again.book.title, "Solaris");
         // A name it has already is kept.
         assert_eq!(lib.add_book(b"%PDF-1.7 same bytes", "pdf", "Other").unwrap().book.title, "Solaris");
+    }
+
+    #[test]
+    fn binary_requests_are_read_raw_or_as_android_sends_them() {
+        let raw = InvokeBody::Raw(vec![255, 216, 0]);
+        assert_eq!(body_bytes(&raw).unwrap().as_ref(), [255, 216, 0]);
+        let list = InvokeBody::Json(serde_json::json!([255, 216, 0]));
+        assert_eq!(body_bytes(&list).unwrap().as_ref(), [255, 216, 0]);
+        assert!(body_bytes(&InvokeBody::Json(serde_json::json!({ "no": 1 }))).is_err());
+        assert!(body_bytes(&InvokeBody::Json(serde_json::json!([256]))).is_err());
     }
 
     #[test]
