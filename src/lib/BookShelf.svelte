@@ -30,7 +30,7 @@
     onMove: (b: Book) => void
     onTags: (b: Book) => void
     onShare: (b: Book) => void
-    onAdd: () => void
+    onAdd: (e: MouseEvent) => void
   } = $props()
 </script>
 

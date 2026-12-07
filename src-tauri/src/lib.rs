@@ -1,4 +1,6 @@
 mod library;
+mod opds;
+mod opened;
 mod organize;
 mod sync;
 mod updater;
@@ -26,7 +28,16 @@ fn migrate_old_data(root: &std::path::Path) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // Opening a book while the app runs goes to the window that is there. Not in development, where it would send
+    // `tauri dev` to the installed app. (This plugin has to be the first.)
+    #[cfg(desktop)]
+    let builder = if cfg!(debug_assertions) {
+        builder
+    } else {
+        builder.plugin(tauri_plugin_single_instance::init(opened::started_again))
+    };
+    let builder = builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_opener::init());
@@ -43,10 +54,18 @@ pub fn run() {
             let root = app.path().app_data_dir()?;
             migrate_old_data(&root);
             app.manage(library::Library::open(root)?);
+            let cwd = std::env::current_dir().unwrap_or_default();
+            app.manage(opened::Opened(std::sync::Mutex::new(opened::files_in(std::env::args(), &cwd))));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             library::import_book,
+            opened::take_opened_files,
+            opds::list_catalogs,
+            opds::add_catalog,
+            opds::remove_catalog,
+            opds::opds_fetch,
+            opds::opds_download,
             library::import_book_uri,
             library::list_books,
             library::read_library_book,

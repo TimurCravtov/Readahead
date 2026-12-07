@@ -12,14 +12,25 @@ import androidx.activity.enableEdgeToEdge
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.content.FileProvider
 import java.io.File
+import org.json.JSONArray
 
 class MainActivity : TauriActivity() {
+  private var page: WebView? = null
+
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
+    // Not when Android rebuilds the activity or reopens it from the recent apps: that book was opened already.
+    if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) Opened.take(intent)
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    if (Opened.take(intent)) page?.evaluateJavascript("window.dispatchEvent(new Event('readahead-open'))", null)
   }
 
   override fun onWebViewCreate(webView: WebView) {
+    page = webView
     webView.addJavascriptInterface(Browser(this), "ReadaheadBrowser")
     webView.addJavascriptInterface(Files(this), "ReadaheadFiles")
     webView.addJavascriptInterface(Share(this), "ReadaheadShare")
@@ -33,8 +44,35 @@ class MainActivity : TauriActivity() {
   }
 }
 
+/** Books other apps asked this one to open, until the page takes them. */
+object Opened {
+  private val waiting = mutableListOf<String>()
+
+  /** From "Open with" or "Share"; false when the intent brings no file. */
+  @Synchronized
+  @Suppress("DEPRECATION")
+  fun take(intent: Intent?): Boolean {
+    val sent: List<Uri> = when (intent?.action) {
+      Intent.ACTION_VIEW -> listOfNotNull(intent.data)
+      Intent.ACTION_SEND -> listOfNotNull(intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
+      Intent.ACTION_SEND_MULTIPLE -> intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
+      else -> emptyList()
+    }
+    val files = sent.filter { it.scheme == "content" || it.scheme == "file" }
+    waiting.addAll(files.map { it.toString() })
+    return files.isNotEmpty()
+  }
+
+  @Synchronized
+  fun drain(): List<String> = waiting.toList().also { waiting.clear() }
+}
+
 /** What the file picker's content:// links often leave out: the file's name ("" when Android does not say). */
 class Files(private val activity: Activity) {
+  /** The books asked to be opened since the last time, as a JSON list of links. */
+  @JavascriptInterface
+  fun opened(): String = JSONArray(Opened.drain()).toString()
+
   @JavascriptInterface
   fun name(uri: String): String =
     try {

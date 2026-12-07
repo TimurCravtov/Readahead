@@ -87,7 +87,7 @@ export const coverUrl = (book: Book) =>
  * its real title, author and cover are read afterwards by `readMetadata`.
  */
 export async function importBook(path: string): Promise<{ book: Book; isNew: boolean }> {
-  if (!isContentUri(path)) return invoke<ImportResult>('import_book', { path })
+  if (!isContentUri(path) && !path.startsWith('file://')) return invoke<ImportResult>('import_book', { path })
   // The link often does not hold the file's name (…/document/1234); Android knows it (MainActivity.kt).
   const files = (window as unknown as { ReadaheadFiles?: { name(uri: string): string } }).ReadaheadFiles
   let name: string | null = null
@@ -243,7 +243,7 @@ export async function readDetails(book: Book): Promise<BookDetails> {
 }
 
 /** Descriptions often hold HTML: its words, with its paragraphs kept. */
-function plainText(html: string): string {
+export function plainText(html: string): string {
   const spaced = html.replace(/<\/(p|div|li|h\d)>|<br\s*\/?>/gi, '\n')
   const text = new DOMParser().parseFromString(spaced, 'text/html').body.textContent ?? ''
   return text.replace(/[ \t]+/g, ' ').replace(/\s*\n\s*(\n\s*)*/g, '\n').trim()

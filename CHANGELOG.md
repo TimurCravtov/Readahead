@@ -16,6 +16,9 @@ each with a list.
 - Tapping a book opens its page: **Read** at the top, then its description, genres, tags, details, bookmarks and notes.
   Tap a bookmark or note to start reading there.
 - Hold a tag (or right click it) to rename it, merge it with other tags, or delete it from all books.
+- Online catalogs: **+** now offers free OPDS libraries (Project Gutenberg and others) next to your own files.
+  Search them, download a book straight into your library, or add your own catalog address; the ones you add sync with your library.
+- Open EPUB, FB2 and Kindle (MOBI, AZW3) books with Readahead from Downloads or a file manager, on Android and Windows.
 - Tap the top left corner of a page to switch between light and dark: the last light and the last dark theme you
   picked in Settings.
 - Open Word documents (.docx), PowerPoint slides (.pptx) and spreadsheets (.xlsx, .csv). Slides show their text,

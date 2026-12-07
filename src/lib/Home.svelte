@@ -17,6 +17,11 @@
   import TitleBar from './TitleBar.svelte'
   import BookDrag from './BookDrag.svelte'
   import BookPage from './BookPage.svelte'
+  import { bookMenu, menuAction, toggleMenuAtButton } from './bookMenu.svelte'
+  import AddSheet from './AddSheet.svelte'
+  import Menu from './Menu.svelte'
+  import CatalogPage from './CatalogPage.svelte'
+  import { catalogBack, catalogs } from './catalogs.svelte'
   import Icon from './Icon.svelte'
   import PageHeader from './PageHeader.svelte'
   import ContinueChip from './ContinueChip.svelte'
@@ -65,12 +70,13 @@
   let {
     onOpen,
     page = $bindable('library'),
-  }: { onOpen: (b: Book, at?: string) => void; page?: 'library' | 'notes' | 'settings' | 'book' } = $props()
+  }: { onOpen: (b: Book, at?: string) => void; page?: 'library' | 'notes' | 'settings' | 'book' | 'catalogs' } = $props()
 
   let books = $state<Book[]>([])
   let folders = $state<Folder[]>([])
   let pickedTags = $state<string[]>([])
   let dialog = $state<
+    | { kind: 'add' }
     | { kind: 'renameTag'; tag: string }
     | { kind: 'mergeTag'; tag: string }
     | { kind: 'new'; parent: string | null }
@@ -106,7 +112,22 @@
   function onEscape(e: KeyboardEvent) {
     if (e.key !== 'Escape' || page === 'library') return
     if (document.querySelector('[aria-modal="true"]') || (e.target as Element).closest?.('input, textarea, select')) return
+    goUp()
+  }
+  /** Up from the page that is open; inside a catalog, one catalog page at a time. */
+  function goUp() {
+    if (page === 'catalogs' && catalogBack()) return
     page = 'library'
+  }
+  /** Phones get a sheet from the bottom; computers a menu under the button. */
+  function addBooks(e?: MouseEvent) {
+    if (isMobile || !e) dialog = { kind: 'add' }
+    else toggleMenuAtButton('add', e)
+  }
+  function openCatalogs() {
+    dialog = null
+    catalogs.trail = []
+    page = 'catalogs'
   }
   let importing = $state(0)
   let toast = $state('')
@@ -381,7 +402,7 @@
 {/snippet}
 
 {#snippet back()}
-  <button class="ghost nav" onclick={() => (page = 'library')} title="Back to library (Esc)" aria-label="Back to library">
+  <button class="ghost nav" onclick={goUp} title="Back (Esc)" aria-label="Back">
     <Icon name="back" />
   </button>
   <h1 class="bar-title" data-tauri-drag-region>
@@ -389,6 +410,8 @@
       Notes {#if noteCount}<span class="bar-count">{noteCount}</span>{/if}
     {:else if page === 'book'}
       Book
+    {:else if page === 'catalogs'}
+      {catalogs.trail.at(-1)?.title ?? 'Online catalogs'}
     {:else}
       Settings
     {/if}
@@ -407,7 +430,7 @@
     >
       <Icon name="notes" />
     </button>
-    <button class="add-outline" onclick={pickFiles} title="Add books" aria-label="Add books">
+    <button class="add-outline" aria-haspopup="menu" onclick={addBooks} title="Add books" aria-label="Add books">
       <Icon name="plus" size={18} />
     </button>
     <SyncStatus />
@@ -455,8 +478,10 @@
             />
           {/key}
         {/if}
+      {:else if page === 'catalogs'}
+        <CatalogPage onRead={onOpen} onAdded={refresh} {say} />
       {:else if loaded && books.length === 0 && folders.length === 0}
-        <EmptyLibrary onAdd={pickFiles} />
+        <EmptyLibrary onAdd={addBooks} />
       {:else if loaded}
         <PageHeader />
         {#if current && settings.showContinue && !narrowed}
@@ -495,7 +520,7 @@
           onMove={(book) => (dialog = { kind: 'moveBook', book })}
           onTags={(book) => (dialog = { kind: 'tags', book })}
           onShare={share}
-          onAdd={pickFiles}
+          onAdd={addBooks}
         />
       {/if}
     </div>
@@ -504,7 +529,23 @@
 
 {#if page === 'library'}<BookDrag onFolder={dropOnFolder} onBook={dropOnBook} onRemove={dropOnBin} />{/if}
 
-{#if dialog?.kind === 'group'}
+{#if bookMenu.id === 'add'}
+  <Menu>
+    <button role="menuitem" onclick={menuAction(pickFiles)}><Icon name="upload" size={14} /> Import files…</button>
+    <button role="menuitem" onclick={menuAction(openCatalogs)}><Icon name="globe" size={14} /> Online catalogs</button>
+  </Menu>
+{/if}
+
+{#if dialog?.kind === 'add'}
+  <AddSheet
+    onFiles={() => {
+      dialog = null
+      pickFiles()
+    }}
+    onCatalogs={openCatalogs}
+    onClose={() => (dialog = null)}
+  />
+{:else if dialog?.kind === 'group'}
   {@const into = dialog}
   <FolderNameDialog
     title="New folder"
@@ -594,7 +635,7 @@
 {/if}
 
 <style>
-  .bar-title { margin: 0; font-size: 1.2rem; font-family: Georgia, 'Times New Roman', serif; animation: from-right 240ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .bar-title { margin: 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 1.2rem; font-family: Georgia, 'Times New Roman', serif; animation: from-right 240ms cubic-bezier(0.2, 0.8, 0.2, 1); }
   .bar-count { color: var(--muted); font-size: 0.85rem; font-family: system-ui, sans-serif; font-variant-numeric: tabular-nums; }
   /* The scrollbar's room is always reserved, so the page does not shift sideways when it grows tall enough to need one. */
   .home { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; padding: 1.5rem 2rem 3rem; overflow-x: hidden; }

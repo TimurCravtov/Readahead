@@ -26,6 +26,17 @@ pub struct SyncState {
     pub books: BTreeMap<String, BookState>,
     #[serde(default)]
     pub folders: BTreeMap<String, FolderState>,
+    /// The online catalogs the reader added, by address.
+    #[serde(default)]
+    pub catalogs: BTreeMap<String, CatalogState>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogState {
+    pub name: String,
+    pub removed: bool,
+    pub updated_at: i64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -263,6 +274,24 @@ pub fn merge_book(a: &BookState, b: &BookState, now: i64) -> BookState {
     }
 }
 
+/// Per catalog, the latest change wins.
+fn merge_catalogs(
+    a: &BTreeMap<String, CatalogState>,
+    b: &BTreeMap<String, CatalogState>,
+    now: i64,
+) -> BTreeMap<String, CatalogState> {
+    let mut out = a.clone();
+    let rank = |c: &CatalogState| (c.updated_at, c.removed, c.name.clone());
+    for (url, catalog) in b {
+        let have = out.entry(url.clone()).or_insert_with(|| catalog.clone());
+        if rank(catalog) > rank(have) {
+            *have = catalog.clone();
+        }
+    }
+    out.retain(|_, c| !c.removed || now - c.updated_at < TOMBSTONE_TTL_MS);
+    out
+}
+
 /// Merge two documents. Books known to only one side are kept as they are, so
 /// a device never drops what another device has synced.
 pub fn merge(a: &SyncState, b: &SyncState, now: i64) -> SyncState {
@@ -273,7 +302,12 @@ pub fn merge(a: &SyncState, b: &SyncState, now: i64) -> SyncState {
             merge_book(a.books.get(id).unwrap_or(&empty), b.books.get(id).unwrap_or(&empty), now)
         });
     }
-    SyncState { version: 1, books, folders: merge_folders(&a.folders, &b.folders, now) }
+    SyncState {
+        version: 1,
+        books,
+        folders: merge_folders(&a.folders, &b.folders, now),
+        catalogs: merge_catalogs(&a.catalogs, &b.catalogs, now),
+    }
 }
 
 #[cfg(test)]

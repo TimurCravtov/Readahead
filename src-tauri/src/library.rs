@@ -84,6 +84,13 @@ CREATE TABLE IF NOT EXISTS folders (
     deleted    INTEGER NOT NULL DEFAULT 0,
     updated_at INTEGER NOT NULL
 );
+-- Online catalogs the reader added (see opds.rs). Removed ones stay, marked, for syncing.
+CREATE TABLE IF NOT EXISTS catalogs (
+    url        TEXT PRIMARY KEY,
+    name       TEXT NOT NULL,
+    removed    INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS book_tags (
     book_id    TEXT NOT NULL,
     key        TEXT NOT NULL, -- the name in lower case
@@ -94,7 +101,7 @@ CREATE TABLE IF NOT EXISTS book_tags (
 );
 ";
 
-const SUPPORTED: &[&str] = &["epub", "mobi", "azw3", "azw", "fb2", "fbz", "cbz", "pdf", "txt", "md", "markdown", "docx", "pptx", "xlsx", "csv"];
+pub(crate) const SUPPORTED: &[&str] = &["epub", "mobi", "azw3", "azw", "fb2", "fbz", "cbz", "pdf", "txt", "md", "markdown", "docx", "pptx", "xlsx", "csv"];
 
 pub struct Library {
     pub(crate) db: Mutex<Connection>,
@@ -388,7 +395,7 @@ fn percent_decode(s: &str) -> String {
 }
 
 /// Work out a book's format from its first bytes, for files that arrive without a usable name.
-fn sniff_format(bytes: &[u8]) -> Option<&'static str> {
+pub(crate) fn sniff_format(bytes: &[u8]) -> Option<&'static str> {
     if bytes.starts_with(b"%PDF") {
         return Some("pdf");
     }
@@ -417,7 +424,7 @@ fn sniff_format(bytes: &[u8]) -> Option<&'static str> {
 
 impl Library {
     /// Store the bytes as a new book (or find the existing one with the same content).
-    fn add_book(&self, bytes: &[u8], format: &str, title: &str) -> Result<ImportResult, String> {
+    pub(crate) fn add_book(&self, bytes: &[u8], format: &str, title: &str) -> Result<ImportResult, String> {
         let id = hex(&Sha256::digest(bytes))[..32].to_string();
 
         {

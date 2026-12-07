@@ -1,0 +1,232 @@
+<script lang="ts">
+  import { ask } from '@tauri-apps/plugin-dialog'
+  import Icon from './Icon.svelte'
+  import CatalogDialog from './CatalogDialog.svelte'
+  import { BUILTIN, catalogs, loadCatalogs, removeCatalog, type Catalog } from './catalogs.svelte'
+  import { downloadBook, loadFeed, searchUrl, type CatalogBook, type Feed } from './opds'
+  import { readMetadata, type Book } from './library'
+  import { setBookFolder } from './folders'
+  import { libraryNav } from './libraryNav.svelte'
+
+  // Online catalogs: the list of them, then the pages of the one being browsed.
+  let {
+    onRead,
+    onAdded,
+    say,
+  }: { onRead: (b: Book) => void; onAdded: () => Promise<unknown>; say: (message: string) => void } = $props()
+
+  const at = $derived(catalogs.trail.at(-1))
+
+  // Read each time: a sync may have brought some.
+  loadCatalogs().catch(console.error)
+
+  let feed = $state<Feed | null>(null)
+  let failed = $state('')
+  let attempt = $state(0)
+  let query = $state('')
+  let more = $state(false)
+  let adding = $state(false)
+  /** By file address: being downloaded, or the book it became. */
+  let got = $state<Record<string, 'busy' | Book>>({})
+  let unfolded = $state<CatalogBook | null>(null)
+
+  const reason = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+  $effect(() => {
+    const url = at?.url
+    attempt // "Try again" loads the same page once more
+    feed = null
+    failed = ''
+    more = false
+    unfolded = null
+    if (!url) return
+    let stale = false
+    loadFeed(url).then(
+      (loaded) => stale || (feed = loaded),
+      (e) => stale || (failed = reason(e)),
+    )
+    return () => (stale = true)
+  })
+
+  const go = (url: string, title: string) => catalogs.trail.push({ url, title })
+
+  async function search() {
+    const words = query.trim()
+    if (!words || !feed?.search) return
+    try {
+      go(await searchUrl(feed.search, words), `“${words}”`)
+      query = ''
+    } catch (e) {
+      say(reason(e))
+    }
+  }
+
+  async function showMore() {
+    const from = feed
+    if (!from?.next || more) return
+    more = true
+    try {
+      const page = await loadFeed(from.next)
+      if (feed !== from) return // gone elsewhere meanwhile
+      // The next page carries on the same list.
+      const [first, ...rest] = page.sections
+      const last = from.sections.at(-1)
+      if (first && last && first.title === last.title) {
+        last.books.push(...first.books)
+        last.links.push(...first.links)
+        from.sections.push(...rest)
+      } else from.sections.push(...page.sections)
+      from.next = page.next
+    } catch (e) {
+      say(reason(e))
+    }
+    more = false
+  }
+
+  async function download(b: CatalogBook) {
+    const file = b.file!
+    got[file.url] = 'busy'
+    // Into the folder the library was showing, like an imported file.
+    const into = libraryNav.folder
+    try {
+      const { book, isNew } = await downloadBook(file, b.title)
+      got[file.url] = book
+      if (isNew && into) await setBookFolder(book.id, into)
+      await onAdded()
+      if (isNew) readMetadata(book).then(onAdded, console.error)
+      say(isNew ? `Added “${b.title}”` : `“${b.title}” is already in your library`)
+    } catch (e) {
+      delete got[file.url]
+      say(reason(e))
+    }
+  }
+
+  async function forget(c: Catalog) {
+    const ok = await ask(`Remove the catalog “${c.name}”? Books downloaded from it stay in your library.`, {
+      title: 'Remove catalog',
+      kind: 'warning',
+      okLabel: 'Remove',
+    })
+    if (ok) await removeCatalog(c.url)
+  }
+</script>
+
+{#snippet catalog(c: Catalog, custom: boolean)}
+  <li>
+    <button class="row" onclick={() => go(c.url, c.name)}>
+      <Icon name="globe" size={18} />
+      <span class="words"><span class="name">{c.name}</span><span class="about">{c.about}</span></span>
+    </button>
+    {#if custom}
+      <button class="remove" aria-label="Remove {c.name}" title="Remove" onclick={() => forget(c)}><Icon name="trash" size={16} /></button>
+    {/if}
+  </li>
+{/snippet}
+
+<section class="catalogs">
+  {#if !at}
+    <button class="own" onclick={() => (adding = true)}><Icon name="plus" size={18} /> Add your own catalog</button>
+    {#if catalogs.custom.length}
+      <h3>Yours</h3>
+      <ul>{#each catalogs.custom as c (c.url)}{@render catalog(c, true)}{/each}</ul>
+    {/if}
+    <h3>Free catalogs</h3>
+    <ul>{#each BUILTIN as c (c.url)}{@render catalog(c, false)}{/each}</ul>
+  {:else if failed}
+    <p class="note" role="alert">{failed}</p>
+    <button class="own" onclick={() => attempt++}>Try again</button>
+  {:else if !feed}
+    <p class="note">Loading…</p>
+  {:else}
+    {#if feed.search}
+      <form onsubmit={(e) => (e.preventDefault(), search())}>
+        <Icon name="search" size={15} />
+        <input type="search" enterkeyhint="search" placeholder="Search this catalog" aria-label="Search this catalog" bind:value={query} />
+      </form>
+    {/if}
+    {#each feed.sections as s, i (i)}
+      {#if s.title}
+        <h3>{s.title}{#if s.more}<button class="all" onclick={() => go(s.more, s.title)}>See all</button>{/if}</h3>
+      {/if}
+      {#if s.books.length}
+        <ul>
+          {#each s.books as b, j (j)}
+            {@const state = b.file ? got[b.file.url] : undefined}
+            <li class="book">
+              <button class="row" aria-expanded={unfolded === b} onclick={() => (unfolded = unfolded === b ? null : b)}>
+                <span class="thumb">
+                  {#if b.image}<img src={b.image} alt="" loading="lazy" referrerpolicy="no-referrer" />{:else}<Icon name="book" size={18} />{/if}
+                </span>
+                <span class="words">
+                  <span class="name">{b.title}</span>
+                  {#if b.author}<span class="about">{b.author}</span>{/if}
+                  <span class="about">{b.file ? b.file.format.toUpperCase() : 'No file this app can read'}</span>
+                </span>
+              </button>
+              {#if b.file}
+                {#if state && state !== 'busy'}
+                  <button class="get" onclick={() => onRead(state)}>Read</button>
+                {:else}
+                  <button class="get" disabled={state === 'busy'} onclick={() => download(b)}>{state === 'busy' ? 'Getting…' : 'Get'}</button>
+                {/if}
+              {/if}
+              {#if unfolded === b}<p class="summary">{b.summary || 'No description.'}</p>{/if}
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      {#if s.links.length}
+        <ul>
+          {#each s.links as l, j (j)}
+            <li>
+              <button class="row" onclick={() => go(l.url, l.title)}>
+                <span class="words"><span class="name">{l.title}</span>{#if l.summary}<span class="about">{l.summary}</span>{/if}</span>
+                <Icon name="chevron" size={16} />
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    {:else}
+      <p class="note">Nothing here.</p>
+    {/each}
+    {#if feed.next}<button class="own" disabled={more} onclick={showMore}>{more ? 'Loading…' : 'Show more'}</button>{/if}
+  {/if}
+</section>
+
+{#if adding}<CatalogDialog onDone={() => (adding = false)} />{/if}
+
+<style>
+  .catalogs { max-width: 760px; margin: 0 auto; }
+  button { height: auto; }
+  h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; margin: 1.4rem 0 0.6rem; font-size: 1rem; }
+  ul { display: flex; flex-direction: column; gap: 0.4rem; margin: 0 0 0.4rem; padding: 0; list-style: none; }
+  li { display: flex; align-items: center; border-radius: 12px; background: color-mix(in srgb, var(--fg) 5%, transparent); }
+  li.book { flex-wrap: wrap; }
+  .row {
+    flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.8rem; padding: 0.7rem 0.8rem;
+    border: none; border-radius: 12px; text-align: left; color: var(--fg); background: none;
+  }
+  .row:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 6%, transparent); }
+  .row > :global(svg) { flex-shrink: 0; color: var(--muted); }
+  .words { flex: 1; display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; overflow-wrap: anywhere; }
+  .name { font-weight: 600; font-size: 0.95rem; }
+  .about { color: var(--muted); font-size: 0.8rem; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .thumb { flex-shrink: 0; display: grid; place-items: center; width: 44px; height: 64px; border-radius: 5px; overflow: hidden; color: var(--muted); background: color-mix(in srgb, var(--fg) 8%, transparent); }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .summary { width: 100%; margin: 0; padding: 0 0.9rem 0.8rem; font-size: 0.88rem; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
+  .get, .remove, .all { border: none; color: var(--accent); background: none; }
+  .get { flex-shrink: 0; margin-right: 0.6rem; padding: 0.45rem 0.8rem; border-radius: 9px; font-weight: 600; background: color-mix(in srgb, var(--fg) 8%, transparent); }
+  .get:hover { color: var(--accent); }
+  .remove { flex-shrink: 0; margin-right: 0.3rem; padding: 0.7rem; color: var(--muted); }
+  .all { padding: 0; font-size: 0.85rem; font-weight: 400; }
+  .own {
+    display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; padding: 0.75rem; border: none;
+    border-radius: 12px; font-weight: 600; color: var(--fg); background: color-mix(in srgb, var(--fg) 9%, transparent);
+  }
+  .own:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 14%, transparent); }
+  .own :global(svg) { color: var(--accent); }
+  .note { color: var(--muted); text-align: center; overflow-wrap: anywhere; }
+  form { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.9rem; padding: 0 0.75rem; border-radius: 10px; color: var(--muted); background: color-mix(in srgb, var(--fg) 7%, transparent); }
+  input { flex: 1; min-width: 0; height: 40px; border: none; outline: none; font: inherit; color: var(--fg); background: none; }
+</style>
