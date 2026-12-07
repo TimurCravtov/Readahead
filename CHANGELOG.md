@@ -9,6 +9,8 @@ each with a list.
 
 ## Unreleased
 
+## 0.5.0 — 2026-12-07
+
 ### New
 
 - Drag books around the library: onto a folder to move them, onto another book to put both in a new folder, or onto
