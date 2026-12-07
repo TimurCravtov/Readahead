@@ -1691,10 +1691,10 @@
   .reader { flex: 1; min-height: 0; position: relative; }
   /* Padded clear of the bookmark ribbon in the corner, and of the full screen clock when that is shown. */
   header.chapter {
-    height: var(--footer-h); line-height: var(--footer-h); flex-shrink: 0; padding: 0 2.75rem; text-align: center;
+    height: var(--footer-h); line-height: var(--footer-h); flex-shrink: 0; padding: 0 2.75rem 0 1rem;
     font-size: 0.8rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
-  header.chapter.beside-clock { padding: 0 9.5rem 0 1rem; text-align: left; }
+  header.chapter.beside-clock { padding-right: 9.5rem; }
   .host { position: absolute; inset: 0; }
   .reader.settling { transition: transform 0.2s ease-out; }
   /* What a pull down on the page will do, in the space it opens above the page. */
