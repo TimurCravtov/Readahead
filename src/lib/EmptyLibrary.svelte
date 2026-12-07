@@ -2,7 +2,7 @@
   import Icon from './Icon.svelte'
   import logo from '../assets/logo.png'
 
-  let { onAdd }: { onAdd: () => void } = $props()
+  let { onAdd }: { onAdd: (e: MouseEvent) => void } = $props()
 </script>
 
 <div class="empty">

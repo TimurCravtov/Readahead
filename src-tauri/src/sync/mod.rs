@@ -18,7 +18,7 @@ use crate::library::{err, now, Library, Removal};
 use async_trait::async_trait;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
-use state::{merge, BookState, BookmarkState, FolderState, HighlightState, ProgressState, SyncState, TagState, Tombstone};
+use state::{merge, BookState, BookmarkState, CatalogState, FolderState, HighlightState, ProgressState, SyncState, TagState, Tombstone};
 use std::{
     collections::BTreeMap,
     sync::atomic::{AtomicBool, Ordering},
@@ -275,7 +275,15 @@ fn read_local(db: &Connection) -> Result<SyncState, String> {
         .map_err(err)?
         .collect::<Result<_, _>>()
         .map_err(err)?;
-    Ok(SyncState { version: 1, books, folders })
+    let mut q = db.prepare("SELECT url, name, removed, updated_at FROM catalogs").map_err(err)?;
+    let catalogs = q
+        .query_map([], |r| {
+            Ok((r.get(0)?, CatalogState { name: r.get(1)?, removed: r.get::<_, i64>(2)? != 0, updated_at: r.get(3)? }))
+        })
+        .map_err(err)?
+        .collect::<Result<_, _>>()
+        .map_err(err)?;
+    Ok(SyncState { version: 1, books, folders, catalogs })
 }
 
 /// Write the merged state into the database. Books this device doesn't have are skipped
@@ -295,6 +303,19 @@ fn apply(db: &mut Connection, local: &SyncState, merged: &SyncState) -> Result<u
             params![id, f.name, f.parent_id, f.deleted, f.updated_at],
         )
         .map_err(err)?;
+    }
+    for (url, c) in &merged.catalogs {
+        tx.execute(
+            "INSERT INTO catalogs (url, name, removed, updated_at) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(url) DO UPDATE SET name = excluded.name, removed = excluded.removed,
+                 updated_at = excluded.updated_at
+             WHERE excluded.updated_at >= catalogs.updated_at",
+            params![url, c.name, c.removed, c.updated_at],
+        )
+        .map_err(err)?;
+    }
+    for url in local.catalogs.keys().filter(|url| !merged.catalogs.contains_key(*url)) {
+        tx.execute("DELETE FROM catalogs WHERE url = ?1 AND removed = 1", [url]).map_err(err)?;
     }
     // Long-deleted folders that the merge has now forgotten.
     for id in local.folders.keys().filter(|id| !merged.folders.contains_key(*id)) {
@@ -941,6 +962,33 @@ mod tests {
                 .unwrap()
         };
         assert_eq!(read(&b), ("Fiction".into(), "Classic".into(), 0));
+
+        // Catalogs travel both ways, and a removal is not undone by the other device's older copy.
+        {
+            let db = a.db.lock().unwrap();
+            db.execute("INSERT INTO catalogs (url, name, updated_at) VALUES ('https://x/opds', 'Mine', ?1)", [now()]).unwrap();
+        }
+        block_on(async {
+            run(&a, &cloud).await.unwrap();
+            run(&b, &cloud).await.unwrap();
+        });
+        let catalog = |lib: &Library| {
+            lib.db
+                .lock()
+                .unwrap()
+                .query_row("SELECT name, removed FROM catalogs", [], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))
+                .unwrap()
+        };
+        assert_eq!(catalog(&b), ("Mine".into(), 0));
+        {
+            let db = b.db.lock().unwrap();
+            db.execute("UPDATE catalogs SET removed = 1, updated_at = updated_at + 1", []).unwrap();
+        }
+        block_on(async {
+            run(&b, &cloud).await.unwrap();
+            run(&a, &cloud).await.unwrap();
+        });
+        assert_eq!(catalog(&a).1, 1);
 
         // A rename and a removed tag on B reach A.
         {

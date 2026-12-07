@@ -16,6 +16,12 @@
   } from './library'
   import TitleBar from './TitleBar.svelte'
   import BookDrag from './BookDrag.svelte'
+  import BookPage from './BookPage.svelte'
+  import { bookMenu, menuAction, toggleMenuAtButton } from './bookMenu.svelte'
+  import AddSheet from './AddSheet.svelte'
+  import Menu from './Menu.svelte'
+  import CatalogPage from './CatalogPage.svelte'
+  import { catalogBack, catalogs } from './catalogs.svelte'
   import Icon from './Icon.svelte'
   import PageHeader from './PageHeader.svelte'
   import ContinueChip from './ContinueChip.svelte'
@@ -38,6 +44,7 @@
   import FolderNameDialog from './FolderNameDialog.svelte'
   import MoveDialog from './MoveDialog.svelte'
   import TagsDialog from './TagsDialog.svelte'
+  import MergeTagsDialog from './MergeTagsDialog.svelte'
   import { libraryNav } from './libraryNav.svelte'
   import {
     listFolders,
@@ -47,6 +54,9 @@
     deleteFolder,
     setBookFolder,
     setBookTags,
+    changeTags,
+    MAX_TAG_NAME,
+    type TagAction,
     booksWithin,
     tagsOf,
     hasTag,
@@ -60,12 +70,15 @@
   let {
     onOpen,
     page = $bindable('library'),
-  }: { onOpen: (b: Book, at?: string) => void; page?: 'library' | 'notes' | 'settings' } = $props()
+  }: { onOpen: (b: Book, at?: string) => void; page?: 'library' | 'notes' | 'settings' | 'book' | 'catalogs' } = $props()
 
   let books = $state<Book[]>([])
   let folders = $state<Folder[]>([])
   let pickedTags = $state<string[]>([])
   let dialog = $state<
+    | { kind: 'add' }
+    | { kind: 'renameTag'; tag: string }
+    | { kind: 'mergeTag'; tag: string }
     | { kind: 'new'; parent: string | null }
     | { kind: 'rename' | 'moveFolder'; folder: Folder }
     | { kind: 'moveBook' | 'tags'; book: Book }
@@ -83,13 +96,38 @@
   $effect.pre(() => {
     if (page !== firstPage) moved = true
   })
+  /** The book whose page is open. */
+  const viewed = $derived(books.find((b) => b.id === libraryNav.book))
+  function view(book: Book) {
+    libraryNav.book = book.id
+    page = 'book'
+  }
+  // Removed here or on another device: back to the library.
+  $effect(() => {
+    if (page === 'book' && loaded && !viewed) page = 'library'
+  })
   /** How many notes the notes page is showing, for its title. */
   let noteCount = $state(0)
   /** Esc leaves the notes or settings page, unless it is for a dialog or a text field there. */
   function onEscape(e: KeyboardEvent) {
     if (e.key !== 'Escape' || page === 'library') return
-    if (document.querySelector('[aria-modal="true"]') || (e.target as Element).closest?.('input, textarea, select')) return
+    if (bookMenu.id || document.querySelector('[aria-modal="true"]') || (e.target as Element).closest?.('input, textarea, select')) return
+    goUp()
+  }
+  /** Up from the page that is open; inside a catalog, one catalog page at a time. */
+  function goUp() {
+    if (page === 'catalogs' && catalogBack()) return
     page = 'library'
+  }
+  /** Phones get a sheet from the bottom; computers a menu under the button. */
+  function addBooks(e?: MouseEvent) {
+    if (isMobile || !e) dialog = { kind: 'add' }
+    else toggleMenuAtButton('add', e)
+  }
+  function openCatalogs() {
+    dialog = null
+    catalogs.trail = []
+    page = 'catalogs'
   }
   let importing = $state(0)
   let toast = $state('')
@@ -219,6 +257,29 @@
     if (ok) await organise(inside.reduce((done, id) => done.then(() => deleteFolder(id)), Promise.resolve()))
   }
 
+  /** Rename, merge or delete tags on every book, keeping the filter on what they became. */
+  async function retag(from: string[], to?: string) {
+    await changeTags(books, from, to)
+    if (pickedTags.some((t) => hasTag(from, t))) {
+      const kept = pickedTags.filter((t) => !hasTag(from, t) && t.toLowerCase() !== to?.toLowerCase())
+      pickedTags = to ? [...kept, to.trim().replace(/\s+/g, ' ')] : kept
+    }
+  }
+
+  async function tagAction(action: TagAction, tag: string) {
+    if (action === 'rename') dialog = { kind: 'renameTag', tag }
+    else if (action === 'merge') dialog = { kind: 'mergeTag', tag }
+    else {
+      const count = books.filter((b) => hasTag(b.tags, tag)).length
+      const ok = await ask(`Delete the tag “${tag}” from ${count === 1 ? '1 book' : `${count} books`}? No books are deleted.`, {
+        title: 'Delete tag',
+        kind: 'warning',
+        okLabel: 'Delete tag',
+      })
+      if (ok) await organise(retag([tag]))
+    }
+  }
+
   async function removeFolder(folder: Folder) {
     const parent = folders.find((f) => f.id === folder.parentId)
     const ok = await ask(
@@ -341,12 +402,16 @@
 {/snippet}
 
 {#snippet back()}
-  <button class="ghost nav" onclick={() => (page = 'library')} title="Back to library (Esc)" aria-label="Back to library">
+  <button class="ghost nav" onclick={goUp} title="Back (Esc)" aria-label="Back">
     <Icon name="back" />
   </button>
   <h1 class="bar-title" data-tauri-drag-region>
     {#if page === 'notes'}
       Notes {#if noteCount}<span class="bar-count">{noteCount}</span>{/if}
+    {:else if page === 'book'}
+      Book
+    {:else if page === 'catalogs'}
+      {catalogs.trail.at(-1)?.title ?? 'Online catalogs'}
     {:else}
       Settings
     {/if}
@@ -365,7 +430,7 @@
     >
       <Icon name="notes" />
     </button>
-    <button class="add-outline" onclick={pickFiles} title="Add books" aria-label="Add books">
+    <button class="add-outline" aria-haspopup="menu" onclick={addBooks} title="Add books" aria-label="Add books">
       <Icon name="plus" size={18} />
     </button>
     <SyncStatus />
@@ -398,8 +463,25 @@
         <NotesPage {books} {onOpen} bind:count={noteCount} />
       {:else if page === 'settings'}
         <SettingsPage />
+      {:else if page === 'book'}
+        {#if viewed}
+          {#key viewed.id}
+            <BookPage
+              book={viewed}
+              folder={folders.find((f) => f.id === viewed.folderId)?.name}
+              {syncOn}
+              onRead={onOpen}
+              onTags={(book) => (dialog = { kind: 'tags', book })}
+              onMove={(book) => (dialog = { kind: 'moveBook', book })}
+              canMerge={tagsOf(books).length > 1}
+              onTag={tagAction}
+            />
+          {/key}
+        {/if}
+      {:else if page === 'catalogs'}
+        <CatalogPage onRead={onOpen} onAdded={refresh} {say} />
       {:else if loaded && books.length === 0 && folders.length === 0}
-        <EmptyLibrary onAdd={pickFiles} />
+        <EmptyLibrary onAdd={addBooks} />
       {:else if loaded}
         <PageHeader />
         {#if current && settings.showContinue && !narrowed}
@@ -413,7 +495,7 @@
             ? () => (dialog = { kind: 'new', parent: libraryNav.folder })
             : undefined}
         />
-        <TagFilter tags={tagChoices} bind:picked={pickedTags} />
+        <TagFilter tags={tagChoices} bind:picked={pickedTags} canMerge={tagsOf(books).length > 1} onAct={tagAction} />
         <FolderBar
           {folders}
           {books}
@@ -432,12 +514,13 @@
           {syncOn}
           canAdd={!narrowed}
           {onOpen}
+          onView={view}
           onRemove={remove}
           onSync={setSync}
           onMove={(book) => (dialog = { kind: 'moveBook', book })}
           onTags={(book) => (dialog = { kind: 'tags', book })}
           onShare={share}
-          onAdd={pickFiles}
+          onAdd={addBooks}
         />
       {/if}
     </div>
@@ -446,7 +529,23 @@
 
 {#if page === 'library'}<BookDrag onFolder={dropOnFolder} onBook={dropOnBook} onRemove={dropOnBin} />{/if}
 
-{#if dialog?.kind === 'group'}
+{#if bookMenu.id === 'add'}
+  <Menu>
+    <button role="menuitem" onclick={menuAction(pickFiles)}><Icon name="upload" size={14} /> Import files…</button>
+    <button role="menuitem" onclick={menuAction(openCatalogs)}><Icon name="globe" size={14} /> Online catalogs</button>
+  </Menu>
+{/if}
+
+{#if dialog?.kind === 'add'}
+  <AddSheet
+    onFiles={() => {
+      dialog = null
+      pickFiles()
+    }}
+    onCatalogs={openCatalogs}
+    onClose={() => (dialog = null)}
+  />
+{:else if dialog?.kind === 'group'}
   {@const into = dialog}
   <FolderNameDialog
     title="New folder"
@@ -491,6 +590,29 @@
     onPick={(to) => organise(setBookFolder(book.id, to))}
     onCancel={() => (dialog = null)}
   />
+{:else if dialog?.kind === 'renameTag'}
+  {@const tag = dialog.tag}
+  <FolderNameDialog
+    title="Rename tag “{tag}”"
+    confirmLabel="Rename"
+    initial={tag}
+    label="Tag name"
+    maxlength={MAX_TAG_NAME}
+    onSave={async (name) => {
+      await retag([tag], name)
+      dialog = null
+      await refresh()
+    }}
+    onCancel={() => (dialog = null)}
+  />
+{:else if dialog?.kind === 'mergeTag'}
+  {@const tag = dialog.tag}
+  <MergeTagsDialog
+    {tag}
+    others={tagsOf(books).filter((t) => t.toLowerCase() !== tag.toLowerCase())}
+    onMerge={(from, to) => organise(retag(from, to))}
+    onCancel={() => (dialog = null)}
+  />
 {:else if dialog?.kind === 'tags'}
   {@const book = dialog.book}
   <TagsDialog
@@ -513,7 +635,7 @@
 {/if}
 
 <style>
-  .bar-title { margin: 0; font-size: 1.2rem; font-family: Georgia, 'Times New Roman', serif; animation: from-right 240ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .bar-title { margin: 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 1.2rem; font-family: Georgia, 'Times New Roman', serif; animation: from-right 240ms cubic-bezier(0.2, 0.8, 0.2, 1); }
   .bar-count { color: var(--muted); font-size: 0.85rem; font-family: system-ui, sans-serif; font-variant-numeric: tabular-nums; }
   /* The scrollbar's room is always reserved, so the page does not shift sideways when it grows tall enough to need one. */
   .home { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; padding: 1.5rem 2rem 3rem; overflow-x: hidden; }

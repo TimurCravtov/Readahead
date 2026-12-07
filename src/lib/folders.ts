@@ -21,6 +21,29 @@ export const setBookFolder = (bookId: string, folderId: string | null) =>
   invoke<void>('set_book_folder', { bookId, folderId })
 export const setBookTags = (bookId: string, tags: string[]) => invoke<void>('set_book_tags', { bookId, tags })
 
+/** The longest tag name Rust accepts (organize.rs). */
+export const MAX_TAG_NAME = 30
+
+export type TagAction = 'rename' | 'merge' | 'delete'
+
+/**
+ * Take the tags in `from` off every book; with `to`, the books that had one get `to` instead. That renames a tag,
+ * merges several, or (without `to`) deletes them.
+ */
+export async function changeTags(books: Book[], from: string[], to?: string) {
+  const name = to?.trim().replace(/\s+/g, ' ')
+  // Checked before anything is taken off a book.
+  if (to !== undefined && (!name || [...name].length > MAX_TAG_NAME)) {
+    throw new Error(`Tag names are 1 to ${MAX_TAG_NAME} characters`)
+  }
+  const gone = name ? [...from, name] : from
+  const changed = books.filter((b) => b.tags.some((t) => hasTag(gone, t)))
+  const rest = (b: Book) => b.tags.filter((t) => !hasTag(gone, t))
+  // Off every book first: while one still has the name, Rust keeps its old spelling.
+  for (const b of changed) await setBookTags(b.id, rest(b))
+  if (name) for (const b of changed) await setBookTags(b.id, [...rest(b), name])
+}
+
 export const childFolders = (folders: Folder[], parentId: string | null) => folders.filter((f) => f.parentId === parentId)
 
 /** From the top level down to the folder itself; empty for the top level. */

@@ -9,10 +9,18 @@ each with a list.
 
 ## Unreleased
 
+## 0.5.0 — 2026-12-07
+
 ### New
 
 - Drag books around the library: onto a folder to move them, onto another book to put both in a new folder, or onto
   the bin in the bottom right corner to remove them. On phones, hold a book and then move it.
+- Tapping a book opens its page: **Read** at the top, then its description, genres, tags, details, bookmarks and notes.
+  Tap a bookmark or note to start reading there.
+- Hold a tag (or right click it) to rename it, merge it with other tags, or delete it from all books.
+- Online catalogs: **+** now offers free OPDS libraries (Project Gutenberg and others) next to your own files.
+  Search them (by author, title and more where the catalog allows it), download a book straight into your library, or add your own catalog address; the ones you add sync with your library, and holding one (or right clicking) edits it.
+- Open EPUB, FB2, Kindle (MOBI, AZW3) and PDF books with Readahead from Downloads or a file manager, on Android and Windows. On Android you can also share them to it.
 - Tap the top left corner of a page to switch between light and dark: the last light and the last dark theme you
   picked in Settings.
 - Open Word documents (.docx), PowerPoint slides (.pptx) and spreadsheets (.xlsx, .csv). Slides show their text,

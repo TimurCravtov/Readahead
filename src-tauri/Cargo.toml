@@ -1,6 +1,6 @@
 [package]
 name = "readahead"
-version = "0.4.0"
+version = "0.5.0"
 description = "Readahead - a lightweight, fast, cross-platform ebook reader"
 edition = "2021"
 
@@ -32,6 +32,7 @@ tokio = { version = "1", features = ["net", "io-util", "time", "rt"] }
 keyring = { version = "3", features = ["windows-native", "apple-native", "sync-secret-service"] }
 tauri-plugin-updater = "2"
 tauri-plugin-window-state = "2"
+tauri-plugin-single-instance = "2"
 
 # Small, fast release binaries.
 [profile.release]

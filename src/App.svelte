@@ -12,13 +12,17 @@
   import type { Book } from './lib/library'
   import { libraryNav } from './lib/libraryNav.svelte'
   import { openWithCover } from './lib/openBook'
+  import { catalogBack } from './lib/catalogs.svelte'
+  import { bookMenu } from './lib/bookMenu.svelte'
+  import { onOpenedFiles } from './lib/openFiles'
+  import { message } from '@tauri-apps/plugin-dialog'
 
   // The book being read, or null for the library.
   let reading = $state<Book | null>(null)
   // Where in the book to open it (a note picked in the library); null: where it was left off.
   let startAt = $state<string | null>(null)
   // The library's page survives reading a book, so Back from a note lands on the notes again.
-  let libraryPage = $state<'library' | 'notes' | 'settings'>('library')
+  let libraryPage = $state<'library' | 'notes' | 'settings' | 'book' | 'catalogs'>('library')
   // What changed, shown once after an update.
   let whatsNew = $state<{ version: string; releases: ReleaseNotes[] } | null>(null)
 
@@ -32,20 +36,29 @@
       if (releases.length) whatsNew = { version, releases }
     })
     autoCheckForUpdates()
-    if (!/Android/i.test(navigator.userAgent)) return
+    const stopOpening = onOpenedFiles(
+      (b) => {
+        startAt = null
+        reading = b
+      },
+      (reason) => message(reason, { title: 'Could not open the book', kind: 'error' }),
+    )
+    if (!/Android/i.test(navigator.userAgent)) return stopOpening
     // Google's sign-in page opens as a Custom Tab over the app (see MainActivity.kt).
     const signIn = listen<string>('open-sign-in-page', (e) => {
       const browser = (window as unknown as { ReadaheadBrowser?: { open(url: string): void } }).ReadaheadBrowser
       browser ? browser.open(e.payload) : window.open(e.payload)
     })
     const listener = onBackButtonPress(() => {
-      if (reading || document.querySelector('[aria-modal="true"]')) {
+      if (reading || bookMenu.id || document.querySelector('[aria-modal="true"]')) {
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
-      } else if (libraryPage !== 'library') libraryPage = 'library'
+      } else if (libraryPage === 'catalogs' && catalogBack()) return
+      else if (libraryPage !== 'library') libraryPage = 'library'
       else if (libraryNav.folder) libraryNav.folder = libraryNav.parent
       else getCurrentWindow().close()
     })
     return () => {
+      stopOpening()
       listener.then((l) => l.unregister())
       signIn.then((off) => off())
     }

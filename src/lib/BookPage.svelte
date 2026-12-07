@@ -1,0 +1,243 @@
+<script lang="ts">
+  import { onMount } from 'svelte'
+  import Icon from './Icon.svelte'
+  import TagMenu from './TagMenu.svelte'
+  import { bookMenu, openMenuAtPointer } from './bookMenu.svelte'
+  import type { TagAction } from './folders'
+  import { coverUrl, readDetails, type Book, type BookDetails } from './library'
+  import { listBookmarks, type Bookmark } from './bookmarks'
+  import { colorValue, listHighlights, type Highlight } from './highlights'
+  import { ago } from './sync.svelte'
+
+  // A book's own page: Read at the top, then what the file says about it, and the places marked in it.
+  let {
+    book,
+    folder = '',
+    syncOn = false,
+    onRead,
+    onTags,
+    onMove,
+    canMerge,
+    onTag,
+  }: {
+    book: Book
+    /** The folder it is in; '' at the top of the library. */
+    folder?: string
+    syncOn?: boolean
+    /** `at`: a bookmark's or highlight's place; without it, where reading stopped. */
+    onRead: (b: Book, at?: string) => void
+    onTags: (b: Book) => void
+    onMove: (b: Book) => void
+    /** There is another tag in the library to merge with. */
+    canMerge: boolean
+    onTag: (action: TagAction, tag: string) => void
+  } = $props()
+
+  let details = $state<BookDetails | null>(null)
+  let unreadable = $state(false)
+  let bookmarks = $state<Bookmark[]>([])
+  let highlights = $state<Highlight[]>([])
+  let wholeSummary = $state(false)
+
+  onMount(() => {
+    listBookmarks(book.id).then((x) => (bookmarks = [...x].sort((a, b) => a.progress - b.progress)))
+    listHighlights(book.id).then((x) => (highlights = [...x].sort((a, b) => (a.progress ?? 0) - (b.progress ?? 0))))
+    readDetails(book).then(
+      (d) => (details = d),
+      (e) => {
+        console.warn('Could not read the book', e)
+        unreadable = true
+      },
+    )
+  })
+
+  const cover = $derived(coverUrl(book))
+  const pct = $derived(Math.round(book.progress * 100))
+  const hue = $derived([...book.title].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7))
+  const long = $derived((details?.description.length ?? 0) > 420)
+
+  const day = (ms: number) => new Date(ms).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' })
+  const size = (bytes: number) => (bytes < 1048576 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1048576).toFixed(1)} MB`)
+  const percent = (p: number | null | undefined) => (p == null ? '' : `${Math.round(p * 100)}%`)
+
+  /** Only what is known is listed. */
+  const facts = $derived(
+    (
+      [
+        ['Author', book.author],
+        ['Series', details?.series],
+        ['Publisher', details?.publisher],
+        ['Published', details?.published],
+        ['Language', details?.language],
+        ['Translator', details?.translator],
+        ['Contributors', details?.contributor],
+        ['Identifier', details?.identifier],
+        ['Rights', details?.rights],
+        ['Format', book.format.toUpperCase()],
+        ['Size', details && size(details.size)],
+        ['Pages', book.totalPages ? String(book.totalPages) : details?.pages ? String(details.pages) : ''],
+        ['Folder', folder || 'Root folder'],
+        ['Added', day(book.addedAt)],
+        ['Last read', book.lastReadAt ? ago(book.lastReadAt) : 'Not yet'],
+        ['Sync', syncOn ? (!book.syncEnabled ? 'This device only' : book.syncedAt ? `Synced ${ago(book.syncedAt)}` : 'Waiting to sync') : ''],
+      ] as [string, string | null | undefined][]
+    ).filter((f): f is [string, string] => !!f[1]),
+  )
+</script>
+
+<section class="book">
+  <header>
+    <!-- Reading grows this cover, as it does one in the library. -->
+    <div class="art" data-book={book.id}>
+      <div class="cover">
+        {#if cover}
+          <img src={cover} alt="" />
+        {:else}
+          <div class="placeholder" style="--h: {hue}">{book.title}</div>
+        {/if}
+      </div>
+    </div>
+    <div class="head">
+      <h2>{book.title}</h2>
+      <p class="author">{book.author || 'Unknown author'}</p>
+      {#if book.progress > 0}
+        <div class="progress" aria-label="{pct}% read"><div style="width: {Math.max(2, pct)}%"></div></div>
+        <p class="at">{book.progress >= 0.995 ? 'Finished' : `${pct}% read`}</p>
+      {/if}
+    </div>
+    <button class="read" onclick={() => onRead(book)}>
+      <Icon name="play" size={18} /> {book.lastReadAt ? 'Continue reading' : 'Read'}
+    </button>
+  </header>
+
+  <h3>Description</h3>
+  {#if details?.description}
+    <p class="summary" class:cut={long && !wholeSummary}>{details.description}</p>
+    {#if long}<button class="link" onclick={() => (wholeSummary = !wholeSummary)}>{wholeSummary ? 'Show less' : 'Show more'}</button>{/if}
+  {:else}
+    <p class="none">{details ? 'This file has no description.' : unreadable ? 'The file could not be read.' : 'Reading the file…'}</p>
+  {/if}
+
+  {#if details?.subjects.length}
+    <h3>Genres</h3>
+    <ul class="chips">{#each details.subjects as s (s)}<li>{s}</li>{/each}</ul>
+  {/if}
+
+  <h3>Tags <button class="link" onclick={() => onTags(book)}>Edit</button></h3>
+  {#if book.tags.length}
+    <ul class="chips">
+      {#each book.tags as t (t)}
+        <li class="tag" oncontextmenu={(e) => openMenuAtPointer(`tag:${t}`, e)}>
+          {t}
+          {#if bookMenu.id === `tag:${t}`}<TagMenu {canMerge} onPick={(action) => onTag(action, t)} />{/if}
+        </li>
+      {/each}
+    </ul>
+  {:else}
+    <p class="none">No tags.</p>
+  {/if}
+
+  <h3>Details</h3>
+  <dl>
+    {#each facts as [name, value] (name)}
+      <dt>{name}</dt>
+      <dd>
+        {value}
+        {#if name === 'Folder'}<button class="link move" onclick={() => onMove(book)}>Move to folder</button>{/if}
+      </dd>
+    {/each}
+  </dl>
+
+  <h3>Bookmarks <span class="count">{bookmarks.length}</span></h3>
+  {#if bookmarks.length}
+    <ul class="places">
+      {#each bookmarks as b (b.cfi)}
+        <li>
+          <button onclick={() => onRead(book, b.cfi)}>
+            <span class="what">{b.name || b.label || 'Bookmark'}</span>
+            {#if b.excerpt}<span class="excerpt">{b.excerpt}</span>{/if}
+            <span class="when">{[percent(b.progress), day(b.createdAt)].filter(Boolean).join(' · ')}</span>
+          </button>
+        </li>
+      {/each}
+    </ul>
+  {:else}
+    <p class="none">No bookmarks yet.</p>
+  {/if}
+
+  <h3>Notes <span class="count">{highlights.length}</span></h3>
+  {#if highlights.length}
+    <ul class="places">
+      {#each highlights as h (h.cfi)}
+        <li>
+          <button onclick={() => onRead(book, h.cfi)}>
+            <span class="quote" class:underline={h.style === 'underline'} style="--c: {colorValue(h.color)}">{h.text}</span>
+            <span class="when">{[percent(h.progress), day(h.createdAt)].filter(Boolean).join(' · ')}</span>
+          </button>
+        </li>
+      {/each}
+    </ul>
+  {:else}
+    <p class="none">No notes yet. Select text while reading to highlight it.</p>
+  {/if}
+</section>
+
+<style>
+  .book { max-width: 760px; margin: 0 auto; }
+  header { display: grid; grid-template-columns: auto 1fr; grid-template-rows: 1fr auto; gap: 0.9rem 1.4rem; }
+  .art { grid-row: span 2; width: 170px; }
+  .cover { aspect-ratio: 2 / 3; overflow: hidden; border-radius: 10px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.2); }
+  .cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .placeholder {
+    display: grid; place-items: center; width: 100%; height: 100%; padding: 12%; box-sizing: border-box; text-align: center;
+    overflow: hidden; color: #fff; font-family: Georgia, serif;
+    background: linear-gradient(160deg, hsl(var(--h) 45% 46%), hsl(calc(var(--h) + 40) 50% 30%));
+  }
+  .head { min-width: 0; }
+  h2 { margin: 0; font-size: 1.5rem; line-height: 1.25; overflow-wrap: anywhere; }
+  .author { margin: 0.35rem 0 0; color: var(--muted); }
+  .progress { height: 5px; margin-top: 0.9rem; border-radius: 3px; background: color-mix(in srgb, var(--fg) 10%, transparent); }
+  .progress div { height: 100%; border-radius: 3px; background: var(--accent); }
+  .at { margin: 0.3rem 0 0; font-size: 0.8rem; color: var(--muted); }
+  .read {
+    justify-self: start; display: flex; align-items: center; justify-content: center; gap: 0.5rem; height: 44px; padding: 0 1.8rem;
+    border: none; border-radius: 12px; color: var(--fg); font-size: 1rem; font-weight: 600;
+    background: color-mix(in srgb, var(--fg) 9%, transparent);
+  }
+  .read:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 14%, transparent); }
+  .read :global(svg) { color: var(--accent); fill: var(--accent); }
+
+  h3 { display: flex; align-items: baseline; gap: 0.6rem; margin: 1.8rem 0 0.6rem; font-size: 1rem; }
+  .count { color: var(--muted); font-weight: 400; font-size: 0.85rem; }
+  .link { padding: 0; border: none; font-size: 0.85rem; font-weight: 400; color: var(--accent); }
+  :global(html.mobile) .link { min-height: 0; }
+  .summary { margin: 0 0 0.4rem; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
+  .summary.cut { display: -webkit-box; -webkit-line-clamp: 6; line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+  .none { margin: 0; color: var(--muted); font-size: 0.9rem; }
+  .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+  .chips li { padding: 0.25rem 0.7rem; border-radius: 999px; font-size: 0.85rem; background: color-mix(in srgb, var(--fg) 7%, transparent); }
+  .tag { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.4rem 1.4rem; margin: 0; font-size: 0.9rem; }
+  dt { color: var(--muted); }
+  dd { margin: 0; overflow-wrap: anywhere; }
+  .move { height: auto; margin-left: 0.8rem; vertical-align: baseline; }
+  .places { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.4rem; }
+  .places button {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; width: 100%; padding: 0.7rem 0.8rem;
+    border: none; border-radius: 10px; text-align: left; background: color-mix(in srgb, var(--fg) 5%, transparent);
+  }
+  .places button:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 10%, transparent); }
+  .what { font-weight: 600; }
+  .excerpt { color: var(--muted); font-size: 0.85rem; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .when { color: var(--muted); font-size: 0.75rem; }
+  .quote { background: color-mix(in srgb, var(--c) 35%, transparent); border-radius: 3px; line-height: 1.55; }
+  .quote.underline { background: none; text-decoration: underline 2px var(--c); text-underline-offset: 3px; }
+
+  /* Narrow: a smaller cover beside the title, and Read across the whole width under them. */
+  @media (max-width: 560px) {
+    header { grid-template-rows: auto auto; }
+    .art { grid-row: auto; width: 108px; }
+    h2 { font-size: 1.2rem; }
+    .read { grid-column: 1 / -1; justify-self: stretch; height: 50px; }
+  }
+</style>

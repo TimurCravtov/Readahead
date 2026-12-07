@@ -10,6 +10,7 @@
     syncOn,
     canAdd,
     onOpen,
+    onView,
     onRemove,
     onSync,
     onMove,
@@ -23,19 +24,20 @@
     /** Whether to end the shelf with an empty cover that adds a book (not while searching or filtering). */
     canAdd: boolean
     onOpen: (b: Book) => void
+    onView: (b: Book) => void
     onRemove: (b: Book, everywhere: boolean) => void
     onSync: (b: Book, enabled: boolean) => void
     onMove: (b: Book) => void
     onTags: (b: Book) => void
     onShare: (b: Book) => void
-    onAdd: () => void
+    onAdd: (e: MouseEvent) => void
   } = $props()
 </script>
 
 {#if books.length || canAdd}
   <div class="books {layout}">
     {#each books as book (book.id)}
-      <BookCard {book} {layout} {syncOn} {onOpen} {onRemove} {onSync} {onMove} {onTags} {onShare} />
+      <BookCard {book} {layout} {syncOn} {onOpen} {onView} {onRemove} {onSync} {onMove} {onTags} {onShare} />
     {/each}
     {#if canAdd}
       <button class="add-tile" onclick={onAdd} title="Add books" aria-label="Add books">
