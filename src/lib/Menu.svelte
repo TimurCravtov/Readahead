@@ -11,9 +11,23 @@
     const h = menuEl?.offsetHeight ?? 260
     return bookMenu.y + h + 8 > innerHeight ? Math.max(8, bookMenu.y - h) : bookMenu.y
   })
+
+  const outside = (e: Event) => !menuEl?.contains(e.target as Node)
+
+  /** A new touch elsewhere (the start of a swipe) closes the menu. Not on a "more" button, whose tap toggles it. */
+  function onTouch(e: TouchEvent) {
+    if (outside(e) && !(e.target as Element).closest('[aria-haspopup="menu"]')) closeBookMenu()
+  }
 </script>
 
-<svelte:window onclick={closeBookMenu} onkeydown={(e) => e.key === 'Escape' && closeBookMenu()} onblur={closeBookMenu} />
+<!-- The menu stays put on the screen, so it goes when what it belongs to scrolls away. -->
+<svelte:window
+  onclick={closeBookMenu}
+  onkeydown={(e) => e.key === 'Escape' && closeBookMenu()}
+  onblur={closeBookMenu}
+  onscrollcapture={(e) => outside(e) && closeBookMenu()}
+  ontouchstartcapture={onTouch}
+/>
 
 <!-- The popup behind a book's or folder's "more" button and right click. Opened with `openMenu`. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
