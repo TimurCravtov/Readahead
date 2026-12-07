@@ -73,6 +73,18 @@ h3 { margin: 0 0 0.35rem; font-size: 1.05rem; }
 article { padding: 1.2rem 1.3rem; background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
 article p { margin: 0; color: var(--muted); font-size: 0.95rem; }
 
+/* What's new: one fold per version. */
+#versions { display: flex; flex-direction: column; gap: 0.6rem; max-width: 760px; }
+#versions details { background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+#versions summary { display: flex; align-items: center; gap: 0.8rem; padding: 0.9rem 1.2rem; cursor: pointer; list-style: none; }
+#versions summary::-webkit-details-marker { display: none; }
+#versions summary span { font-size: 0.9rem; color: var(--muted); }
+#versions summary::after { content: '+'; margin-left: auto; font-size: 1.4rem; line-height: 1; color: var(--accent); }
+#versions details[open] summary::after { content: '−'; }
+#versions h3 { margin: 0.4rem 1.2rem 0.2rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); }
+#versions ul { margin: 0 1.2rem 1rem; padding-left: 1.1rem; color: var(--muted); font-size: 0.95rem; }
+#versions li { margin-bottom: 0.25rem; }
+
 .get { padding-bottom: 1rem; }
 .foot { padding: 2rem 1.5rem 3rem; text-align: center; color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--line); }
 .foot p { margin: 0; }
