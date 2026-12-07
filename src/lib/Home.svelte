@@ -405,7 +405,14 @@
         {#if current && settings.showContinue && !narrowed}
           <div class="continue"><ContinueChip book={current} {onOpen} onHide={hideContinue} /></div>
         {/if}
-        <LibraryControls bind:query bind:sort bind:layout />
+        <LibraryControls
+          bind:query
+          bind:sort
+          bind:layout
+          onNewFolder={!narrowed && folderPath(folders, libraryNav.folder).length < MAX_DEPTH
+            ? () => (dialog = { kind: 'new', parent: libraryNav.folder })
+            : undefined}
+        />
         <TagFilter tags={tagChoices} bind:picked={pickedTags} />
         <FolderBar
           {folders}

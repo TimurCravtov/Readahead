@@ -8,10 +8,13 @@
     query = $bindable(),
     sort = $bindable(),
     layout = $bindable(),
+    onNewFolder,
   }: {
     query: string
     sort: Sort
     layout: Layout
+    /** Left out where no folder can be made: in the deepest folder, and while searching or filtering. */
+    onNewFolder?: () => void
   } = $props()
 </script>
 
@@ -21,6 +24,11 @@
   <select bind:value={sort} aria-label="Sort by">
     {#each SORTS as s}<option value={s.id}>{s.label}</option>{/each}
   </select>
+  {#if onNewFolder}
+    <button class="new" onclick={onNewFolder} title="New folder" aria-label="New folder">
+      <Icon name="folderPlus" size={18} />
+    </button>
+  {/if}
   <div class="seg" role="group" aria-label="Layout">
     <button aria-label="Grid" class:active={layout === 'grid'} onclick={() => (layout = 'grid')}>
       <Icon name="grid" size={15} />
@@ -39,6 +47,13 @@
     color: var(--fg); background: color-mix(in srgb, var(--fg) 6%, transparent);
   }
   select option { background: var(--bg); color: var(--fg); }
+  /* The folder-with-a-plus, as high as the sort box beside it. */
+  .new {
+    display: grid; place-items: center; width: 34px; height: 30px; padding: 0; border: none; border-radius: 8px;
+    background: color-mix(in srgb, var(--fg) 6%, transparent);
+  }
+  .new:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 12%, transparent); }
+  :global(html.mobile) .new { min-height: 0; width: 40px; }
   .seg { display: flex; padding: 2px; border-radius: 8px; background: color-mix(in srgb, var(--fg) 6%, transparent); }
   .seg button { display: grid; place-items: center; width: 30px; height: 26px; padding: 0; border: none; border-radius: 6px; }
   .seg button.active { background: var(--bg); color: var(--fg); box-shadow: 0 1px 3px rgb(0 0 0 / 0.15); }

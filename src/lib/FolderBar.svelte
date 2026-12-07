@@ -48,7 +48,7 @@
   </nav>
 {/if}
 
-{#if showFolders}
+{#if showFolders && children.length}
   <div class="folders">
     {#each children as folder (folder.id)}
       {@const count = booksWithin(books, folders, folder.id).length}
@@ -89,10 +89,6 @@
         </Menu>
       {/if}
     {/each}
-    <!-- The path holds the folders above, so its length is the current depth. -->
-    {#if path.length < MAX_DEPTH}
-      <button class="new" onclick={() => onNew(current)}><Icon name="plus" size={15} /> New folder</button>
-    {/if}
   </div>
 {/if}
 
@@ -114,11 +110,6 @@
   .count { color: var(--muted); font-size: 0.78rem; font-variant-numeric: tabular-nums; }
   .more { display: grid; place-items: center; width: 38px; height: 36px; padding: 0; border: none; border-radius: 8px; color: var(--muted); }
   .more:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }
-  .new {
-    display: flex; align-items: center; gap: 0.35rem; height: 38px; padding: 0 0.8rem; border-radius: 10px; font-size: 0.82rem;
-    color: var(--muted); border: 1px dashed color-mix(in srgb, var(--muted) 55%, transparent);
-  }
-  .new:hover { color: var(--fg); border-color: var(--fg); }
   :global(html.mobile) .more { width: 46px; height: 44px; }
   :global(html.mobile) .more :global(svg) { width: 26px; height: 26px; }
 </style>
