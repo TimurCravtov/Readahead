@@ -26,7 +26,10 @@ export interface Book {
   tags: string[]
 }
 
-export const SUPPORTED_EXTENSIONS = ['epub', 'mobi', 'azw3', 'azw', 'fb2', 'fbz', 'cbz', 'pdf', 'txt', 'md', 'markdown']
+/** Word, PowerPoint and spreadsheet files, which `office.ts` turns into books. */
+const OFFICE_FORMATS = ['docx', 'pptx', 'xlsx', 'csv']
+
+export const SUPPORTED_EXTENSIONS = ['epub', 'mobi', 'azw3', 'azw', 'fb2', 'fbz', 'cbz', 'pdf', 'txt', 'md', 'markdown', ...OFFICE_FORMATS]
 
 export const listBooks = () => invoke<Book[]>('list_books')
 
@@ -56,12 +59,14 @@ async function readBookBytes(book: Book): Promise<ArrayBuffer> {
 
 /**
  * What to hand to foliate's `view.open()`: the file itself for the formats foliate
- * reads, or a ready-made book object for text and Markdown, which it does not.
+ * reads, or a ready-made book object for text, Markdown and office files, which it does not.
  */
 export async function readBookFile(book: Book): Promise<File | TextBook> {
   const bytes = await readBookBytes(book)
   const kind = textKind(book.format)
   if (kind) return makeTextBook(decodeText(bytes), kind)
+  // Loaded only when such a file is opened: the Word reader is large.
+  if (OFFICE_FORMATS.includes(book.format)) return (await import('./office')).makeOfficeBook(bytes, book.format)
   return new File([bytes], `${book.id}.${book.format}`)
 }
 
@@ -152,12 +157,12 @@ export function readMetadata(book: Book): Promise<void> {
 
 /**
  * Make the covers that are missing (a PDF's is its first page). Importing does that already; this is for books it missed:
- * added before it did, too slow to read then, or added on Android while covers could not be saved there. Text and
- * Markdown files have none. `onCover` is called after each one.
+ * added before it did, too slow to read then, or added on Android while covers could not be saved there. Text,
+ * Markdown and office files have none. `onCover` is called after each one.
  */
 export function fillMissingCovers(books: Book[], onCover: () => void) {
   for (const book of books) {
-    if (textKind(book.format) || book.coverPath || coverTried.has(book.id)) continue
+    if (textKind(book.format) || OFFICE_FORMATS.includes(book.format) || book.coverPath || coverTried.has(book.id)) continue
     coverTried.add(book.id)
     queued(async () => {
       const parsed = await parseBook(book)

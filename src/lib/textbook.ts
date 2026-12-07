@@ -21,7 +21,7 @@ export const textKind = (format: string): TextKind | null =>
 /** About how much HTML one section may hold before it is split. */
 const PART_LIMIT = 60_000
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 /** Plain-text lines that start a chapter. */
 const CHAPTER_LINE =
@@ -115,10 +115,23 @@ export interface TextBook {
   getTOCFragment: (doc: Document, id: string) => Element | null
   isExternal: (uri: string) => boolean
   destroy: () => void
+  /** Set for books of fixed pages (slides, spreadsheets). */
+  rendition?: { layout: 'pre-paginated'; spread: 'none' }
 }
 
 export function makeTextBook(text: string, kind: TextKind): TextBook {
   const html = kind === 'md' ? (markdown.parse(text, { async: false }) as string) : textToHtml(text)
+  return makeHtmlBook(html, { h1IsTitle: kind === 'md' })
+}
+
+/**
+ * A reflowable book from one long piece of HTML (our own, never a file's), cut into chapters at its headings.
+ * `urls` are blob links the HTML uses, released with the book.
+ */
+export function makeHtmlBook(
+  html: string,
+  meta: { title?: string; author?: string; h1IsTitle?: boolean; urls?: string[] },
+): TextBook {
   const body = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html').body
 
   // Anchors for every heading (github-style slugs, made unique).
@@ -133,7 +146,7 @@ export function makeTextBook(text: string, kind: TextKind): TextBook {
   // Where chapters begin: every h1 if there are several, otherwise h2 (an only h1 is the title).
   const count = (sel: string) => body.querySelectorAll(sel).length
   const level = count('h1') >= 2 ? 1 : count('h2') >= 2 ? 2 : 0
-  const title = kind === 'md' ? (body.querySelector('h1')?.textContent?.trim() ?? '') : ''
+  const title = meta.title || (meta.h1IsTitle ? (body.querySelector('h1')?.textContent?.trim() ?? '') : '')
 
   // Cut the top-level elements into chapters, then each chapter into parts.
   const chapters: { title: string; els: Element[] }[] = [{ title: title || 'Start', els: [] }]
@@ -178,7 +191,7 @@ export function makeTextBook(text: string, kind: TextKind): TextBook {
   const unnamed = level === 0 && !title
   if (unnamed && parts.length > 1) parts.forEach((p, i) => (p.title = `Part ${i + 1}`))
 
-  const urls: string[] = []
+  const urls: string[] = [...(meta.urls ?? [])]
   const idMap = new Map<string, number>()
   const docs = parts.map((p, index) => {
     for (const m of p.html.matchAll(/ id="([^"]+)"/g)) idMap.set(m[1]!, index)
@@ -190,7 +203,7 @@ export function makeTextBook(text: string, kind: TextKind): TextBook {
   })
 
   return {
-    metadata: { title, author: '', language: '' },
+    metadata: { title, author: meta.author ?? '', language: '' },
     sections: docs.map((d, id) => ({
       id,
       load: () => d.url,

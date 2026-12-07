@@ -8,7 +8,7 @@
 <div class="empty">
   <img class="mark" src={logo} alt="" />
   <h1>Your library is empty</h1>
-  <p>Drop EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT or Markdown files here, or pick them from disk.</p>
+  <p>Drop books or documents here (EPUB, PDF, MOBI, Word, PowerPoint, Excel and more), or pick them from disk.</p>
   <button class="cta" onclick={onAdd}><Icon name="upload" /> Add books</button>
 </div>
 

@@ -9,6 +9,15 @@ each with a list.
 
 ## Unreleased
 
+### New
+
+- Open Word documents (.docx), PowerPoint slides (.pptx) and spreadsheets (.xlsx, .csv). Slides show their text,
+  pictures, shapes and tables; charts and animations are not drawn.
+
+### Improved
+
+- The add button in the title bar is square on phones.
+
 ## 0.4.0 — 2026-12-07
 
 ### New

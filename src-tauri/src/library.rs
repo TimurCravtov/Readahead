@@ -94,7 +94,7 @@ CREATE TABLE IF NOT EXISTS book_tags (
 );
 ";
 
-const SUPPORTED: &[&str] = &["epub", "mobi", "azw3", "azw", "fb2", "fbz", "cbz", "pdf", "txt", "md", "markdown"];
+const SUPPORTED: &[&str] = &["epub", "mobi", "azw3", "azw", "fb2", "fbz", "cbz", "pdf", "txt", "md", "markdown", "docx", "pptx", "xlsx", "csv"];
 
 pub struct Library {
     pub(crate) db: Mutex<Connection>,
@@ -393,6 +393,13 @@ fn sniff_format(bytes: &[u8]) -> Option<&'static str> {
         return Some("pdf");
     }
     if bytes.starts_with(b"PK\x03\x04") {
+        // Office files are zips too; the names of their parts are listed at the end.
+        let tail = &bytes[bytes.len().saturating_sub(256 * 1024)..];
+        for (part, format) in [("word/document.xml", "docx"), ("ppt/presentation.xml", "pptx"), ("xl/workbook.xml", "xlsx")] {
+            if tail.windows(part.len()).any(|w| w == part.as_bytes()) {
+                return Some(format);
+            }
+        }
         // An EPUB is a zip whose first entry is "mimetype", holding this text; other zips are comics.
         let head = &bytes[..bytes.len().min(120)];
         return Some(if head.windows(20).any(|w| w == b"application/epub+zip") { "epub" } else { "cbz" });
@@ -844,6 +851,9 @@ mod tests {
         epub.extend_from_slice(b"mimetypeapplication/epub+zip");
         assert_eq!(sniff_format(&epub), Some("epub"));
         assert_eq!(sniff_format(b"PK\x03\x04 and a page.jpg"), Some("cbz"));
+        assert_eq!(sniff_format(b"PK\x03\x04 .. word/document.xml"), Some("docx"));
+        assert_eq!(sniff_format(b"PK\x03\x04 .. ppt/presentation.xml"), Some("pptx"));
+        assert_eq!(sniff_format(b"PK\x03\x04 .. xl/workbook.xml"), Some("xlsx"));
         let mut mobi = vec![0u8; 60];
         mobi.extend_from_slice(b"BOOKMOBI");
         mobi.extend_from_slice(&[0; 20]);

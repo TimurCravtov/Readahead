@@ -53,8 +53,8 @@
 
 ## About
 
-Readahead is an ebook reader. It opens the books you already have (**EPUB, PDF, MOBI, AZW3, FB2, CBZ comics, plain text and
-Markdown**), keeps your place, highlights and bookmarks, and can carry them between your devices. Your library stays on your
+Readahead is an ebook reader. It opens the books you already have (**EPUB, PDF, MOBI, AZW3, FB2, CBZ comics, plain text,
+Markdown, Word, PowerPoint and spreadsheets**), keeps your place, highlights and bookmarks, and can carry them between your devices. Your library stays on your
 own machine unless you turn sync on.
 
 ## Features
