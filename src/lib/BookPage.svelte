@@ -1,6 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import Icon from './Icon.svelte'
+  import TagMenu from './TagMenu.svelte'
+  import { bookMenu, openMenuAtPointer } from './bookMenu.svelte'
+  import type { TagAction } from './folders'
   import { coverUrl, readDetails, type Book, type BookDetails } from './library'
   import { listBookmarks, type Bookmark } from './bookmarks'
   import { colorValue, listHighlights, type Highlight } from './highlights'
@@ -14,6 +17,8 @@
     onRead,
     onTags,
     onMove,
+    canMerge,
+    onTag,
   }: {
     book: Book
     /** The folder it is in; '' at the top of the library. */
@@ -23,6 +28,9 @@
     onRead: (b: Book, at?: string) => void
     onTags: (b: Book) => void
     onMove: (b: Book) => void
+    /** There is another tag in the library to merge with. */
+    canMerge: boolean
+    onTag: (action: TagAction, tag: string) => void
   } = $props()
 
   let details = $state<BookDetails | null>(null)
@@ -68,7 +76,7 @@
         ['Format', book.format.toUpperCase()],
         ['Size', details && size(details.size)],
         ['Pages', book.totalPages ? String(book.totalPages) : details?.pages ? String(details.pages) : ''],
-        ['Folder', folder || 'Library'],
+        ['Folder', folder || 'Root folder'],
         ['Added', day(book.addedAt)],
         ['Last read', book.lastReadAt ? ago(book.lastReadAt) : 'Not yet'],
         ['Sync', syncOn ? (!book.syncEnabled ? 'This device only' : book.syncedAt ? `Synced ${ago(book.syncedAt)}` : 'Waiting to sync') : ''],
@@ -117,16 +125,26 @@
 
   <h3>Tags <button class="link" onclick={() => onTags(book)}>Edit</button></h3>
   {#if book.tags.length}
-    <ul class="chips">{#each book.tags as t (t)}<li>{t}</li>{/each}</ul>
+    <ul class="chips">
+      {#each book.tags as t (t)}
+        <li class="tag" oncontextmenu={(e) => openMenuAtPointer(`tag:${t}`, e)}>
+          {t}
+          {#if bookMenu.id === `tag:${t}`}<TagMenu {canMerge} onPick={(action) => onTag(action, t)} />{/if}
+        </li>
+      {/each}
+    </ul>
   {:else}
     <p class="none">No tags.</p>
   {/if}
 
-  <h3>Details <button class="link" onclick={() => onMove(book)}>Move to folder</button></h3>
+  <h3>Details</h3>
   <dl>
     {#each facts as [name, value] (name)}
       <dt>{name}</dt>
-      <dd>{value}</dd>
+      <dd>
+        {value}
+        {#if name === 'Folder'}<button class="link move" onclick={() => onMove(book)}>Move to folder</button>{/if}
+      </dd>
     {/each}
   </dl>
 
@@ -198,9 +216,11 @@
   .none { margin: 0; color: var(--muted); font-size: 0.9rem; }
   .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
   .chips li { padding: 0.25rem 0.7rem; border-radius: 999px; font-size: 0.85rem; background: color-mix(in srgb, var(--fg) 7%, transparent); }
+  .tag { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.4rem 1.4rem; margin: 0; font-size: 0.9rem; }
   dt { color: var(--muted); }
   dd { margin: 0; overflow-wrap: anywhere; }
+  .move { height: auto; margin-left: 0.8rem; vertical-align: baseline; }
   .places { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.4rem; }
   .places button {
     display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; width: 100%; padding: 0.7rem 0.8rem;

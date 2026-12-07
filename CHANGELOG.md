@@ -15,6 +15,7 @@ each with a list.
   the bin in the bottom right corner to remove them. On phones, hold a book and then move it.
 - Tapping a book opens its page: **Read** at the top, then its description, genres, tags, details, bookmarks and notes.
   Tap a bookmark or note to start reading there.
+- Hold a tag (or right click it) to rename it, merge it with other tags, or delete it from all books.
 - Tap the top left corner of a page to switch between light and dark: the last light and the last dark theme you
   picked in Settings.
 - Open Word documents (.docx), PowerPoint slides (.pptx) and spreadsheets (.xlsx, .csv). Slides show their text,

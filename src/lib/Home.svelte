@@ -39,6 +39,7 @@
   import FolderNameDialog from './FolderNameDialog.svelte'
   import MoveDialog from './MoveDialog.svelte'
   import TagsDialog from './TagsDialog.svelte'
+  import MergeTagsDialog from './MergeTagsDialog.svelte'
   import { libraryNav } from './libraryNav.svelte'
   import {
     listFolders,
@@ -48,6 +49,9 @@
     deleteFolder,
     setBookFolder,
     setBookTags,
+    changeTags,
+    MAX_TAG_NAME,
+    type TagAction,
     booksWithin,
     tagsOf,
     hasTag,
@@ -67,6 +71,8 @@
   let folders = $state<Folder[]>([])
   let pickedTags = $state<string[]>([])
   let dialog = $state<
+    | { kind: 'renameTag'; tag: string }
+    | { kind: 'mergeTag'; tag: string }
     | { kind: 'new'; parent: string | null }
     | { kind: 'rename' | 'moveFolder'; folder: Folder }
     | { kind: 'moveBook' | 'tags'; book: Book }
@@ -228,6 +234,29 @@
       { title: 'Flatten folder', kind: 'warning', okLabel: 'Flatten' },
     )
     if (ok) await organise(inside.reduce((done, id) => done.then(() => deleteFolder(id)), Promise.resolve()))
+  }
+
+  /** Rename, merge or delete tags on every book, keeping the filter on what they became. */
+  async function retag(from: string[], to?: string) {
+    await changeTags(books, from, to)
+    if (pickedTags.some((t) => hasTag(from, t))) {
+      const kept = pickedTags.filter((t) => !hasTag(from, t) && t.toLowerCase() !== to?.toLowerCase())
+      pickedTags = to ? [...kept, to.trim().replace(/\s+/g, ' ')] : kept
+    }
+  }
+
+  async function tagAction(action: TagAction, tag: string) {
+    if (action === 'rename') dialog = { kind: 'renameTag', tag }
+    else if (action === 'merge') dialog = { kind: 'mergeTag', tag }
+    else {
+      const count = books.filter((b) => hasTag(b.tags, tag)).length
+      const ok = await ask(`Delete the tag “${tag}” from ${count === 1 ? '1 book' : `${count} books`}? No books are deleted.`, {
+        title: 'Delete tag',
+        kind: 'warning',
+        okLabel: 'Delete tag',
+      })
+      if (ok) await organise(retag([tag]))
+    }
   }
 
   async function removeFolder(folder: Folder) {
@@ -421,6 +450,8 @@
               onRead={onOpen}
               onTags={(book) => (dialog = { kind: 'tags', book })}
               onMove={(book) => (dialog = { kind: 'moveBook', book })}
+              canMerge={tagsOf(books).length > 1}
+              onTag={tagAction}
             />
           {/key}
         {/if}
@@ -439,7 +470,7 @@
             ? () => (dialog = { kind: 'new', parent: libraryNav.folder })
             : undefined}
         />
-        <TagFilter tags={tagChoices} bind:picked={pickedTags} />
+        <TagFilter tags={tagChoices} bind:picked={pickedTags} canMerge={tagsOf(books).length > 1} onAct={tagAction} />
         <FolderBar
           {folders}
           {books}
@@ -516,6 +547,29 @@
     {folders}
     current={book.folderId}
     onPick={(to) => organise(setBookFolder(book.id, to))}
+    onCancel={() => (dialog = null)}
+  />
+{:else if dialog?.kind === 'renameTag'}
+  {@const tag = dialog.tag}
+  <FolderNameDialog
+    title="Rename tag “{tag}”"
+    confirmLabel="Rename"
+    initial={tag}
+    label="Tag name"
+    maxlength={MAX_TAG_NAME}
+    onSave={async (name) => {
+      await retag([tag], name)
+      dialog = null
+      await refresh()
+    }}
+    onCancel={() => (dialog = null)}
+  />
+{:else if dialog?.kind === 'mergeTag'}
+  {@const tag = dialog.tag}
+  <MergeTagsDialog
+    {tag}
+    others={tagsOf(books).filter((t) => t.toLowerCase() !== tag.toLowerCase())}
+    onMerge={(from, to) => organise(retag(from, to))}
     onCancel={() => (dialog = null)}
   />
 {:else if dialog?.kind === 'tags'}

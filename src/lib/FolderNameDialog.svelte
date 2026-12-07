@@ -6,12 +6,17 @@
     title,
     confirmLabel,
     initial = '',
+    label = 'Folder name',
+    maxlength = 60,
     onSave,
     onCancel,
   }: {
     title: string
     confirmLabel: string
     initial?: string
+    /** What is being named. */
+    label?: string
+    maxlength?: number
     /** Rejects with the reason when the name is not accepted. */
     onSave: (name: string) => Promise<unknown>
     onCancel: () => void
@@ -33,7 +38,7 @@
 </script>
 
 <Modal {title} {confirmLabel} onConfirm={save} {onCancel}>
-  <input type="text" bind:this={input} bind:value={name} oninput={() => (error = '')} maxlength="60" placeholder="Folder name" aria-label="Folder name" />
+  <input type="text" bind:this={input} bind:value={name} oninput={() => (error = '')} {maxlength} placeholder={label} aria-label={label} />
   {#if error}<p role="alert">{error}</p>{/if}
 </Modal>
 
