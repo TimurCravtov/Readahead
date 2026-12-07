@@ -12,6 +12,10 @@ use tauri_plugin_window_state::StateFlags;
 /// The app used to be called Readiohead (data dir `dev.readiohead.app`).
 /// If the library is only in the old folder, move it to the new one.
 fn migrate_old_data(root: &std::path::Path) {
+    // Only for the real app: a development copy must not take the library.
+    if !root.ends_with("dev.readahead.app") {
+        return;
+    }
     let Some(parent) = root.parent() else { return };
     let old = parent.join("dev.readiohead.app");
     if old.join("library.db").exists() && !root.join("library.db").exists() {

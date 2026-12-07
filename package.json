@@ -8,6 +8,7 @@
     "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "tauri": "tauri",
+    "app": "tauri dev --config src-tauri/tauri.dev.conf.json",
     "icon": "node scripts/set-icon.mjs icon.svg",
     "icon:bw": "node scripts/set-icon.mjs icon-bw.svg",
     "release": "node scripts/release.mjs"
