@@ -20,6 +20,8 @@ each with a list.
 - What's new: after an update the app shows what changed, and an available update shows it before you install.
 - Settings are in tabs on every screen: Font and Text are one tab, and Sync has its own.
 - In a book, the gear button opens the settings, with full screen inside it.
+- On phones, pull a page down to bookmark it, or to remove its bookmark. A bookmarked page shows a ribbon in its
+  corner.
 
 ### Improved
 

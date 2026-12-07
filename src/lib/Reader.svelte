@@ -212,7 +212,10 @@
   })
   const bookmarked = $derived(pageBookmarks.length > 0)
 
-  async function toggleBookmark() {
+  const toggleBookmark = () => bookmarkPage(true)
+
+  /** Bookmark this page, or remove its bookmarks. With `openList` a new one opens the list, its name ready to type over. */
+  async function bookmarkPage(openList: boolean) {
     const d = lastDetail
     if (!d) return
     if (pageBookmarks.length) {
@@ -231,10 +234,84 @@
       createdAt: Date.now(),
     }
     bookmarks = [...bookmarks, b]
-    // Open the list with the new bookmark's name ready to type over.
-    drawer = 'bookmarks'
-    renameCfi = b.cfi
+    if (openList) {
+      drawer = 'bookmarks'
+      renameCfi = b.cfi
+    }
     await saveBookmark(book.id, b)
+  }
+
+  // Pull the page down with one finger to bookmark it, or to remove its bookmark (phones; as in Readest). The page
+  // follows the finger at half speed; let go past PULL_AT to do it.
+  const PULL_AT = 64
+  const PULL_MAX = 110
+  let pull = $state(0)
+  /** The finger is on the page: no easing while the page follows it. */
+  let pulling = $state(false)
+  const pullReady = $derived(pull >= PULL_AT)
+
+  /** Whether a downward swipe may bookmark: paginated, nothing selected or zoomed, no panel open, pages side by side. */
+  function canPull(doc: Document): boolean {
+    const r = view?.renderer
+    if (!r || r.scrolled || handles || drawer || tocOpen || pageZoom != null) return false
+    if (doc.getSelection()?.isCollapsed === false || (globalThis.visualViewport?.scale ?? 1) > 1) return false
+    // In vertical writing, pages turn with a vertical swipe.
+    return !doc.body || !getComputedStyle(doc.body).writingMode.startsWith('vertical')
+  }
+
+  /** Watch a book page for a pull. It listens before the paginator, and keeps the moves of a pull from it. */
+  function attachPull(doc: Document) {
+    let from: { x: number; y: number } | null = null
+    let engaged = false
+    const reset = () => {
+      from = null
+      engaged = false
+      pulling = false
+    }
+    doc.addEventListener(
+      'touchstart',
+      (e) => {
+        reset()
+        const t = e.touches[0]
+        if (e.touches.length === 1 && t) from = { x: t.screenX, y: t.screenY }
+      },
+      { capture: true, passive: true },
+    )
+    doc.addEventListener(
+      'touchmove',
+      (e) => {
+        if (!from) return
+        const t = e.touches[0]
+        if (e.touches.length !== 1 || !t) {
+          pull = 0
+          return reset()
+        }
+        const dx = t.screenX - from.x
+        const dy = t.screenY - from.y
+        if (!engaged) {
+          if (Math.hypot(dx, dy) < 12) return
+          // Only a clear downward swipe; anything else (a page turn, a pinch) is left to the book.
+          if (dy < Math.abs(dx) * 1.5 || !canPull(doc)) return void (from = null)
+          engaged = true
+          pulling = true
+        }
+        e.preventDefault()
+        e.stopPropagation()
+        pull = Math.min(PULL_MAX, Math.max(0, dy) / 2)
+      },
+      { capture: true, passive: false },
+    )
+    const release = () => {
+      const done = engaged && pullReady
+      reset()
+      pull = 0
+      if (done) bookmarkPage(false)
+    }
+    doc.addEventListener('touchend', release, { capture: true })
+    doc.addEventListener('touchcancel', () => {
+      reset()
+      pull = 0
+    }, { capture: true })
   }
 
   /** A bookmark just made, which the panel opens for naming. */
@@ -1189,6 +1266,7 @@
         return { x: x + (f?.left ?? 0), y: y + (f?.top ?? 0) }
       })
       doc.addEventListener('keydown', (ev) => ev.key === 'F11' && toggleFullscreen())
+      attachPull(doc)
       // Selecting across pages: see startDrag.
       doc.addEventListener('mousedown', (ev) => {
         if (ev.button === 0) onSelectStart(doc, ev)
@@ -1406,8 +1484,15 @@
   onpointermove={(e) => onPoint(e.clientX, e.clientY)}
 >
   <!-- Clicks on the page margins reach us here; clicks on the text arrive via the iframe handler. -->
+  <div class="pull" class:ready={pullReady} class:settling={!pulling} style:height="{pull}px" aria-hidden="true">
+    <span class="pull-tag"><Icon name="bookmark" filled={bookmarked !== pullReady} size={18} /></span>
+    <span>{pullReady ? 'Release to' : 'Pull to'} {bookmarked ? 'remove the bookmark' : 'bookmark'}</span>
+  </div>
+  {#if bookmarked}<span class="ribbon" aria-label="This page is bookmarked"></span>{/if}
   <div
     class="reader"
+    class:settling={!pulling}
+    style:transform={pull ? `translateY(${pull}px)` : undefined}
     role="presentation"
     onclick={(e) => {
       if (e.target === e.currentTarget || (e.target as Element).tagName === 'FOLIATE-VIEW') onZoneClick(e.clientX)
@@ -1565,6 +1650,22 @@
   .stage { --footer-h: 28px; flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; overflow: hidden; }
   .reader { flex: 1; min-height: 0; position: relative; margin-top: var(--footer-h); }
   .host { position: absolute; inset: 0; }
+  .reader.settling { transition: transform 0.2s ease-out; }
+  /* What a pull down on the page will do, in the space it opens above the page. */
+  .pull {
+    position: absolute; top: var(--footer-h); left: 0; right: 0; z-index: 2; overflow: hidden;
+    display: flex; align-items: center; justify-content: center; gap: 0.4rem;
+    color: var(--muted); font-size: 0.8rem; pointer-events: none;
+  }
+  .pull.settling { transition: height 0.2s ease-out; }
+  .pull.ready { color: var(--accent); }
+  .pull-tag { display: flex; transition: transform 0.15s; }
+  .pull.ready .pull-tag { transform: scale(1.2); }
+  /* A bookmarked page wears a ribbon in its top corner. */
+  .ribbon {
+    position: absolute; top: 0; right: 18px; z-index: 2; width: 14px; height: 24px; pointer-events: none;
+    background: var(--accent); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
+  }
   footer { display: flex; align-items: center; gap: 1rem; height: var(--footer-h); flex-shrink: 0; padding: 0 1rem; font-size: 0.8rem; color: var(--muted); }
   .chapter { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .num { font-variant-numeric: tabular-nums; }
