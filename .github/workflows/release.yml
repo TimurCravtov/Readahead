@@ -38,6 +38,8 @@ jobs:
         run: |
           {
             echo 'body<<CHANGELOG_END'
+            echo "![Readahead](https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/docs/release-banner.jpg)"
+            echo
             node scripts/changelog.mjs notes "$TAG"
             echo
             echo 'Download the Windows installer (`-setup.exe`) or the Android APK below.'
