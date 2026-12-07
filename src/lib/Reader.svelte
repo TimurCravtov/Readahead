@@ -1643,7 +1643,6 @@
   >
     <div class="labels">
       <div class="side left">
-      <span class="chapter">{chapter}</span>
       <div class="hist">
         <button disabled={!canGoBack} onclick={() => view?.history.back()} title="Go back to where you were (Alt+Left)" aria-label="Go back">
           <Icon name="undo" size={16} />
@@ -1783,14 +1782,13 @@
     transition: opacity 150ms ease, transform 150ms ease;
   }
   .controls.visible { opacity: 1; transform: none; pointer-events: auto; }
-  /* Three parts: the chapter and history at the left, the progress line exactly in the middle, the page and settings at the right. */
+  /* Three parts: history at the left, the progress line exactly in the middle, the page and settings at the right. */
   .labels {
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 520px) minmax(0, 1fr);
     align-items: center; gap: 0.75rem; height: 38px; font-size: 0.85rem; color: var(--muted);
   }
   .side { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
   .side.right { justify-content: flex-end; }
-  .labels .chapter { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .hist { display: flex; gap: 2px; margin-right: -0.25rem; }
   .hist button {
     display: grid; place-items: center; width: 34px; height: 30px; padding: 0;
@@ -1817,13 +1815,12 @@
   .handle.end::before { left: 10px; border-radius: 0 50% 50% 50%; }
   .handle.start::before { right: 10px; border-radius: 50% 0 50% 50%; }
 
-  /* Phones: full-width bar in two rows (the progress line on its own row, then chapter, history, page, text settings) with big buttons. */
+  /* Phones: full-width bar in two rows (the progress line on its own row, then history, page, text settings) with big buttons. */
   :global(html.mobile) .controls { padding: 0 0.6rem; }
   :global(html.mobile) .labels { display: flex; flex-wrap: wrap; height: auto; gap: 0 0.6rem; padding: 0.1rem 0 0.3rem; font-size: 0.95rem; }
   :global(html.mobile) .side { display: contents; }
   :global(html.mobile) .track-slot { order: -1; flex: 1 1 100%; }
-  :global(html.mobile) .labels .chapter { flex: 1 1 0; }
-  :global(html.mobile) .hist { gap: 0.25rem; margin-right: 0; }
+  :global(html.mobile) .hist { gap: 0.25rem; margin-right: auto; }
   :global(html.mobile) .hist button, :global(html.mobile) .aa { width: 46px; height: 46px; margin: 0; }
   :global(html.mobile) .note.raised { bottom: 120px; }
 </style>
