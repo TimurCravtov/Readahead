@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
+  import { isMobile } from './platform'
   import { HIGHLIGHT_COLORS, colorValue, type HighlightColor, type HighlightStyle } from './highlights'
 
   let {
@@ -32,8 +33,11 @@
   const TOP_LIMIT = 48 // keep clear of the title bar
 
   // Centered above the text; below it when there is no room above, and never off the bottom of the screen.
+  // A phone's screen is narrow: there it is always in the middle of it.
   const left = $derived(
-    Math.max(8, Math.min(window.innerWidth - width - 8, (anchor.left + anchor.right) / 2 - width / 2)),
+    isMobile
+      ? Math.max(8, (window.innerWidth - width) / 2)
+      : Math.max(8, Math.min(window.innerWidth - width - 8, (anchor.left + anchor.right) / 2 - width / 2)),
   )
   const top = $derived(
     anchor.top - height - GAP >= TOP_LIMIT

@@ -1359,6 +1359,8 @@
       const anchor = doc && anchorOf(doc, range, pointer)
       if (!h || !doc || !anchor) return
       note && closeNote()
+      // Clicking the highlight whose menu is open puts the menu away.
+      if (toolbar?.mode === 'edit' && toolbar.cfi === h.cfi) return closeToolbar()
       toolbar = { mode: 'edit', anchor, style: h.style, color: h.color, doc, cfi: h.cfi }
     })
     v.addEventListener('link', (e) => {
