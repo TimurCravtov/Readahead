@@ -183,9 +183,11 @@
   .at { margin: 0.3rem 0 0; font-size: 0.8rem; color: var(--muted); }
   .read {
     justify-self: start; display: flex; align-items: center; justify-content: center; gap: 0.5rem; height: 44px; padding: 0 1.8rem;
-    border: none; border-radius: 12px; background: var(--accent); color: #fff; font-size: 1rem; font-weight: 600;
+    border: none; border-radius: 12px; color: var(--fg); font-size: 1rem; font-weight: 600;
+    background: color-mix(in srgb, var(--fg) 9%, transparent);
   }
-  .read:hover { color: #fff; filter: brightness(1.08); }
+  .read:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 14%, transparent); }
+  .read :global(svg) { color: var(--accent); fill: var(--accent); }
 
   h3 { display: flex; align-items: baseline; gap: 0.6rem; margin: 1.8rem 0 0.6rem; font-size: 1rem; }
   .count { color: var(--muted); font-weight: 400; font-size: 0.85rem; }
