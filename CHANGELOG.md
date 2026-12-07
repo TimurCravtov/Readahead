@@ -20,6 +20,10 @@ each with a list.
 
 - The add button in the title bar is square on phones.
 
+### Fixed
+
+- On phones, typing in a book (naming a bookmark, searching) no longer moves you to an earlier page.
+
 ## 0.4.0 — 2026-12-07
 
 ### New

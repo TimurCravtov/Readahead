@@ -206,6 +206,8 @@
   // a page counts as bookmarked when a bookmark falls within the text on screen.
   let bookmarks = $state<Bookmark[]>([])
   let drawer = $state<PanelTab | null>(null)
+  /** What the book is laid out in. */
+  let bookArea: HTMLDivElement
   // The table of contents is its own panel, on the left.
   let tocOpen = $state(false)
   let tocHref = $state('')
@@ -1022,7 +1024,23 @@
     tick()
   }
 
+  // A phone's keyboard shrinks the window. The book keeps its size while a field is typed in: paging it again for the
+  // smaller screen, and once more afterwards, loses the reader's place.
+  let held = $state<{ height: number; window: number; width: number } | null>(null)
+  const typingIn = (el: EventTarget | Element | null) =>
+    !!(el as Element | null)?.matches?.('textarea, input:not([type="range"], [type="checkbox"], [type="color"])')
+
+  function holdPage(e: FocusEvent) {
+    if (isMobile && !held && typingIn(e.target)) held = { height: bookArea.offsetHeight, window: innerHeight, width: innerWidth }
+  }
+
+  /** Once the typing is over and the keyboard gone (or the phone has been turned). */
+  function releasePage() {
+    if (held && (innerWidth !== held.width || (innerHeight >= held.window && !typingIn(document.activeElement)))) held = null
+  }
+
   function onResize() {
+    releasePage()
     relayout()
     if (handles) placeHandles()
   }
@@ -1547,6 +1565,8 @@
 <!-- Mouse side buttons (3 = back, 4 = forward) navigate like Alt+Left / Alt+Right. -->
 <svelte:window
   onkeydown={onKey}
+  onfocusin={holdPage}
+  onfocusout={() => setTimeout(releasePage, 300)}
   onresize={onResize}
   onmousemove={(e) => {
     if (drag) {
@@ -1650,7 +1670,10 @@
   {/if}
   <div
     class="reader"
+    bind:this={bookArea}
     class:settling={!pulling}
+    style:flex={held ? 'none' : undefined}
+    style:height={held ? `${held.height}px` : undefined}
     style:transform={pull ? `translateY(${pull}px)` : undefined}
     role="presentation"
     onclick={(e) => {
