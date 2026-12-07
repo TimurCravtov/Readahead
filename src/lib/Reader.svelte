@@ -1315,12 +1315,17 @@
       canGoBack = v.history.canGoBack
       canGoForward = v.history.canGoForward
     })
+    let relocatedAt = ''
     v.addEventListener('relocate', (e) => {
       const detail = (e as CustomEvent<FoliateRelocate>).detail
       // Readest also skips late relocates that carry no location.
       if (!detail.location && !v.isFixedLayout) return
-      if (note) closeNote() // the page moved on
-      closeToolbar()
+      // A tap on a phone reports the same page again (it snaps into place): only a real move closes things.
+      if (detail.cfi !== relocatedAt) {
+        if (note) closeNote() // the page moved on
+        closeToolbar()
+      }
+      relocatedAt = detail.cfi
       settle(detail)
       if (handles) placeHandles()
     })

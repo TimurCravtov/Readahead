@@ -30,6 +30,7 @@ each with a list.
 
 ### Fixed
 
+- On phones, tapping a highlight no longer hides its menu straight away.
 - Scripts inside a book no longer run, so a book cannot reach into the app.
 - On Android, Back on the notes page returns to the library instead of closing the app.
 - In the library's list view, a book's row fits on a phone: the page is shown as 12/340.
