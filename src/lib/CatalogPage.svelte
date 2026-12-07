@@ -2,6 +2,8 @@
   import { ask } from '@tauri-apps/plugin-dialog'
   import Icon from './Icon.svelte'
   import CatalogDialog from './CatalogDialog.svelte'
+  import Menu from './Menu.svelte'
+  import { bookMenu, menuAction, openMenuAtPointer } from './bookMenu.svelte'
   import { BUILTIN, catalogs, loadCatalogs, removeCatalog, type Catalog } from './catalogs.svelte'
   import { downloadBook, loadFeed, searchUrl, type CatalogBook, type Feed } from './opds'
   import { readMetadata, type Book } from './library'
@@ -25,7 +27,8 @@
   let attempt = $state(0)
   let query = $state('')
   let more = $state(false)
-  let adding = $state(false)
+  /** The dialog for a new catalog (true) or for changing one of the reader's. */
+  let editing = $state<Catalog | true | null>(null)
   /** By file address: being downloaded, or the book it became. */
   let got = $state<Record<string, 'busy' | Book>>({})
   let unfolded = $state<CatalogBook | null>(null)
@@ -112,7 +115,8 @@
 </script>
 
 {#snippet catalog(c: Catalog, custom: boolean)}
-  <li>
+  <!-- Holding (or right clicking) one of the reader's own offers to change it. -->
+  <li class:custom oncontextmenu={custom ? (e) => openMenuAtPointer(`catalog:${c.url}`, e) : undefined}>
     <button class="row" onclick={() => go(c.url, c.name)}>
       <Icon name="globe" size={18} />
       <span class="words"><span class="name">{c.name}</span><span class="about">{c.about}</span></span>
@@ -120,12 +124,19 @@
     {#if custom}
       <button class="remove" aria-label="Remove {c.name}" title="Remove" onclick={() => forget(c)}><Icon name="trash" size={16} /></button>
     {/if}
+    {#if custom && bookMenu.id === `catalog:${c.url}`}
+      <Menu>
+        <button role="menuitem" onclick={menuAction(() => (editing = c))}><Icon name="pencil" size={14} /> Edit</button>
+        <hr />
+        <button role="menuitem" class="danger" onclick={menuAction(() => forget(c))}><Icon name="trash" size={14} /> Remove</button>
+      </Menu>
+    {/if}
   </li>
 {/snippet}
 
 <section class="catalogs">
   {#if !at}
-    <button class="own" onclick={() => (adding = true)}><Icon name="plus" size={18} /> Add your own catalog</button>
+    <button class="own" onclick={() => (editing = true)}><Icon name="plus" size={18} /> Add your own catalog</button>
     {#if catalogs.custom.length}
       <h3>Yours</h3>
       <ul>{#each catalogs.custom as c (c.url)}{@render catalog(c, true)}{/each}</ul>
@@ -194,7 +205,7 @@
   {/if}
 </section>
 
-{#if adding}<CatalogDialog onDone={() => (adding = false)} />{/if}
+{#if editing}<CatalogDialog editing={editing === true ? undefined : editing} onDone={() => (editing = null)} />{/if}
 
 <style>
   .catalogs { max-width: 760px; margin: 0 auto; }
@@ -203,6 +214,7 @@
   ul { display: flex; flex-direction: column; gap: 0.4rem; margin: 0 0 0.4rem; padding: 0; list-style: none; }
   li { display: flex; align-items: center; border-radius: 12px; background: color-mix(in srgb, var(--fg) 5%, transparent); }
   li.book { flex-wrap: wrap; }
+  li.custom { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .row {
     flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.8rem; padding: 0.7rem 0.8rem;
     border: none; border-radius: 12px; text-align: left; color: var(--fg); background: none;

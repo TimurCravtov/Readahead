@@ -13,6 +13,7 @@
   import { libraryNav } from './lib/libraryNav.svelte'
   import { openWithCover } from './lib/openBook'
   import { catalogBack } from './lib/catalogs.svelte'
+  import { bookMenu } from './lib/bookMenu.svelte'
   import { onOpenedFiles } from './lib/openFiles'
   import { message } from '@tauri-apps/plugin-dialog'
 
@@ -49,7 +50,7 @@
       browser ? browser.open(e.payload) : window.open(e.payload)
     })
     const listener = onBackButtonPress(() => {
-      if (reading || document.querySelector('[aria-modal="true"]')) {
+      if (reading || bookMenu.id || document.querySelector('[aria-modal="true"]')) {
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
       } else if (libraryPage === 'catalogs' && catalogBack()) return
       else if (libraryPage !== 'library') libraryPage = 'library'

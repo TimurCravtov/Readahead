@@ -1,16 +1,17 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import Modal from './Modal.svelte'
-  import { addCatalog } from './catalogs.svelte'
+  import { saveCatalog, type Catalog } from './catalogs.svelte'
 
-  let { onDone }: { onDone: () => void } = $props()
+  let { editing, onDone }: { editing?: Catalog; onDone: () => void } = $props()
 
-  let url = $state('')
-  let name = $state('')
+  let url = $state(untrack(() => editing?.url ?? ''))
+  let name = $state(untrack(() => editing?.name ?? ''))
   let error = $state('')
 
   async function add() {
     try {
-      await addCatalog(name, url)
+      await saveCatalog(name, url, editing)
       onDone()
     } catch (e) {
       // `new URL` throws a TypeError whose message means nothing to a reader.
@@ -19,10 +20,10 @@
   }
 </script>
 
-<Modal title="Add a catalog" confirmLabel="Add" onConfirm={add} onCancel={onDone}>
+<Modal title={editing ? 'Edit catalog' : 'Add a catalog'} confirmLabel={editing ? 'Save' : 'Add'} onConfirm={add} onCancel={onDone}>
   <div class="fields">
     <!-- svelte-ignore a11y_autofocus -->
-    <input type="text" inputmode="url" autocapitalize="off" spellcheck="false" bind:value={url} oninput={() => (error = '')} placeholder="OPDS address" aria-label="OPDS address" autofocus />
+    <input type="text" inputmode="url" autocapitalize="off" spellcheck="false" bind:value={url} oninput={() => (error = '')} placeholder="OPDS address" aria-label="OPDS address" autofocus={!editing} />
     <input type="text" bind:value={name} maxlength="60" placeholder="Name (optional)" aria-label="Name" />
   </div>
   {#if error}<p role="alert">{error}</p>{/if}

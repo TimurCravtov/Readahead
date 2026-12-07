@@ -44,14 +44,18 @@ export async function loadCatalogs() {
   catalogs.custom = saved.map((c) => ({ ...c, about: host(c.url) }))
 }
 
-/** Add the reader's own catalog; throws when the address will not do. */
-export async function addCatalog(name: string, address: string) {
+/** Add the reader's own catalog, or save the changes to `editing`; throws when the address will not do. */
+export async function saveCatalog(name: string, address: string, editing?: Catalog) {
   const typed = address.trim()
   if (!typed) throw new Error('Enter the catalog’s address')
   const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(typed) ? typed : `https://${typed}`)
   if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('Catalog addresses start with http:// or https://')
-  if ([...BUILTIN, ...catalogs.custom].some((c) => c.url === url.href)) throw new Error('That catalog is already listed')
+  if ([...BUILTIN, ...catalogs.custom].some((c) => c.url === url.href && c.url !== editing?.url)) {
+    throw new Error('That catalog is already listed')
+  }
   await invoke('add_catalog', { url: url.href, name: name.trim() || url.host })
+  // The address is what tells catalogs apart: under a new one, the old entry goes.
+  if (editing && editing.url !== url.href) await invoke('remove_catalog', { url: editing.url })
   await loadCatalogs()
 }
 
