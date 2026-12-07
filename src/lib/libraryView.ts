@@ -1,16 +1,8 @@
-// What the library page shows: which books, in which order, and the numbers on the filter tabs.
+// What the library page shows: which books, and in which order.
 import type { Book } from './library'
 
 export type Sort = 'recent' | 'added' | 'title' | 'author' | 'progress'
-export type Filter = 'all' | 'reading' | 'new' | 'finished'
 export type Layout = 'grid' | 'list'
-
-export const FILTERS: { id: Filter; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'reading', label: 'Reading' },
-  { id: 'new', label: 'Not started' },
-  { id: 'finished', label: 'Finished' },
-]
 
 export const SORTS: { id: Sort; label: string }[] = [
   { id: 'recent', label: 'Recently read' },
@@ -22,15 +14,6 @@ export const SORTS: { id: Sort; label: string }[] = [
 
 export const isFinished = (b: Book) => b.progress >= 0.995
 export const isReading = (b: Book) => !!b.lastReadAt && !isFinished(b)
-
-export function countBooks(books: Book[]): Record<Filter, number> {
-  return {
-    all: books.length,
-    reading: books.filter(isReading).length,
-    new: books.filter((b) => !b.lastReadAt).length,
-    finished: books.filter(isFinished).length,
-  }
-}
 
 /** The most recently read unfinished book: the one "Continue reading" offers. */
 export function currentBook(books: Book[]): Book | undefined {
@@ -46,17 +29,10 @@ const ORDER: Record<Sort, (a: Book, b: Book) => number> = {
   progress: (a, b) => b.progress - a.progress,
 }
 
-/** The books that pass the filter tab and the search, in the chosen order, with the pinned ones first. */
-export function visibleBooks(books: Book[], query: string, filter: Filter, sort: Sort, pinned: string[]): Book[] {
+/** The books that match the search, in the chosen order, with the pinned ones first. */
+export function visibleBooks(books: Book[], query: string, sort: Sort, pinned: string[]): Book[] {
   const q = query.trim().toLowerCase()
-  const list = books.filter(
-    (b) =>
-      (filter === 'all' ||
-        (filter === 'reading' && isReading(b)) ||
-        (filter === 'new' && !b.lastReadAt) ||
-        (filter === 'finished' && isFinished(b))) &&
-      (!q || [b.title, b.author, ...b.tags].some((text) => text.toLowerCase().includes(q))),
-  )
+  const list = books.filter((b) => !q || [b.title, b.author, ...b.tags].some((text) => text.toLowerCase().includes(q)))
   list.sort(ORDER[sort])
   return [...list.filter((b) => pinned.includes(b.id)), ...list.filter((b) => !pinned.includes(b.id))]
 }

@@ -22,7 +22,7 @@
   import SettingsPanel from './SettingsPanel.svelte'
   import SyncStatus from './SyncStatus.svelte'
   import NotesPage from './NotesPage.svelte'
-  import { countBooks, currentBook, visibleBooks, type Sort, type Filter, type Layout } from './libraryView'
+  import { currentBook, visibleBooks, type Sort, type Layout } from './libraryView'
   import { sync, autoSync, syncNow, loadSyncStatus } from './sync.svelte'
   import { settings, updateSettings } from './settings.svelte'
   import { pins } from './pins.svelte'
@@ -63,7 +63,6 @@
   let loaded = $state(false)
   let query = $state('')
   let sort = $state<Sort>((localStorage.getItem('rh.sort') as Sort) || 'recent')
-  let filter = $state<Filter>('all')
   let layout = $state<Layout>((localStorage.getItem('rh.layout') as Layout) || 'grid')
   let dragging = $state(false)
   let settingsOpen = $state(false)
@@ -77,15 +76,13 @@
   // The books of the folder being looked at, subfolders included, narrowed to the picked tags.
   const within = $derived(booksWithin(books, folders, libraryNav.folder))
   const tagged = $derived(within.filter((b) => pickedTags.every((t) => hasTag(b.tags, t))))
-  // While searching or filtering, matches from subfolders are listed too, instead of the folders.
-  const narrowed = $derived(!!query.trim() || filter !== 'all' || pickedTags.length > 0)
-  const counts = $derived(countBooks(tagged))
+  // While searching or filtering by tag, matches from subfolders are listed too, instead of the folders.
+  const narrowed = $derived(!!query.trim() || pickedTags.length > 0)
   const current = $derived(currentBook(books))
   const shown = $derived(
     visibleBooks(
       narrowed ? tagged : books.filter((b) => b.folderId === libraryNav.folder),
       query,
-      filter,
       sort,
       pins.ids,
     ),
@@ -314,7 +311,7 @@
     <EmptyLibrary onAdd={pickFiles} />
   {:else if loaded}
     <PageHeader />
-    <LibraryControls bind:filter bind:query bind:sort bind:layout {counts} />
+    <LibraryControls bind:query bind:sort bind:layout />
     <TagFilter tags={tagChoices} bind:picked={pickedTags} />
     <FolderBar
       {folders}
