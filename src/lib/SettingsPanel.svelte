@@ -410,11 +410,16 @@
     border-bottom: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
   }
   .tabs button {
-    flex: 1 1 0; min-width: 0; padding: 0.5rem 0; border: none; border-bottom: 2px solid transparent; border-radius: 8px 8px 0 0;
-    background: transparent; color: var(--muted); font-size: 0.85rem; font-weight: 600;
+    position: relative; flex: 1 1 0; min-width: 0; padding: 0.5rem 0; border: none; border-bottom: 2px solid transparent;
+    border-radius: 8px 8px 0 0; background: transparent; color: var(--muted); font-size: 0.85rem; font-weight: 600;
   }
   .tabs button:hover { color: var(--fg); }
-  .tabs button.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tabs button.active { color: var(--accent); }
+  /* The line under the chosen tab grows out from its middle. */
+  .tabs button::after {
+    content: ''; position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; background: var(--accent); transform: scaleX(0);
+  }
+  .tabs button.active::after { transform: scaleX(1); transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1); }
   /* Fonts as wrapping chips and smaller swatches, so a tab shows more at once. */
   .panel .fonts { flex-direction: row; flex-wrap: wrap; gap: 0.35rem; }
   .panel .font, :global(html.mobile) .panel .font {
