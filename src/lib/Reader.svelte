@@ -9,6 +9,7 @@
   import { ScreenPages, pageInfoFrom, formatPage, formatPercent } from './pageinfo'
   import { bookCSS, onThemeChange } from './bookStyles'
   import { readBookFile, saveProgress, type Book } from './library'
+  import { remindAbout } from './reminder'
   import TitleBar from './TitleBar.svelte'
   import Icon from './Icon.svelte'
   import ProgressBar from './ProgressBar.svelte'
@@ -485,7 +486,10 @@
   }
   function flush() {
     clearTimeout(timer)
-    if (pending) saveProgress(book.id, pending).catch(console.error)
+    if (pending) {
+      saveProgress(book.id, pending).catch(console.error)
+      remindAbout({ title: book.title, progress: pending.progress })
+    }
     pending = null
   }
 

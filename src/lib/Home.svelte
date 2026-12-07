@@ -27,6 +27,7 @@
   import SyncStatus from './SyncStatus.svelte'
   import NotesPage from './NotesPage.svelte'
   import { currentBook, visibleBooks, type Sort, type Layout } from './libraryView'
+  import { remindAbout } from './reminder'
   import { sync, autoSync, syncNow, loadSyncStatus } from './sync.svelte'
   import { settings, updateSettings } from './settings.svelte'
   import { pins } from './pins.svelte'
@@ -131,6 +132,7 @@
     // The open folder may be gone (deleted here or on another device).
     if (!folders.some((f) => f.id === libraryNav.folder)) libraryNav.folder = null
     loaded = true
+    remindAbout(currentBook(books))
     fillMissingCovers(books, refresh)
   }
 

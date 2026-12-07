@@ -29,6 +29,8 @@
   import Icon, { type IconName } from './Icon.svelte'
   import SyncSection from './SyncSection.svelte'
   import UpdateSection from './UpdateSection.svelte'
+  import ReminderSection from './ReminderSection.svelte'
+  import { bridge as reminders } from './reminder'
   import AboutDialog from './AboutDialog.svelte'
   import { fullscreen, toggleFullscreen } from './fullscreen.svelte'
   import { isMobile } from './platform'
@@ -331,6 +333,8 @@
       </label>
     </section>
   {/if}
+
+  {#if placement === 'page' && reminders}<ReminderSection />{/if}
 
   <section>
     <h3>Full screen</h3>

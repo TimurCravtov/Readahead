@@ -9,6 +9,12 @@ each with a list.
 
 ## Unreleased
 
+### New
+
+- On Android, a daily reading reminder: turn it on and pick the time in Settings → More. It names the book you are
+  reading, with a cheeky line to get you back to it. **Send a test notification** shows what it looks like. On Xiaomi
+  phones, also turn on **Autostart** for Readahead, or it can't reach you while the app is closed.
+
 ### Improved
 
 - Settings open as a page of their own, with a button back to the library.

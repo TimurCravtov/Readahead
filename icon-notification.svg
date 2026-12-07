@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="56 79 400 400" width="400" height="400" role="img" aria-label="Readahead">
+  <title>Readahead, notification icon</title>
+  <!-- The dark square is only for looking at it here: Android takes the white shapes and colours them itself. -->
+  <rect x="56" y="79" width="400" height="400" rx="72" fill="#1f1f22"/>
+
+  <!-- The logo (icon-bw.svg) in one colour: dark pages are lines, the white eyes stay white. -->
+  <g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
+    <!-- The open pages and the seam between them. -->
+    <path d="M134 148L256 194L378 148L394 308L256 366L118 308Z" stroke-width="18"/>
+    <path d="M256 308V366" stroke-width="12"/>
+    <!-- The stack of pages behind. -->
+    <path d="M96 190L82 342L256 410L430 342L416 190" stroke-width="18"/>
+  </g>
+  <!-- The eyes, with their slit pupils cut out. -->
+  <path fill="#fff" fill-rule="evenodd" d="M152 252C163 224 186 204 206 204C231 204 249 226 250 252C249 279 231 297 206 297C184 297 163 280 152 252Z
+    M205 211C213 218 216 234 215 252C215 270 212 285 205 292C197 285 194 270 194 252C194 234 197 218 205 211Z
+    M360 252C349 224 326 204 306 204C281 204 263 226 262 252C263 279 281 297 306 297C328 297 349 280 360 252Z
+    M307 211C299 218 296 234 297 252C297 270 300 285 307 292C315 285 318 270 318 252C318 234 315 218 307 211Z"/>
+</svg>

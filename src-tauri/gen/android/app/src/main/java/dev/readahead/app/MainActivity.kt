@@ -23,6 +23,7 @@ class MainActivity : TauriActivity() {
     webView.addJavascriptInterface(Browser(this), "ReadaheadBrowser")
     webView.addJavascriptInterface(Files(this), "ReadaheadFiles")
     webView.addJavascriptInterface(Share(this), "ReadaheadShare")
+    webView.addJavascriptInterface(Reminders(this), "ReadaheadReminder")
   }
 
   override fun onResume() {

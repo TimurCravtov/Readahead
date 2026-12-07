@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- icon-notification.svg without its preview background. Android draws status bar icons in one color. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="400"
+    android:viewportHeight="400">
+    <group
+        android:translateX="-56"
+        android:translateY="-79">
+        <path
+            android:pathData="M134,148L256,194L378,148L394,308L256,366L118,308Z"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="18" />
+        <path
+            android:pathData="M256,308V366"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round"
+            android:strokeWidth="12" />
+        <path
+            android:pathData="M96,190L82,342L256,410L430,342L416,190"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="18" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M152,252C163,224 186,204 206,204C231,204 249,226 250,252C249,279 231,297 206,297C184,297 163,280 152,252Z M205,211C213,218 216,234 215,252C215,270 212,285 205,292C197,285 194,270 194,252C194,234 197,218 205,211Z M360,252C349,224 326,204 306,204C281,204 263,226 262,252C263,279 281,297 306,297C328,297 349,280 360,252Z M307,211C299,218 296,234 297,252C297,270 300,285 307,292C315,285 318,270 318,252C318,234 315,218 307,211Z" />
+    </group>
+</vector>
