@@ -11,6 +11,7 @@ each with a list.
 
 ### New
 
+- Flatten a folder from its menu: the books in its subfolders move into it, and the subfolders are removed.
 - Choose your highlight colours in Settings → Theme: ready-made palettes, or your own.
 - Rest the mouse on a page's top right corner, or hold it on a phone, to bookmark the page, or to rename or remove its bookmark.
 - An OK button when naming a bookmark, and on phones the bookmarks and notes panel leaves a third of the page in view.
@@ -23,6 +24,7 @@ each with a list.
 
 ### Improved
 
+- Bigger menus behind the ⋯ buttons, and a bigger ⋯ button on folders.
 - Settings open as a page of their own, with a back arrow in the title bar.
 - Continue reading is below the Readahead name on the library page, with more room for the book's title. On phones,
   the search field is always in the title bar.

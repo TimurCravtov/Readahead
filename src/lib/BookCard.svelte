@@ -215,7 +215,8 @@
     padding: 0 0.4rem; border-radius: 999px; font-size: 0.68rem; line-height: 1.5;
     color: var(--muted); background: color-mix(in srgb, var(--fg) 7%, transparent);
   }
-  .state { display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.6rem; font-size: 0.74rem; color: var(--muted); }
+  .state { display: flex; align-items: center; gap: 0.65rem; padding: 0.35rem 0.65rem; font-size: 0.78rem; color: var(--muted); }
+  :global(html.mobile) .state { gap: 0.8rem; font-size: 0.88rem; }
   .state:not(.off) { color: #3a9a5b; }
 
   /* Sync status chip on the cover. */

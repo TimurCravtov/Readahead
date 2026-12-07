@@ -45,16 +45,20 @@
 
 <style>
   .popover {
-    position: fixed; z-index: 100; min-width: 230px; max-width: 290px;
+    position: fixed; z-index: 100; min-width: 250px; max-width: min(340px, calc(100vw - 16px));
+    max-height: calc(100dvh - 16px); overflow-y: auto;
     display: flex; flex-direction: column; padding: 4px; border-radius: 10px;
     background: var(--bg); border: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
     box-shadow: 0 10px 30px rgb(0 0 0 / 0.22);
   }
   .popover :global(button) {
-    display: flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.6rem;
-    border: none; border-radius: 7px; text-align: left; font-size: 0.82rem; color: var(--fg);
+    display: flex; align-items: center; flex-shrink: 0; gap: 0.65rem; padding: 0.5rem 0.65rem;
+    border: none; border-radius: 7px; text-align: left; font-size: 0.88rem; color: var(--fg);
   }
+  .popover :global(svg) { width: 17px; height: 17px; flex-shrink: 0; }
   .popover :global(button:hover) { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
   .popover :global(.danger), .popover :global(.danger:hover) { color: #e5484d; }
-  .popover :global(hr) { width: 100%; margin: 4px 0; border: none; border-top: 1px solid color-mix(in srgb, var(--muted) 25%, transparent); }
+  :global(html.mobile) .popover :global(button) { gap: 0.8rem; font-size: 1rem; }
+  :global(html.mobile) .popover :global(svg) { width: 20px; height: 20px; }
+  .popover :global(hr) { flex-shrink: 0; width: 100%; margin: 4px 0; border: none; border-top: 1px solid color-mix(in srgb, var(--muted) 25%, transparent); }
 </style>

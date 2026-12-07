@@ -14,6 +14,7 @@
     onNew,
     onRename,
     onMove,
+    onFlatten,
     onDelete,
   }: {
     folders: Folder[]
@@ -25,6 +26,7 @@
     onNew: (parentId: string | null) => void
     onRename: (f: Folder) => void
     onMove: (f: Folder) => void
+    onFlatten: (f: Folder) => void
     onDelete: (f: Folder) => void
   } = $props()
 
@@ -60,7 +62,7 @@
           aria-expanded={bookMenu.id === `folder:${folder.id}`}
           onclick={(e) => toggleMenuAtButton(`folder:${folder.id}`, e)}
         >
-          <Icon name="more" size={15} />
+          <Icon name="more" size={22} />
         </button>
       </div>
       {#if bookMenu.id === `folder:${folder.id}`}
@@ -73,6 +75,9 @@
           {/if}
           <button role="menuitem" onclick={menuAction(() => onRename(folder))}><Icon name="pencil" size={14} /> Rename</button>
           <button role="menuitem" onclick={menuAction(() => onMove(folder))}><Icon name="folder" size={14} /> Move to…</button>
+          {#if childFolders(folders, folder.id).length}
+            <button role="menuitem" onclick={menuAction(() => onFlatten(folder))}><Icon name="flatten" size={14} /> Flatten folder</button>
+          {/if}
           <hr />
           <button role="menuitem" class="danger" onclick={menuAction(() => onDelete(folder))}>
             <Icon name="trash" size={14} /> Delete folder
@@ -103,11 +108,13 @@
   .open:hover { color: var(--fg); }
   .name { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
   .count { color: var(--muted); font-size: 0.78rem; font-variant-numeric: tabular-nums; }
-  .more { display: grid; place-items: center; width: 28px; height: 30px; padding: 0; border: none; border-radius: 7px; color: var(--muted); }
+  .more { display: grid; place-items: center; width: 38px; height: 36px; padding: 0; border: none; border-radius: 8px; color: var(--muted); }
   .more:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }
   .new {
     display: flex; align-items: center; gap: 0.35rem; height: 38px; padding: 0 0.8rem; border-radius: 10px; font-size: 0.82rem;
     color: var(--muted); border: 1px dashed color-mix(in srgb, var(--muted) 55%, transparent);
   }
   .new:hover { color: var(--fg); border-color: var(--fg); }
+  :global(html.mobile) .more { width: 46px; height: 44px; }
+  :global(html.mobile) .more :global(svg) { width: 26px; height: 26px; }
 </style>

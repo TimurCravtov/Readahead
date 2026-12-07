@@ -49,6 +49,7 @@
     booksWithin,
     tagsOf,
     hasTag,
+    subtree,
     type Folder,
   } from './folders'
 
@@ -168,6 +169,16 @@
     await change
     dialog = null
     await refresh()
+  }
+
+  async function flattenFolder(folder: Folder) {
+    // Deepest first: removing a folder moves its books up a level, so they all end up in this one.
+    const inside = [...subtree(folders, folder.id)].slice(1).reverse()
+    const ok = await ask(
+      `Flatten “${folder.name}”? The books in its subfolders move into it, and ${inside.length === 1 ? 'the subfolder is' : `all ${inside.length} subfolders are`} removed. No books are deleted.`,
+      { title: 'Flatten folder', kind: 'warning', okLabel: 'Flatten' },
+    )
+    if (ok) await organise(inside.reduce((done, id) => done.then(() => deleteFolder(id)), Promise.resolve()))
   }
 
   async function removeFolder(folder: Folder) {
@@ -367,6 +378,7 @@
           onNew={(parent) => (dialog = { kind: 'new', parent })}
           onRename={(folder) => (dialog = { kind: 'rename', folder })}
           onMove={(folder) => (dialog = { kind: 'moveFolder', folder })}
+          onFlatten={flattenFolder}
           onDelete={removeFolder}
         />
         <BookShelf
