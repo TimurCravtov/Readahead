@@ -34,7 +34,7 @@
     type HighlightStyle,
   } from './highlights'
   import { exitFullscreen, fullscreen, toggleFullscreen } from './fullscreen.svelte'
-  import { settings, updateSettings, marginValues, DEFAULT_FONT_SIZE, PAGE_TURNS, type ReaderSettings } from './settings.svelte'
+  import { settings, updateSettings, toggleTheme, marginValues, DEFAULT_FONT_SIZE, PAGE_TURNS, type ReaderSettings } from './settings.svelte'
 
   let { book, startAt = null, onBack }: { book: Book; startAt?: string | null; onBack: () => void } = $props()
 
@@ -1052,7 +1052,7 @@
   }
 
   /** Push the theme, font and layout settings into the open book. */
-  function applySettings(s: Omit<ReaderSettings, 'highlightStyle' | 'fullscreenInfo' | 'showContinue' | 'marginsChosen' | 'customTheme' | 'appCss' | 'highlightColors'>) {
+  function applySettings(s: Omit<ReaderSettings, 'lightTheme' | 'darkTheme' | 'highlightStyle' | 'fullscreenInfo' | 'showContinue' | 'marginsChosen' | 'customTheme' | 'appCss' | 'highlightColors'>) {
     const r = view?.renderer
     if (!view || !r) return
     r.setStyles?.(bookCSS(s))
@@ -1652,6 +1652,8 @@
   <!-- The running head: the chapter being read, above the page. -->
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (keys have their own) -->
   <header class="chapter" class:beside-clock={fullscreen.on && settings.fullscreenInfo} onpointerdown={() => (headPressedAt = performance.now())} onclick={onHeadTap}>{chapter}</header>
+  <!-- "corner": as at the bookmark's, the mouse resting here does not bring the title bar over it. -->
+  <button class="corner theme-corner" aria-label="Switch between light and dark" title="Light or dark" onclick={toggleTheme}></button>
   <div class="pull" class:ready={pullReady} class:settling={!pulling} style:height="{pull}px" aria-hidden="true">
     <span class="pull-tag"><Icon name="bookmark" filled={bookmarked !== pullReady} size={18} /></span>
     <span>{pullReady ? 'Release to' : 'Pull to'} {bookmarked ? 'remove the bookmark' : 'bookmark'}</span>
@@ -1836,6 +1838,10 @@
     user-select: none; -webkit-user-select: none; /* holding it must not select the chapter's name */
   }
   header.chapter.beside-clock { padding-right: 9.5rem; }
+  .theme-corner, .theme-corner:hover {
+    position: absolute; top: 0; left: 0; z-index: 7; width: 52px; height: 46px; padding: 0; border: none;
+    background: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  }
   .host { position: absolute; inset: 0; }
   .reader.settling { transition: transform 0.2s ease-out; }
   /* What a pull down on the page will do, in the space it opens above the page. */

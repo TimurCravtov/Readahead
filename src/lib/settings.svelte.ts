@@ -17,6 +17,9 @@ export type HighlightStyleName = 'highlight' | 'underline'
 
 export interface ReaderSettings {
   theme: ThemeName
+  /** The light and the dark theme picked last, which `toggleTheme` switches between. */
+  lightTheme: ThemeName
+  darkTheme: ThemeName
   /** The colors of the "custom" theme; null until the reader first picks it. */
   customTheme: CustomColors | null
   /** The reader's own CSS, for the pages of the book. */
@@ -207,7 +210,7 @@ export const LAYOUTS: { id: LayoutName; label: string }[] = [
 const KEY = 'readahead.settings'
 const MAX_CSS = 50_000
 
-const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].colors], theme: 'system', customTheme: null, bookCss: '', appCss: '', font: 'book', fontSize: DEFAULT_FONT_SIZE, layout: 'double',
+const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].colors], theme: 'system', lightTheme: 'light', darkTheme: 'dark', customTheme: null, bookCss: '', appCss: '', font: 'book', fontSize: DEFAULT_FONT_SIZE, layout: 'double',
   margins: isMobile ? MARGIN_MIN : MARGIN_DEFAULT,
   marginsChosen: false,
   lineHeight: null,
@@ -229,6 +232,8 @@ function load(): ReaderSettings {
     if (THEMES.some((t) => t.id === saved.theme)) s.theme = saved.theme!
     const c = saved.customTheme
     if (c && HEX.test(c.bg) && HEX.test(c.fg) && HEX.test(c.accent)) s.customTheme = { bg: c.bg, fg: c.fg, accent: c.accent }
+    for (const kind of ['lightTheme', 'darkTheme'] as const) if (THEMES.some((t) => t.id === saved[kind])) s[kind] = saved[kind]!
+    rememberTheme(s)
     if (typeof saved.bookCss === 'string') s.bookCss = saved.bookCss.slice(0, MAX_CSS)
     if (typeof saved.appCss === 'string') s.appCss = saved.appCss.slice(0, MAX_CSS)
     if (FONTS.some((f) => f.id === saved.font)) s.font = saved.font!
@@ -252,6 +257,21 @@ function load(): ReaderSettings {
   } catch {
     return { ...defaults }
   }
+}
+
+/** Keep the theme in use as the light or the dark one, by how it looks ("system" is neither). */
+function rememberTheme(s: ReaderSettings) {
+  const p = paletteOf(s)
+  if (!p) return
+  const [mine, other] = p.dark ? (['darkTheme', 'lightTheme'] as const) : (['lightTheme', 'darkTheme'] as const)
+  s[mine] = s.theme
+  // A custom theme that was recoloured from light to dark, or back, leaves its old place.
+  if (s[other] === s.theme) s[other] = p.dark ? 'light' : 'dark'
+}
+
+/** Switch between the light and the dark theme picked last. */
+export function toggleTheme() {
+  updateSettings({ theme: currentPalette().dark ? settings.lightTheme : settings.darkTheme })
 }
 
 const clampSize = (n: number) => Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, Math.round(n)))
@@ -285,6 +305,7 @@ export function updateSettings(patch: Partial<ReaderSettings>) {
     patch.marginsChosen = true
   }
   Object.assign(settings, patch)
+  if (patch.theme !== undefined || patch.customTheme !== undefined) rememberTheme(settings)
   localStorage.setItem(KEY, JSON.stringify($state.snapshot(settings)))
   applyTheme()
 }

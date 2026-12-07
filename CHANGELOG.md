@@ -13,6 +13,8 @@ each with a list.
 
 - Drag books around the library: onto a folder to move them, onto another book to put both in a new folder, or onto
   the bin in the bottom right corner to remove them. On phones, hold a book and then move it.
+- Tap the top left corner of a page to switch between light and dark: the last light and the last dark theme you
+  picked in Settings.
 - Open Word documents (.docx), PowerPoint slides (.pptx) and spreadsheets (.xlsx, .csv). Slides show their text,
   pictures, shapes and tables; charts and animations are not drawn.
 

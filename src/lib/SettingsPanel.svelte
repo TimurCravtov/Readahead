@@ -62,6 +62,8 @@
   /** Whether a group of settings is on show: only the chosen tab's. */
   const show = (t: Tab) => active === t
 
+  const themeName = (id: string) => THEMES.find((t) => t.id === id)?.label ?? id
+
   /** How a theme's swatch looks: its own colors; "System" is half light, half dark; an unmade custom theme a rainbow. */
   function swatch(id: ThemeName): string {
     const t = THEMES.find((x) => x.id === id)!
@@ -149,6 +151,10 @@
         </button>
       {/each}
     </div>
+    <p class="note">
+      The top left corner of a page switches between your last light and dark themes:
+      {themeName(settings.lightTheme)} and {themeName(settings.darkTheme)}.
+    </p>
 
     {#if settings.theme === 'custom' && settings.customTheme}
       <div class="colors">
