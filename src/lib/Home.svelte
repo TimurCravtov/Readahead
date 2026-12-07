@@ -479,6 +479,9 @@
   }
   .add-outline:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
   .add-outline:active { filter: brightness(0.92); }
+  /* Square on phones too (buttons there are at least 44px tall), with a tap area as big as its neighbours'. */
+  :global(html.mobile) .add-outline { position: relative; width: 32px; height: 32px; min-height: 0; margin: 0 6px; }
+  :global(html.mobile) .add-outline::after { content: ''; position: absolute; inset: -7px; }
 
   .drop {
     position: fixed; inset: 40px 0 0 0; z-index: 50; display: grid; place-items: center; text-align: center;
