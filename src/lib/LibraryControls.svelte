@@ -1,5 +1,7 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
+  import SearchBox from './SearchBox.svelte'
+  import { isMobile } from './platform'
   import { SORTS, type Sort, type Layout } from './libraryView'
 
   let {
@@ -14,10 +16,8 @@
 </script>
 
 <div class="controls">
-  <label class="search">
-    <Icon name="search" size={15} />
-    <input type="search" placeholder="Search" title="Search title, author or tag" bind:value={query} />
-  </label>
+  <!-- A phone has its search in the title bar (Home). -->
+  {#if !isMobile}<div class="find"><SearchBox bind:query /></div>{/if}
   <select bind:value={sort} aria-label="Sort by">
     {#each SORTS as s}<option value={s.id}>{s.label}</option>{/each}
   </select>
@@ -33,15 +33,7 @@
 
 <style>
   .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-bottom: 1.25rem; }
-  .search {
-    display: flex; align-items: center; gap: 0.4rem; height: 30px; padding: 0 0.6rem; border-radius: 8px;
-    flex: 1 1 0; min-width: 0; max-width: 320px; margin-right: auto;
-    color: var(--muted); background: color-mix(in srgb, var(--fg) 6%, transparent);
-  }
-  .search input {
-    width: 100%; min-width: 0; border: none; outline: none; background: transparent; color: var(--fg); font: inherit;
-    font-size: 0.85rem;
-  }
+  .find { display: flex; flex: 1 1 0; min-width: 0; margin-right: auto; }
   select {
     height: 30px; padding: 0 0.5rem; border: none; border-radius: 8px; font: inherit; font-size: 0.85rem;
     color: var(--fg); background: color-mix(in srgb, var(--fg) 6%, transparent);
@@ -50,4 +42,5 @@
   .seg { display: flex; padding: 2px; border-radius: 8px; background: color-mix(in srgb, var(--fg) 6%, transparent); }
   .seg button { display: grid; place-items: center; width: 30px; height: 26px; padding: 0; border: none; border-radius: 6px; }
   .seg button.active { background: var(--bg); color: var(--fg); box-shadow: 0 1px 3px rgb(0 0 0 / 0.15); }
+  :global(html.mobile) .seg { margin-left: auto; }
 </style>

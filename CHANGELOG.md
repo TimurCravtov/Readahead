@@ -29,6 +29,7 @@ each with a list.
 - On Android, the app icon shows the whole logo on a white rounded tile.
 - PDFs: zooming out stops where the whole page fits, and panning and zooming are lighter on phones.
 - PDFs without a cover get their first page as one, shown whole.
+- On phones, search is in the title bar.
 - The library no longer has the All / Reading / Not started / Finished bar; search, sort and layout fit on one row
   on phones.
 
@@ -41,6 +42,7 @@ each with a list.
 - On phones: no grey flash or ring when you tap a button, no stuck hover colours, dialogs in the middle of the
   screen, and the settings panel at full width.
 - Clearer sync icons: a larger cloud, with arrows that fade while syncing.
+- On narrow phones, “Continue reading” shows the book again, not just its close button.
 - A zoomed-in PDF page can be scrolled to its left and top edges, and keeps its place while you zoom.
 - Books added on Android are named after their file instead of “Untitled”, and junk titles inside PDFs
   (“Untitled”, “Document1”, “Microsoft Word - …”) give way to the file name. Adding an “Untitled” book again names it.

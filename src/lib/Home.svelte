@@ -18,6 +18,8 @@
   import PageHeader from './PageHeader.svelte'
   import ContinueChip from './ContinueChip.svelte'
   import LibraryControls from './LibraryControls.svelte'
+  import SearchBox from './SearchBox.svelte'
+  import { isMobile } from './platform'
   import BookShelf from './BookShelf.svelte'
   import EmptyLibrary from './EmptyLibrary.svelte'
   import SettingsPanel from './SettingsPanel.svelte'
@@ -80,6 +82,12 @@
   // While searching or filtering by tag, matches from subfolders are listed too, instead of the folders.
   const narrowed = $derived(!!query.trim() || pickedTags.length > 0)
   const current = $derived(currentBook(books))
+  // A phone's search is in the title bar. With "Continue reading" there too, it is an icon until wanted, and the
+  // field then takes the chip's place until it is left empty.
+  let searchOpen = $state(false)
+  const barSearch = $derived(isMobile && page === 'library' && (books.length > 0 || folders.length > 0))
+  const searching = $derived(barSearch && (searchOpen || !!query))
+  const chip = $derived(!!current && settings.showContinue && !searching)
   const shown = $derived(
     visibleBooks(
       narrowed ? tagged : books.filter((b) => b.folderId === libraryNav.folder),
@@ -257,9 +265,19 @@
   })
 </script>
 
-<TitleBar brand={false} divider={false}>
+{#snippet search()}
+  {#if chip}
+    <button class="ghost nav" aria-label="Search" title="Search" onclick={() => (searchOpen = true)}>
+      <Icon name="search" />
+    </button>
+  {:else}
+    <SearchBox bind:query focus={searchOpen} onblur={() => (searchOpen = false)} />
+  {/if}
+{/snippet}
+
+<TitleBar brand={false} divider={false} middle={barSearch ? search : undefined}>
   {#snippet leading()}
-    {#if current && settings.showContinue}
+    {#if chip && current}
       <ContinueChip book={current} {onOpen} onHide={hideContinue} />
     {/if}
   {/snippet}

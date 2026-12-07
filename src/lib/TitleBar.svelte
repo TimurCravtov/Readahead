@@ -13,6 +13,7 @@
     fullscreenButton = true,
     leading,
     actions,
+    middle,
     reveal = false,
     overlay = false,
     onleave,
@@ -26,6 +27,8 @@
     fullscreenButton?: boolean
     leading?: Snippet
     actions?: Snippet
+    /** Fills the space between `leading` and `actions` instead of the title (phones and native title bars). */
+    middle?: Snippet
     /** In full screen: show the bar now (the reader's controls are up), whether or not the pointer is at the top. */
     reveal?: boolean
     /** Keep the bar off the page until `reveal` (a phone's reader: the bar comes up with the other controls on a tap in the middle). */
@@ -85,7 +88,11 @@
 {:else}
   <div class="toolbar" class:divider>
     {#if leading}<div class="leading">{@render leading()}</div>{/if}
-    <span class="title">{title}</span>
+    {#if middle}
+      <div class="middle">{@render middle()}</div>
+    {:else}
+      <span class="title">{title}</span>
+    {/if}
     <div class="actions">{@render actions?.()}</div>
     {#if !isMobile && fullscreenButton}
       <button class="ghost nav" onclick={toggleFullscreen} title={fullscreen.on ? 'Exit full screen (F11)' : 'Full screen (F11)'} aria-label="Full screen">
@@ -126,6 +133,9 @@
   }
   .divider { border-bottom: 1px solid color-mix(in srgb, var(--muted) 25%, transparent); }
   .toolbar { padding-right: 0.75rem; }
+  /* A field fills the space; a lone button takes only its own width, leaving the rest to `leading`. */
+  .middle { display: flex; flex: none; align-items: center; margin-left: auto; }
+  .middle:has(:global(input)) { flex: 1; min-width: 0; padding: 0 0.35rem; }
   .logo { width: 22px; height: 22px; }
   .app { font-weight: 600; font-size: 0.92rem; }
   .title { color: var(--muted); font-size: 0.92rem; }
