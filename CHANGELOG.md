@@ -24,6 +24,7 @@ each with a list.
 ### Improved
 
 - The Google sign-in button shows how much time is left, and gives up after 3 minutes instead of waiting on.
+- On Android, the app icon shows the whole logo on a white rounded tile.
 
 ### Fixed
 
