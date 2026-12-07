@@ -9,6 +9,8 @@ each with a list.
 
 ## Unreleased
 
+## 0.4.0 — 2026-12-07
+
 ### New
 
 - Flatten a folder from its menu: the books in its subfolders move into it, and the subfolders are removed.
@@ -26,6 +28,8 @@ each with a list.
 
 - Bigger menus behind the ⋯ buttons, and a bigger ⋯ button on folders.
 - Settings open as a page of their own, with a back arrow in the title bar.
+- Notes show a back arrow and their name in the title bar too, and pages slide as you move between them.
+- Settings use switches instead of checkboxes, and there are new cloud sync icons.
 - Continue reading is below the Readahead name on the library page, with more room for the book's title. On phones,
   the search field is always in the title bar.
 - The reader's bottom controls no longer repeat the chapter name shown above the page.
@@ -37,6 +41,7 @@ each with a list.
 - Turning pages in PDFs and comics no longer flashes an empty page.
 - Clicking between the lines of a highlight now opens its menu.
 - On phones, tapping a highlight no longer hides its menu straight away.
+- On phones, the highlight menu is centred, and tapping the highlight again closes it.
 - Scripts inside a book no longer run, so a book cannot reach into the app.
 - On Android, Back on the notes page returns to the library instead of closing the app.
 - In the library's list view, a book's row fits on a phone: the page is shown as 12/340.
