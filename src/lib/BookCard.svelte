@@ -88,7 +88,7 @@
         {status}
       </span>
       {#if layout === 'list' && book.page && book.totalPages}
-        <span class="pages">Page {book.page} of {book.totalPages}</span>
+        <span class="pages">{book.page}/{book.totalPages}</span>
       {/if}
       {#if layout === 'list' && syncOn}
         <span class="syncstate" class:off={!book.syncEnabled}><Icon name={sync.icon} size={12} /> {sync.short}</span>
