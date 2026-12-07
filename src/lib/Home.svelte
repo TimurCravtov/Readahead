@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import { open, ask } from '@tauri-apps/plugin-dialog'
   import { getCurrentWebview } from '@tauri-apps/api/webview'
   import {
@@ -71,6 +71,12 @@
   let sort = $state<Sort>((localStorage.getItem('rh.sort') as Sort) || 'recent')
   let layout = $state<Layout>((localStorage.getItem('rh.layout') as Layout) || 'grid')
   let dragging = $state(false)
+  // A page slides in when it is switched to, but not when the library first shows (at start, or back from a book).
+  const firstPage = untrack(() => page)
+  let moved = $state(false)
+  $effect.pre(() => {
+    if (page !== firstPage) moved = true
+  })
   /** How many notes the notes page is showing, for its title. */
   let noteCount = $state(0)
   /** Esc leaves the notes or settings page, unless it is for a dialog or a text field there. */
@@ -331,44 +337,54 @@
 
 <div class="home">
   {#if isMobile && page === 'library'}<PullToSync {say} />{/if}
-  {#if page === 'notes'}
-    <NotesPage {books} {onOpen} bind:count={noteCount} />
-  {:else if page === 'settings'}
-    <SettingsPage />
-  {:else if loaded && books.length === 0 && folders.length === 0}
-    <EmptyLibrary onAdd={pickFiles} />
-  {:else if loaded}
-    <PageHeader />
-    {#if current && settings.showContinue && !narrowed}
-      <div class="continue"><ContinueChip book={current} {onOpen} onHide={hideContinue} /></div>
-    {/if}
-    <LibraryControls bind:query bind:sort bind:layout />
-    <TagFilter tags={tagChoices} bind:picked={pickedTags} />
-    <FolderBar
-      {folders}
-      {books}
-      current={libraryNav.folder}
-      showFolders={!narrowed}
-      onGo={goTo}
-      onNew={(parent) => (dialog = { kind: 'new', parent })}
-      onRename={(folder) => (dialog = { kind: 'rename', folder })}
-      onMove={(folder) => (dialog = { kind: 'moveFolder', folder })}
-      onDelete={removeFolder}
-    />
-    <BookShelf
-      books={shown}
-      {layout}
-      {syncOn}
-      canAdd={!narrowed}
-      {onOpen}
-      onRemove={remove}
-      onSync={setSync}
-      onMove={(book) => (dialog = { kind: 'moveBook', book })}
-      onTags={(book) => (dialog = { kind: 'tags', book })}
-      onShare={share}
-      onAdd={pickFiles}
-    />
-  {/if}
+  {#key page}
+    <!-- Notes and settings come from the right; the library comes back from the left. -->
+    <div
+      class="view"
+      class:ahead={moved && page !== 'library'}
+      class:back={moved && page === 'library'}
+      class:fill={page === 'library' && loaded && !books.length && !folders.length}
+    >
+      {#if page === 'notes'}
+        <NotesPage {books} {onOpen} bind:count={noteCount} />
+      {:else if page === 'settings'}
+        <SettingsPage />
+      {:else if loaded && books.length === 0 && folders.length === 0}
+        <EmptyLibrary onAdd={pickFiles} />
+      {:else if loaded}
+        <PageHeader />
+        {#if current && settings.showContinue && !narrowed}
+          <div class="continue"><ContinueChip book={current} {onOpen} onHide={hideContinue} /></div>
+        {/if}
+        <LibraryControls bind:query bind:sort bind:layout />
+        <TagFilter tags={tagChoices} bind:picked={pickedTags} />
+        <FolderBar
+          {folders}
+          {books}
+          current={libraryNav.folder}
+          showFolders={!narrowed}
+          onGo={goTo}
+          onNew={(parent) => (dialog = { kind: 'new', parent })}
+          onRename={(folder) => (dialog = { kind: 'rename', folder })}
+          onMove={(folder) => (dialog = { kind: 'moveFolder', folder })}
+          onDelete={removeFolder}
+        />
+        <BookShelf
+          books={shown}
+          {layout}
+          {syncOn}
+          canAdd={!narrowed}
+          {onOpen}
+          onRemove={remove}
+          onSync={setSync}
+          onMove={(book) => (dialog = { kind: 'moveBook', book })}
+          onTags={(book) => (dialog = { kind: 'tags', book })}
+          onShare={share}
+          onAdd={pickFiles}
+        />
+      {/if}
+    </div>
+  {/key}
 </div>
 
 {#if dialog?.kind === 'new'}
@@ -429,10 +445,16 @@
 {/if}
 
 <style>
-  .bar-title { margin: 0; font-size: 1.2rem; font-family: Georgia, 'Times New Roman', serif; }
+  .bar-title { margin: 0; font-size: 1.2rem; font-family: Georgia, 'Times New Roman', serif; animation: from-right 240ms cubic-bezier(0.2, 0.8, 0.2, 1); }
   .bar-count { color: var(--muted); font-size: 0.85rem; font-family: system-ui, sans-serif; font-variant-numeric: tabular-nums; }
   /* The scrollbar's room is always reserved, so the page does not shift sideways when it grows tall enough to need one. */
-  .home { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; padding: 1.5rem 2rem 3rem; }
+  .home { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; padding: 1.5rem 2rem 3rem; overflow-x: hidden; }
+  /* Only while sliding does the page have a transform, so dialogs and menus inside it are placed as usual after. */
+  .view.ahead { animation: from-right 240ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .view.back { animation: from-left 240ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .view.fill { height: 100%; }
+  @keyframes from-right { from { opacity: 0; transform: translateX(48px); } }
+  @keyframes from-left { from { opacity: 0; transform: translateX(-48px); } }
 
   :global(.ghost.nav.on) { color: var(--accent); }
   .continue { display: flex; margin-bottom: 1.1rem; }
