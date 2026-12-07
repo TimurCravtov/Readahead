@@ -137,12 +137,13 @@ export function readMetadata(book: Book): Promise<void> {
 }
 
 /**
- * Give PDFs without a cover their first page as one. Importing does that already; this is for books it missed (added
- * before, or too slow to read then). `onCover` is called after each one.
+ * Make the covers that are missing (a PDF's is its first page). Importing does that already; this is for books it missed:
+ * added before it did, too slow to read then, or added on Android while covers could not be saved there. Text and
+ * Markdown files have none. `onCover` is called after each one.
  */
 export function fillMissingCovers(books: Book[], onCover: () => void) {
   for (const book of books) {
-    if (book.format !== 'pdf' || book.coverPath || coverTried.has(book.id)) continue
+    if (textKind(book.format) || book.coverPath || coverTried.has(book.id)) continue
     coverTried.add(book.id)
     queued(async () => {
       const parsed = await parseBook(book)
