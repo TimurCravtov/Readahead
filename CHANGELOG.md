@@ -25,7 +25,7 @@ each with a list.
 
 - Selecting text across pages on phones is smooth: the reader's own handles follow your finger, and holding one at
   the bottom of the page turns it.
-- Signing in to Google Drive on Android finishes in the app.
+- Signing in to Google Drive on Android finishes in the app, without “could not connect to 127.0.0.1”.
 - Highlights are painted over the text only, and the space above and below the text is equal.
 - On phones: no grey flash or ring when you tap a button, no stuck hover colours, dialogs in the middle of the
   screen, and the settings panel at full width.

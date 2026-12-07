@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Keeps the app reachable behind Google's sign-in page (SignInService). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 
     <!-- AndroidTV support -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
@@ -30,6 +32,11 @@
                 <data android:scheme="readahead" android:host="signed-in" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".SignInService"
+            android:exported="false"
+            android:foregroundServiceType="shortService" />
 
         <provider
           android:name="androidx.core.content.FileProvider"
