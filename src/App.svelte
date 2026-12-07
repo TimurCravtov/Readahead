@@ -6,7 +6,9 @@
   import Home from './lib/Home.svelte'
   import Reader from './lib/Reader.svelte'
   import UpdateBanner from './lib/UpdateBanner.svelte'
-  import { autoCheckForUpdates } from './lib/updater.svelte'
+  import WhatsNewDialog from './lib/WhatsNewDialog.svelte'
+  import { autoCheckForUpdates, loadCurrentVersion } from './lib/updater.svelte'
+  import { takeWhatsNew, usedBefore, type ReleaseNotes } from './lib/changelog'
   import type { Book } from './lib/library'
   import { libraryNav } from './lib/libraryNav.svelte'
 
@@ -16,10 +18,17 @@
   let startAt = $state<string | null>(null)
   // The library's page survives reading a book, so Back from a note lands on the notes again.
   let libraryPage = $state<'library' | 'notes'>('library')
+  // What changed, shown once after an update.
+  let whatsNew = $state<{ version: string; releases: ReleaseNotes[] } | null>(null)
 
   // Android's back button: the same as Esc in the reader (which closes whatever is open, then
   // leaves the book). In the library it closes a dialog, then goes up a folder, then leaves the app.
   onMount(() => {
+    const used = usedBefore() // before the update check below writes anything
+    loadCurrentVersion().then((version) => {
+      const releases = version ? takeWhatsNew(version, used) : []
+      if (releases.length) whatsNew = { version, releases }
+    })
     autoCheckForUpdates()
     if (!/Android/i.test(navigator.userAgent)) return
     // Google's sign-in page opens as a Custom Tab over the app (see MainActivity.kt).
@@ -54,6 +63,9 @@
         startAt = at ?? null
       }}
     />
+  {/if}
+  {#if whatsNew}
+    <WhatsNewDialog title="What's new in Readahead {whatsNew.version}" releases={whatsNew.releases} onClose={() => (whatsNew = null)} />
   {/if}
 </main>
 

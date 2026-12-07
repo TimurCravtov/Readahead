@@ -1,0 +1,45 @@
+# Changelog
+
+What changed in each version, newest first, in words for the people using the app. The app shows this file: after an
+update, with the notes of an update that is available, and in Settings → More → About Readahead → What's new.
+
+Add to **Unreleased** as you go; `npm run release` moves it under the new version (and writes it from the commit
+messages if it is empty). Keep the format: `## <version> — <date>`, then `### New`, `### Improved` or `### Fixed`,
+each with a list.
+
+## Unreleased
+
+### New
+
+- Folders for your books, inside each other up to three levels deep, and tags to filter the library by. Both sync
+  between your devices.
+- Create a folder inside another from its menu.
+- Pin books to the top of the library.
+- Continue reading is now a small chip in the title bar: author, title, how far you are, and a play button.
+- An About window in Settings, with the version, what's new and a link to the source code.
+- What's new: after an update the app shows what changed, and an available update shows it before you install.
+- Settings are in tabs on every screen: Font and Text are one tab, and Sync has its own.
+- In a book, the gear button opens the settings, with full screen inside it.
+
+### Fixed
+
+- Selecting text across pages on phones is smooth: the reader's own handles follow your finger, and holding one at
+  the bottom of the page turns it.
+- Signing in to Google Drive on Android finishes in the app.
+- Highlights are painted over the text only, and the space above and below the text is equal.
+- On phones: no grey flash or ring when you tap a button, no stuck hover colours, dialogs in the middle of the
+  screen, and the settings panel at full width.
+- Clearer sync icons: a larger cloud, with arrows that fade while syncing.
+
+## 0.2.0 — 2026-12-05
+
+### New
+
+- The first release, for Windows and Android.
+- Read EPUB, PDF, plain text and Markdown books, from a library with covers.
+- Highlights and underlines in five colours, named bookmarks, notes, and a page with the notes from all your books.
+- Sync books, reading positions and notes between devices through your own Google Drive or a folder.
+- Themes (or your own colours and CSS), five built-in fonts, and settings for spacing, margins, alignment and layout.
+- Full screen with the time and battery, footnotes in a panel, a table of contents and search in a book.
+- Zoom with Ctrl+scroll, a pinch or the keyboard.
+- Updates itself.
