@@ -81,6 +81,7 @@ article p { margin: 0; color: var(--muted); font-size: 0.95rem; }
 .legal { max-width: 720px; padding-top: 2.5rem; }
 .legal h1 { margin-bottom: 0.25rem; }
 .legal h2 { margin: 2rem 0 0.5rem; font-size: 1.3rem; }
+.legal h3 { margin: 1.3rem 0 0.35rem; }
 .legal li { margin-bottom: 0.5rem; }
 .legal a { color: var(--accent); }
 .updated { margin-top: 0; color: var(--muted); font-size: 0.9rem; }
