@@ -129,4 +129,11 @@
   }
   .color:hover { transform: scale(1.18); color: #fff; }
   .color.current { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--c); }
+
+  /* A phone gives every button 44px of height, which made these tall and the colours pill-shaped: a little larger
+     than with a mouse is enough. */
+  :global(html.mobile) button { min-height: 0; }
+  :global(html.mobile) .styles button, :global(html.mobile) .tool { width: 36px; height: 34px; }
+  :global(html.mobile) .color { width: 26px; height: 26px; }
+  :global(html.mobile) .colors { gap: 8px; }
 </style>
