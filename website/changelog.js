@@ -1,7 +1,6 @@
 // "What's new", read from the app's CHANGELOG.md so that a release needs no change here. Each version unfolds to its
 // changes, a sentence apiece. Without this (scripts off, or GitHub refuses) the section keeps its link to the releases.
 const CHANGELOG = 'https://raw.githubusercontent.com/TimurCravtov/Readahead/main/CHANGELOG.md'
-const SHOWN = 5
 
 const element = (tag, text) => {
   const el = document.createElement(tag)
@@ -35,8 +34,9 @@ const day = (iso) =>
 fetch(CHANGELOG)
   .then((r) => (r.ok ? r.text() : Promise.reject(r.status)))
   .then((markdown) => {
-    const versions = parse(markdown).slice(0, SHOWN)
     const list = document.getElementById('versions')
+    // The home page shows the newest few; the What's new page, all of them.
+    const versions = parse(markdown).slice(0, Number(list.dataset.shown) || undefined)
     for (const { version, date, groups } of versions) {
       const details = element('details')
       const summary = element('summary')

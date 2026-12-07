@@ -84,6 +84,8 @@ article p { margin: 0; color: var(--muted); font-size: 0.95rem; }
 #versions h3 { margin: 0.4rem 1.2rem 0.2rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); }
 #versions ul { margin: 0 1.2rem 1rem; padding-left: 1.1rem; color: var(--muted); font-size: 0.95rem; }
 #versions li { margin-bottom: 0.25rem; }
+.legal #versions { margin-top: 1.25rem; }
+.legal #versions h3 { margin: 0.4rem 1.2rem 0.2rem; }
 
 .get { padding-bottom: 1rem; }
 .foot { padding: 2rem 1.5rem 3rem; text-align: center; color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--line); }
