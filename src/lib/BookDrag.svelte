@@ -196,23 +196,15 @@
 {/if}
 
 <style>
-  /* A pale red glow in the bottom right corner, blurring what is under it and fading out towards its edge. */
+  /* A quarter circle filling the bottom right corner, in a pale red. */
   .bin {
-    position: fixed; z-index: 210; right: 0; bottom: 0; display: grid; place-items: end;
-    width: 170px; height: calc(170px + env(safe-area-inset-bottom)); border-top-left-radius: 100%;
-    padding: 0 30px calc(30px + env(safe-area-inset-bottom)) 0; color: color-mix(in srgb, #e5484d 80%, var(--fg));
-    transform-origin: bottom right; transition: transform 140ms ease;
+    position: fixed; z-index: 150; right: 0; bottom: 0; display: grid; place-items: end;
+    width: 124px; height: calc(124px + env(safe-area-inset-bottom)); border-top-left-radius: 100%;
+    padding: 0 28px calc(28px + env(safe-area-inset-bottom)) 0;
+    background: color-mix(in srgb, #e5484d 16%, var(--bg)); color: color-mix(in srgb, #e5484d 80%, var(--fg));
+    transform-origin: bottom right; transition: transform 140ms ease, background-color 140ms ease;
   }
-  .bin::before {
-    content: ''; position: absolute; inset: 0; opacity: 0.75; transition: opacity 140ms ease;
-    background: radial-gradient(circle 170px at bottom right, color-mix(in srgb, #e5484d 45%, transparent), color-mix(in srgb, #e5484d 24%, transparent) 55%, transparent);
-    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-    mask-image: radial-gradient(circle 170px at bottom right, #000 45%, transparent);
-    -webkit-mask-image: radial-gradient(circle 170px at bottom right, #000 45%, transparent);
-  }
-  .bin.over { transform: scale(1.18); }
-  .bin.over::before { opacity: 1; }
-  .bin :global(svg) { position: relative; }
+  .bin.over { transform: scale(1.2); background: color-mix(in srgb, #e5484d 34%, var(--bg)); }
   .bin :global(svg) { pointer-events: none; }
 
   :global(article[data-book]) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
