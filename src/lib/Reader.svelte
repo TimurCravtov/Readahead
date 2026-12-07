@@ -21,6 +21,7 @@
   import TocPanel from './TocPanel.svelte'
   import AnnotationsPanel, { type PanelTab, type SearchGroup } from './AnnotationsPanel.svelte'
   import { deleteBookmark, listBookmarks, renameBookmark, saveBookmark, type Bookmark } from './bookmarks'
+  import BookmarkCorner from './BookmarkCorner.svelte'
   import {
     colorValue,
     deleteHighlight,
@@ -229,6 +230,20 @@
     })
   })
   const bookmarked = $derived(pageBookmarks.length > 0)
+
+  /** The menu behind the ribbon. It closes when the page it is about changes. */
+  let cornerOpen = $state(false)
+  const hereCfi = $derived(here?.cfi)
+  $effect(() => {
+    void [hereCfi, bookmarked] // run again when either changes
+    cornerOpen = false
+  })
+
+  function renameFromCorner() {
+    cornerOpen = false
+    renameCfi = pageBookmarks[0].cfi
+    drawer = 'bookmarks'
+  }
 
   const toggleBookmark = () => bookmarkPage(true)
 
@@ -843,6 +858,29 @@
     else if (controlsVisible) armHide()
   }
 
+  /** The pointer moving over the reader. A mouse near the top or bottom edge brings the bars up. */
+  function onStageMove(e: PointerEvent) {
+    // A finger resting or wobbling there is not a mouse at the edge: touching shows the bars on a tap only.
+    if (e.pointerType === 'touch') return
+    // The ribbon's corner has a menu of its own, which the bars would get in the way of.
+    if (cornerOpen || (e.target as Element).closest('.corner')) {
+      if (controlsVisible && hoverShown) armHide()
+      return
+    }
+    onPoint(e.clientX, e.clientY)
+  }
+
+  /** When the finger or button came down on the running head: holding it is not a tap, though it ends in a click. */
+  let headPressedAt = 0
+  const TAP_MS = 400
+
+  /** A tap on the running head does what a tap in the middle of the page does (phones; a mouse only has to go there). */
+  function onHeadTap() {
+    if (!isMobile || performance.now() - headPressedAt > TAP_MS) return
+    const r = stage.getBoundingClientRect()
+    onZoneClick(r.left + r.width / 2)
+  }
+
   /** Left quarter: previous page. Right quarter: next page. Middle: show or hide controls. */
   function onZoneClick(x: number) {
     // A click on the page just closes an open note, toolbar or the settings panel.
@@ -1453,7 +1491,8 @@
     if (target?.closest?.('input, select, textarea')) return
     if (e.key === ' ' && target?.closest?.('button')) return
     if (e.key === 'Escape') {
-      if (toolbar) closeToolbar()
+      if (cornerOpen) cornerOpen = false
+      else if (toolbar) closeToolbar()
       else if (tocOpen) tocOpen = false
       else if (drawer) drawer = null
       else if (searchQuery) clearSearch()
@@ -1532,16 +1571,6 @@
     </button>
     <button
       class="ghost nav"
-      class:on={bookmarked}
-      aria-pressed={drawer === 'bookmarks'}
-      onclick={() => toggleDrawer('bookmarks')}
-      title="Bookmarks (Ctrl+D bookmarks this page)"
-      aria-label="Bookmarks"
-    >
-      <Icon name="bookmark" filled={bookmarked} />
-    </button>
-    <button
-      class="ghost nav"
       class:on={drawer === 'notes'}
       aria-pressed={drawer === 'notes'}
       onclick={() => toggleDrawer('notes')}
@@ -1550,22 +1579,40 @@
     >
       <Icon name="notes" />
     </button>
+    <button
+      class="ghost nav"
+      class:on={bookmarked}
+      aria-pressed={drawer === 'bookmarks'}
+      onclick={() => toggleDrawer('bookmarks')}
+      title="Bookmarks (Ctrl+D bookmarks this page)"
+      aria-label="Bookmarks"
+    >
+      <Icon name="bookmark" filled={bookmarked} />
+    </button>
   {/snippet}
 </TitleBar>
 <div
   class="stage"
   role="presentation"
   bind:this={stage}
-  onpointermove={(e) => onPoint(e.clientX, e.clientY)}
+  onpointermove={onStageMove}
 >
   <!-- Clicks on the page margins reach us here; clicks on the text arrive via the iframe handler. -->
   <!-- The running head: the chapter being read, above the page. -->
-  <header class="chapter" class:beside-clock={fullscreen.on && settings.fullscreenInfo}>{chapter}</header>
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (keys have their own) -->
+  <header class="chapter" class:beside-clock={fullscreen.on && settings.fullscreenInfo} onpointerdown={() => (headPressedAt = performance.now())} onclick={onHeadTap}>{chapter}</header>
   <div class="pull" class:ready={pullReady} class:settling={!pulling} style:height="{pull}px" aria-hidden="true">
     <span class="pull-tag"><Icon name="bookmark" filled={bookmarked !== pullReady} size={18} /></span>
     <span>{pullReady ? 'Release to' : 'Pull to'} {bookmarked ? 'remove the bookmark' : 'bookmark'}</span>
   </div>
-  {#if bookmarked}<span class="ribbon" aria-label="This page is bookmarked"></span>{/if}
+  {#if bookmarked}
+    <BookmarkCorner
+      name={pageBookmarks[0].name || pageBookmarks[0].label || 'Bookmark'}
+      bind:open={cornerOpen}
+      onRename={renameFromCorner}
+      onRemove={() => bookmarkPage(false)}
+    />
+  {/if}
   <div
     class="reader"
     class:settling={!pulling}
@@ -1728,6 +1775,7 @@
   header.chapter {
     height: var(--footer-h); line-height: var(--footer-h); flex-shrink: 0; padding: 0 2.75rem 0 1rem;
     font-size: 0.8rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    user-select: none; -webkit-user-select: none; /* holding it must not select the chapter's name */
   }
   header.chapter.beside-clock { padding-right: 9.5rem; }
   .host { position: absolute; inset: 0; }
@@ -1742,11 +1790,6 @@
   .pull.ready { color: var(--accent); }
   .pull-tag { display: flex; transition: transform 0.15s; }
   .pull.ready .pull-tag { transform: scale(1.2); }
-  /* A bookmarked page wears a ribbon in its top corner. */
-  .ribbon {
-    position: absolute; top: 0; right: 18px; z-index: 2; width: 14px; height: 24px; pointer-events: none;
-    background: var(--accent); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
-  }
   footer { display: flex; align-items: center; justify-content: flex-end; gap: 1rem; height: var(--footer-h); flex-shrink: 0; padding: 0 1rem; font-size: 0.8rem; color: var(--muted); }
   .num { font-variant-numeric: tabular-nums; }
   .pct { min-width: 3.5em; text-align: right; }

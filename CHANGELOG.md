@@ -11,6 +11,7 @@ each with a list.
 
 ### New
 
+- Rest the mouse on a bookmark's ribbon, or press it on a phone, to rename or remove the bookmark.
 - On Android, a daily reading reminder: turn it on and pick the time in Settings → More. It names the book you are
   reading, with a cheeky line to get you back to it. On Xiaomi phones, also turn on **Autostart** for Readahead, or
   it can't reach you while the app is closed.
