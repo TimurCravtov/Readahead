@@ -1523,6 +1523,8 @@
   onpointermove={(e) => onPoint(e.clientX, e.clientY)}
 >
   <!-- Clicks on the page margins reach us here; clicks on the text arrive via the iframe handler. -->
+  <!-- The running head: the chapter being read, above the page. -->
+  <header class="chapter" class:beside-clock={fullscreen.on && settings.fullscreenInfo}>{chapter}</header>
   <div class="pull" class:ready={pullReady} class:settling={!pulling} style:height="{pull}px" aria-hidden="true">
     <span class="pull-tag"><Icon name="bookmark" filled={bookmarked !== pullReady} size={18} /></span>
     <span>{pullReady ? 'Release to' : 'Pull to'} {bookmarked ? 'remove the bookmark' : 'bookmark'}</span>
@@ -1585,7 +1587,6 @@
     <div class="note-body" bind:this={noteHost}></div>
   </div>
   <footer class:faded={controlsVisible}>
-    <span class="chapter">{chapter}</span>
     <span class="num">{formatPage(page)}</span>
     <span class="num pct">{formatPercent(page)}</span>
   </footer>
@@ -1684,10 +1685,16 @@
   /* overflow: hidden keeps the off-screen controls from making the page scrollable. */
   :global(.ghost.nav) { width: 36px; padding: 0; justify-content: center; }
   :global(.ghost.nav.on) { color: var(--accent); }
-  /* The status line under the page takes --footer-h, and the page gets the same room above it (the title bar floats over the page,
-     so nothing else is there): the margin above the text and below it come out equal. */
+  /* The chapter name above the page and the status line under it each take --footer-h, so the margin above the text and
+     below it come out equal. */
   .stage { --footer-h: 28px; flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; overflow: hidden; }
-  .reader { flex: 1; min-height: 0; position: relative; margin-top: var(--footer-h); }
+  .reader { flex: 1; min-height: 0; position: relative; }
+  /* Padded clear of the bookmark ribbon in the corner, and of the full screen clock when that is shown. */
+  header.chapter {
+    height: var(--footer-h); line-height: var(--footer-h); flex-shrink: 0; padding: 0 2.75rem; text-align: center;
+    font-size: 0.8rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  header.chapter.beside-clock { padding: 0 9.5rem 0 1rem; text-align: left; }
   .host { position: absolute; inset: 0; }
   .reader.settling { transition: transform 0.2s ease-out; }
   /* What a pull down on the page will do, in the space it opens above the page. */
@@ -1705,8 +1712,7 @@
     position: absolute; top: 0; right: 18px; z-index: 2; width: 14px; height: 24px; pointer-events: none;
     background: var(--accent); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
   }
-  footer { display: flex; align-items: center; gap: 1rem; height: var(--footer-h); flex-shrink: 0; padding: 0 1rem; font-size: 0.8rem; color: var(--muted); }
-  .chapter { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  footer { display: flex; align-items: center; justify-content: flex-end; gap: 1rem; height: var(--footer-h); flex-shrink: 0; padding: 0 1rem; font-size: 0.8rem; color: var(--muted); }
   .num { font-variant-numeric: tabular-nums; }
   .pct { min-width: 3.5em; text-align: right; }
   .error { position: absolute; top: 0.5rem; left: 1rem; right: 1rem; z-index: 5; margin: 0; color: #c0392b; }
