@@ -9,6 +9,8 @@ each with a list.
 
 ## Unreleased
 
+## 0.3.0 — 2026-12-07
+
 ### New
 
 - On Android, a book's menu has **Share…**: send its file to Telegram or another app, with a line about it and a link
@@ -27,6 +29,8 @@ each with a list.
 
 ### Improved
 
+- The library’s top bar is tidier: no line under it, a gear for settings, and the add button lined up with the rest.
+- The website has big download buttons for Windows and Android.
 - The Google sign-in button shows how much time is left, and gives up after 3 minutes instead of waiting on.
 - On Android, the app icon shows the whole logo on a white rounded tile.
 - PDFs: zooming out stops where the whole page fits, and panning and zooming are lighter on phones.
@@ -45,7 +49,6 @@ each with a list.
 - On phones: no grey flash or ring when you tap a button, no stuck hover colours, dialogs in the middle of the
   screen, and the settings panel at full width.
 - Clearer sync icons: a larger cloud, with arrows that fade while syncing.
-- On narrow phones, “Continue reading” shows the book again, not just its close button.
 - A book's or folder's menu closes when you scroll or swipe outside it.
 - On phones, the highlight bar is compact and its colours are round again.
 - On phones, selecting text in a book no longer brings up Android's own menu, and the highlight bar no longer covers
