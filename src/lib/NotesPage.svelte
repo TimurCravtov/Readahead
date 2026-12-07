@@ -8,8 +8,8 @@
   let {
     books,
     onOpen,
-    onBack,
-  }: { books: Book[]; onOpen: (b: Book, at?: string) => void; onBack: () => void } = $props()
+    count = $bindable(0),
+  }: { books: Book[]; onOpen: (b: Book, at?: string) => void; count?: number } = $props()
 
   let notes = $state<NoteEntry[]>([])
   let loaded = $state(false)
@@ -61,6 +61,11 @@
     })
   })
 
+  // The title bar above shows how many.
+  $effect(() => {
+    count = shown.length
+  })
+
   /** One group per book, the book with the newest note first; within a book, in reading order. */
   const groups = $derived.by(() => {
     const map = new Map<string, NoteEntry[]>()
@@ -93,11 +98,6 @@
 {/snippet}
 
 <section class="notes">
-  <header>
-    <button class="ghost" onclick={onBack}><Icon name="back" /><span>Library</span></button>
-    <h1>Notes <span class="count">{shown.length}</span></h1>
-  </header>
-
   {#if loaded && !notes.length}
     <p class="empty">No notes yet. Select some text while reading to highlight it, and it will show up here.</p>
   {:else if loaded}
@@ -168,8 +168,6 @@
 
 <style>
   .notes { max-width: 820px; margin: 0 auto; }
-  header { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
-  h1 { margin: 0; font-size: 1.4rem; font-family: Georgia, 'Times New Roman', serif; }
   .count { color: var(--muted); font-size: 0.85rem; font-family: system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 
   .bar { display: flex; gap: 0.6rem; margin-bottom: 1.25rem; flex-wrap: wrap; }

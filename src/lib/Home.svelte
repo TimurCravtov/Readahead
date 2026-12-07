@@ -71,6 +71,8 @@
   let sort = $state<Sort>((localStorage.getItem('rh.sort') as Sort) || 'recent')
   let layout = $state<Layout>((localStorage.getItem('rh.layout') as Layout) || 'grid')
   let dragging = $state(false)
+  /** How many notes the notes page is showing, for its title. */
+  let noteCount = $state(0)
   /** Esc leaves the notes or settings page, unless it is for a dialog or a text field there. */
   function onEscape(e: KeyboardEvent) {
     if (e.key !== 'Escape' || page === 'library') return
@@ -287,10 +289,16 @@
   <button class="ghost nav" onclick={() => (page = 'library')} title="Back to library (Esc)" aria-label="Back to library">
     <Icon name="back" />
   </button>
-  <h1 class="bar-title" data-tauri-drag-region>Settings</h1>
+  <h1 class="bar-title" data-tauri-drag-region>
+    {#if page === 'notes'}
+      Notes {#if noteCount}<span class="bar-count">{noteCount}</span>{/if}
+    {:else}
+      Settings
+    {/if}
+  </h1>
 {/snippet}
 
-<TitleBar brand={false} divider={false} leading={page === 'settings' ? back : undefined} middle={barSearch ? search : undefined}>
+<TitleBar brand={false} divider={false} leading={page === 'library' ? undefined : back} middle={barSearch ? search : undefined}>
   {#snippet actions()}
     <button
       class="ghost nav"
@@ -324,7 +332,7 @@
 <div class="home">
   {#if isMobile && page === 'library'}<PullToSync {say} />{/if}
   {#if page === 'notes'}
-    <NotesPage {books} {onOpen} onBack={() => (page = 'library')} />
+    <NotesPage {books} {onOpen} bind:count={noteCount} />
   {:else if page === 'settings'}
     <SettingsPage />
   {:else if loaded && books.length === 0 && folders.length === 0}
@@ -422,6 +430,7 @@
 
 <style>
   .bar-title { margin: 0; font-size: 1.2rem; font-family: Georgia, 'Times New Roman', serif; }
+  .bar-count { color: var(--muted); font-size: 0.85rem; font-family: system-ui, sans-serif; font-variant-numeric: tabular-nums; }
   /* The scrollbar's room is always reserved, so the page does not shift sideways when it grows tall enough to need one. */
   .home { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; padding: 1.5rem 2rem 3rem; }
 
