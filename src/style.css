@@ -23,6 +23,8 @@ html.no-motion *, html.no-motion *::before, html.no-motion *::after {
 * { -webkit-tap-highlight-color: transparent; }
 /* A touch also leaves a focus ring on the button that was tapped. Keyboard focus keeps its ring. */
 button:focus:not(:focus-visible), select:focus:not(:focus-visible) { outline: none; }
+/* A phone's webview counts a list that has just closed as keyboard focus, and outlines it. */
+html.mobile select:focus { outline: none; }
 html, body, #app { height: 100%; margin: 0; overflow: hidden; }
 body { background: var(--bg); color: var(--fg); }
 button {

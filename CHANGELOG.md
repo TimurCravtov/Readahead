@@ -22,6 +22,7 @@ each with a list.
 
 ### Fixed
 
+- On phones, the sort list is no longer left outlined after you close it.
 - On phones, typing in a book (naming a bookmark, searching) no longer moves you to an earlier page.
 
 ## 0.4.0 — 2026-12-07
