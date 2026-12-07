@@ -3,6 +3,65 @@
   Readahead
 </h1>
 
+<p align="center">
+  A light, fast ebook reader for Windows and Android.
+</p>
+
+<p align="center">
+  <a href="https://github.com/TimurCravtov/Readahead/releases/latest"><img src="https://img.shields.io/github/v/release/TimurCravtov/Readahead?label=release&color=a4202a" alt="Latest release" /></a>
+  <a href="https://github.com/TimurCravtov/Readahead/actions/workflows/ci.yml"><img src="https://github.com/TimurCravtov/Readahead/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status" /></a>
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Android-555" alt="Platforms: Windows and Android" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT%20%2B%20attribution-555" alt="License: MIT with attribution" /></a>
+  <a href="https://timurcravtov.github.io/Readahead/"><img src="https://img.shields.io/badge/website-readahead-a4202a" alt="Website" /></a>
+</p>
+
+<p align="center">
+  <a href="https://timurcravtov.github.io/Readahead/"><b>Website</b></a> ·
+  <a href="https://github.com/TimurCravtov/Readahead/releases/latest"><b>Download</b></a>
+</p>
+
+## Contents
+
+- [About](#about)
+- [Features](#features)
+- [Download](#download)
+- [Sync](#sync)
+- [Developing](#developing)
+- [Website](#website)
+- [Built with](#built-with)
+- [Fonts](#fonts)
+- [Contributing](#contributing)
+- [License](#license)
+
+## About
+
+Readahead is an ebook reader. It opens the books you already have (**EPUB, PDF, MOBI, AZW3, FB2, CBZ comics, plain text and
+Markdown**), keeps your place, highlights and bookmarks, and can carry them between your devices. Your library stays on your
+own machine unless you turn sync on.
+
+## Features
+
+- **Library:** covers in a grid or a list, search and sorting, folders, tags, pinned books and Continue reading.
+- **Reading:** pages or scrolling, one or two columns, themes (or your own colours), fonts, spacing and margins, a table of
+  contents, search inside the book, footnotes in a popup and full screen.
+- **Notes:** highlights and underlines in several colours, named bookmarks, and one page with the highlights from all books.
+  PDFs and comics can be bookmarked but not highlighted.
+- **Phones:** swipe to turn pages, pinch to zoom, pull a page down to bookmark it, and share a book to a messenger.
+- **Sync:** Google Drive, or any folder that is already kept in sync.
+
+## Download
+
+Get the [latest release](https://github.com/TimurCravtov/Readahead/releases/latest):
+
+- **Windows:** the `-setup.exe` installer.
+- **Android:** the `.apk` (64-bit phones). Open it, and allow your browser to install apps if asked.
+
+The app tells you when there is a newer version.
+
+## Sync
+
+Books, folders, tags, reading position, highlights and bookmarks can be kept in step across devices, through Google Drive (a "Readahead" folder in My Drive; it counts towards your Drive storage and Readahead can only see files it created itself) or any folder that something else keeps in sync (Dropbox, Syncthing, Google Drive for desktop...). Removing a book removes it on every device; importing it again brings it back.
+
 ## Developing
 
 `npm run tauri dev` runs the desktop app with hot reload.
@@ -19,9 +78,7 @@ at once; Rust changes rebuild the app. Tap **Install** on the phone when it asks
 "canceled by user"). The debug build is signed with the release key, so it installs over the real app and keeps its library;
 install a release APK to go back. The Android environment variables are listed in `docs/updates.md`.
 
-## Sync
-
-Books, folders, tags, reading position, highlights and bookmarks can be kept in step across devices, through Google Drive (a "Readahead" folder in My Drive; it counts towards your Drive storage and Readahead can only see files it created itself) or any folder that something else keeps in sync (Dropbox, Syncthing, Google Drive for desktop...). Removing a book removes it on every device; importing it again brings it back.
+### Google sign-in in your own build
 
 Signing in to Google needs an OAuth client of type "Desktop app" with the Drive API enabled and the `drive.file` scope. To build a release that signs in with one click, put its ID and secret in the environment when compiling:
 
@@ -33,7 +90,14 @@ Or put them in a `.env` at the project root (git-ignored): the client ID on the 
 
 ## Website
 
-A short feature overview is in [`website`](website/index.html): a static page (plain HTML and CSS, no build step) that can be hosted anywhere. Open `website/index.html` to preview it.
+The [website](https://timurcravtov.github.io/Readahead/) is the static page in [`website`](website/index.html) (HTML, CSS and a
+few lines of script, no build step), published to GitHub Pages when it changes on `main`. Open `website/index.html` to
+preview it.
+
+## Built with
+
+[Tauri 2](https://tauri.app) and Rust, [Svelte 5](https://svelte.dev), with
+[foliate-js](https://github.com/johnfactotum/foliate-js) and [pdf.js](https://mozilla.github.io/pdf.js/) for rendering.
 
 ## Fonts
 
@@ -42,3 +106,13 @@ Readahead ships these fonts, so text looks the same on every device. They are fr
 [Literata](https://fonts.google.com/specimen/Literata), [Source Serif 4](https://fonts.google.com/specimen/Source+Serif+4),
 [Lora](https://fonts.google.com/specimen/Lora), [Atkinson Hyperlegible](https://brailleinstitute.org/freefont) and
 [OpenDyslexic](https://opendyslexic.org). The list is in `src/lib/fonts.ts`.
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome: see [CONTRIBUTING](CONTRIBUTING.md) and the
+[Code of Conduct](CODE_OF_CONDUCT.md).
+
+## License
+
+[MIT with attribution](LICENSE): use, change and share Readahead freely, but credit its original author, Timur Cravtov,
+and [this project](https://github.com/TimurCravtov/Readahead). The bundled libraries and fonts keep their own licenses.

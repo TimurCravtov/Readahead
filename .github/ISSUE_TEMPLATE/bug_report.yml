@@ -1,0 +1,60 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: And what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to make it happen
+      placeholder: |
+        1. Open a PDF
+        2. Zoom in
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Windows
+        - Android
+        - Other (built from source)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Readahead version
+      description: In Settings, under More, About Readahead
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System or phone
+      placeholder: Windows 11, or Android 15 on a Pixel 8
+  - type: dropdown
+    id: format
+    attributes:
+      label: Book format, if it matters
+      options:
+        - Not about a book
+        - EPUB
+        - PDF
+        - MOBI or AZW3
+        - FB2
+        - CBZ
+        - Text or Markdown
+  - type: textarea
+    id: more
+    attributes:
+      label: Screenshots or anything else
+      description: Please don't attach books you may not share.
