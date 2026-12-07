@@ -16,6 +16,7 @@
   } from './library'
   import TitleBar from './TitleBar.svelte'
   import BookDrag from './BookDrag.svelte'
+  import BookPage from './BookPage.svelte'
   import Icon from './Icon.svelte'
   import PageHeader from './PageHeader.svelte'
   import ContinueChip from './ContinueChip.svelte'
@@ -60,7 +61,7 @@
   let {
     onOpen,
     page = $bindable('library'),
-  }: { onOpen: (b: Book, at?: string) => void; page?: 'library' | 'notes' | 'settings' } = $props()
+  }: { onOpen: (b: Book, at?: string) => void; page?: 'library' | 'notes' | 'settings' | 'book' } = $props()
 
   let books = $state<Book[]>([])
   let folders = $state<Folder[]>([])
@@ -82,6 +83,16 @@
   let moved = $state(false)
   $effect.pre(() => {
     if (page !== firstPage) moved = true
+  })
+  /** The book whose page is open. */
+  const viewed = $derived(books.find((b) => b.id === libraryNav.book))
+  function view(book: Book) {
+    libraryNav.book = book.id
+    page = 'book'
+  }
+  // Removed here or on another device: back to the library.
+  $effect(() => {
+    if (page === 'book' && loaded && !viewed) page = 'library'
   })
   /** How many notes the notes page is showing, for its title. */
   let noteCount = $state(0)
@@ -347,6 +358,8 @@
   <h1 class="bar-title" data-tauri-drag-region>
     {#if page === 'notes'}
       Notes {#if noteCount}<span class="bar-count">{noteCount}</span>{/if}
+    {:else if page === 'book'}
+      Book
     {:else}
       Settings
     {/if}
@@ -398,6 +411,19 @@
         <NotesPage {books} {onOpen} bind:count={noteCount} />
       {:else if page === 'settings'}
         <SettingsPage />
+      {:else if page === 'book'}
+        {#if viewed}
+          {#key viewed.id}
+            <BookPage
+              book={viewed}
+              folder={folders.find((f) => f.id === viewed.folderId)?.name}
+              {syncOn}
+              onRead={onOpen}
+              onTags={(book) => (dialog = { kind: 'tags', book })}
+              onMove={(book) => (dialog = { kind: 'moveBook', book })}
+            />
+          {/key}
+        {/if}
       {:else if loaded && books.length === 0 && folders.length === 0}
         <EmptyLibrary onAdd={pickFiles} />
       {:else if loaded}
@@ -432,6 +458,7 @@
           {syncOn}
           canAdd={!narrowed}
           {onOpen}
+          onView={view}
           onRemove={remove}
           onSync={setSync}
           onMove={(book) => (dialog = { kind: 'moveBook', book })}

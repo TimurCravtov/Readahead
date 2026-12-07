@@ -11,6 +11,7 @@
     layout = 'grid',
     syncOn = false,
     onOpen,
+    onView,
     onRemove,
     onSync,
     onMove,
@@ -21,7 +22,10 @@
     layout?: 'grid' | 'list'
     /** A sync service is set up, so books have a sync status and sync actions. */
     syncOn?: boolean
+    /** Start reading, from the menu. */
     onOpen: (b: Book) => void
+    /** The book's page, from its cover or title. */
+    onView: (b: Book) => void
     onRemove: (b: Book, everywhere: boolean) => void
     onSync: (b: Book, enabled: boolean) => void
     onMove: (b: Book) => void
@@ -53,7 +57,7 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <article class="card {layout}" data-book={book.id} oncontextmenu={(e) => openMenuAtPointer(book.id, e)}>
-  <button class="cover" onclick={() => onOpen(book)} title="Read {book.title}">
+  <button class="cover" onclick={() => onView(book)} title="About {book.title}">
     {#if cover}
       <img src={cover} alt="" loading="lazy" class:page={book.format === 'pdf'} />
     {:else}
@@ -75,7 +79,7 @@
   </button>
 
   <div class="meta">
-    <button class="title" onclick={() => onOpen(book)}>{book.title}</button>
+    <button class="title" onclick={() => onView(book)}>{book.title}</button>
     <div class="author">{book.author || 'Unknown author'}</div>
     {#if book.tags.length}
       <div class="tags" title={book.tags.join(', ')}>

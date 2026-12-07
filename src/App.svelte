@@ -18,7 +18,7 @@
   // Where in the book to open it (a note picked in the library); null: where it was left off.
   let startAt = $state<string | null>(null)
   // The library's page survives reading a book, so Back from a note lands on the notes again.
-  let libraryPage = $state<'library' | 'notes' | 'settings'>('library')
+  let libraryPage = $state<'library' | 'notes' | 'settings' | 'book'>('library')
   // What changed, shown once after an update.
   let whatsNew = $state<{ version: string; releases: ReleaseNotes[] } | null>(null)
 

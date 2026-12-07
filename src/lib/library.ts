@@ -62,7 +62,10 @@ async function readBookBytes(book: Book): Promise<ArrayBuffer> {
  * reads, or a ready-made book object for text, Markdown and office files, which it does not.
  */
 export async function readBookFile(book: Book): Promise<File | TextBook> {
-  const bytes = await readBookBytes(book)
+  return fileFrom(book, await readBookBytes(book))
+}
+
+async function fileFrom(book: Book, bytes: ArrayBuffer): Promise<File | TextBook> {
   const kind = textKind(book.format)
   if (kind) return makeTextBook(decodeText(bytes), kind)
   // Loaded only when such a file is opened: the Word reader is large.
@@ -189,6 +192,80 @@ async function saveCover(book: Book, parsed: ParsedBook): Promise<boolean> {
   return true
 }
 
+/** What a book's file says about itself, for the book's page; '' for what it does not say. */
+export interface BookDetails {
+  /** Plain text. */
+  description: string
+  subjects: string[]
+  series: string
+  publisher: string
+  published: string
+  language: string
+  translator: string
+  contributor: string
+  identifier: string
+  rights: string
+  /** The file's size in bytes. */
+  size: number
+  /** For books of fixed pages (PDF, comics, slides); 0 otherwise. */
+  pages: number
+}
+
+export async function readDetails(book: Book): Promise<BookDetails> {
+  const bytes = await readBookBytes(book)
+  const size = bytes.byteLength
+  const file = await fileFrom(book, bytes)
+  const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error('reading the book took too long')), METADATA_TIMEOUT_MS))
+  const parsed = (await Promise.race([file instanceof File ? makeBook(file) : Promise.resolve(file), timeout])) as unknown as ParsedBook
+  try {
+    const m = parsed.metadata ?? {}
+    const list = (x: unknown) => (x == null ? [] : Array.isArray(x) ? x : [x]) as Contributor[]
+    const names = (x: unknown) => list(x).map(formatContributor).filter(Boolean)
+    const series = list(m.belongsTo?.series)[0] as { name?: LanguageMap; position?: string | number } | undefined
+    const seriesName = series ? formatContributor(series as Contributor) : ''
+    return {
+      description: plainText(formatLanguageMap(m.description)),
+      subjects: [...new Set(names(m.subject))],
+      series: seriesName && series?.position && !Number.isNaN(Number(series.position)) ? `${seriesName}, book ${series.position}` : seriesName,
+      publisher: names(m.publisher).join(', '),
+      published: dateText(m.published),
+      language: names(m.language).map(languageName).join(', '),
+      translator: names(m.translator).join(', '),
+      contributor: names(m.contributor).join(', '),
+      identifier: String(m.identifier ?? '').replace(/^urn:(isbn|uuid):/i, (_, kind) => `${kind.toUpperCase()} `),
+      rights: plainText(formatLanguageMap(m.rights as LanguageMap)),
+      size,
+      pages: parsed.rendition?.layout === 'pre-paginated' ? (parsed.sections?.length ?? 0) : 0,
+    }
+  } finally {
+    parsed.destroy?.()
+  }
+}
+
+/** Descriptions often hold HTML: its words, with its paragraphs kept. */
+function plainText(html: string): string {
+  const spaced = html.replace(/<\/(p|div|li|h\d)>|<br\s*\/?>/gi, '\n')
+  const text = new DOMParser().parseFromString(spaced, 'text/html').body.textContent ?? ''
+  return text.replace(/[ \t]+/g, ' ').replace(/\s*\n\s*(\n\s*)*/g, '\n').trim()
+}
+
+function dateText(value: unknown): string {
+  const text = String(value ?? '').trim()
+  const full = /^(\d{4})-(\d{2})-(\d{2})/.exec(text)
+  if (!full) return text
+  // Only a year is meant when it says 1 January, as many files do.
+  if (full[2] === '01' && full[3] === '01') return full[1]!
+  return new Date(`${full[0]}T12:00:00`).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' })
+}
+
+function languageName(code: string): string {
+  try {
+    return new Intl.DisplayNames([], { type: 'language' }).of(code) ?? code
+  } catch {
+    return code
+  }
+}
+
 type ImportResult = { book: Book; isNew: boolean }
 
 /** On Android the file picker returns content:// links, which only the system can open. */
@@ -199,7 +276,22 @@ type LanguageMap = string | Record<string, string> | undefined
 
 /** The parts of a foliate book object we read on import. */
 interface ParsedBook {
-  metadata?: { title?: LanguageMap; author?: Contributor | Contributor[] }
+  metadata?: {
+    title?: LanguageMap
+    author?: Contributor | Contributor[]
+    description?: LanguageMap
+    subject?: unknown
+    belongsTo?: { series?: unknown }
+    publisher?: unknown
+    published?: unknown
+    language?: unknown
+    translator?: unknown
+    contributor?: unknown
+    identifier?: unknown
+    rights?: unknown
+  }
+  rendition?: { layout?: string }
+  sections?: unknown[]
   getCover?: () => Promise<Blob | null>
   destroy?: () => void
 }
