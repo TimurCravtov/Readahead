@@ -21,6 +21,9 @@ export interface Book {
   syncEnabled: boolean
   /** When the book was last confirmed to be in the sync store; null if not yet. */
   syncedAt: number | null
+  /** The folder the book is in; null at the top level. */
+  folderId: string | null
+  tags: string[]
 }
 
 export const SUPPORTED_EXTENSIONS = ['epub', 'mobi', 'azw3', 'azw', 'fb2', 'fbz', 'cbz', 'pdf', 'txt', 'md', 'markdown']

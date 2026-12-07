@@ -55,7 +55,7 @@ export function visibleBooks(books: Book[], query: string, filter: Filter, sort:
         (filter === 'reading' && isReading(b)) ||
         (filter === 'new' && !b.lastReadAt) ||
         (filter === 'finished' && isFinished(b))) &&
-      (!q || b.title.toLowerCase().includes(q) || b.author.toLowerCase().includes(q)),
+      (!q || [b.title, b.author, ...b.tags].some((text) => text.toLowerCase().includes(q))),
   )
   list.sort(ORDER[sort])
   return [...list.filter((b) => pinned.includes(b.id)), ...list.filter((b) => !pinned.includes(b.id))]

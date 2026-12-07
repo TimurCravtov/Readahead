@@ -3,7 +3,8 @@
 //! Everything a device knows about the reader's own data goes into one JSON
 //! document: per book (keyed by the same content hash on every device) the
 //! reading position, the highlights, the bookmarks and tombstones for the ones
-//! that were deleted, and when the book was last added and removed. The book
+//! that were deleted, its folder and tags, and when the book was last added and
+//! removed; next to the books are the folders themselves. The book
 //! files travel separately (see `mod.rs`); this document says which should exist.
 //!
 //! Merging is a pure function of two documents, so it works the same whichever
@@ -23,6 +24,25 @@ pub struct SyncState {
     pub version: u32,
     #[serde(default)]
     pub books: BTreeMap<String, BookState>,
+    #[serde(default)]
+    pub folders: BTreeMap<String, FolderState>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderState {
+    pub name: String,
+    pub parent_id: Option<String>,
+    pub deleted: bool,
+    pub updated_at: i64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TagState {
+    pub name: String,
+    pub removed: bool,
+    pub updated_at: i64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
@@ -48,6 +68,14 @@ pub struct BookState {
     pub bookmarks: Vec<BookmarkState>,
     #[serde(default)]
     pub tombstones: Vec<Tombstone>,
+    #[serde(default)]
+    pub folder_id: Option<String>,
+    /// When the book was last moved to a folder (or out of one); 0 if never.
+    #[serde(default)]
+    pub folder_at: i64,
+    /// Sorted by lower-cased name, removed ones included.
+    #[serde(default)]
+    pub tags: Vec<TagState>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -145,6 +173,37 @@ fn prefer(a: &str, b: &str) -> String {
     if a.is_empty() { b } else { a }.to_string()
 }
 
+/// Per tag (capitals aside), the latest change wins.
+fn merge_tags(a: &[TagState], b: &[TagState], now: i64) -> Vec<TagState> {
+    let mut out: BTreeMap<String, &TagState> = BTreeMap::new();
+    let rank = |t: &TagState| (t.updated_at, t.removed, t.name.clone());
+    for tag in a.iter().chain(b) {
+        let have = out.entry(tag.name.to_lowercase()).or_insert(tag);
+        if rank(tag) > rank(have) {
+            *have = tag;
+        }
+    }
+    out.into_values().filter(|t| !t.removed || now - t.updated_at < TOMBSTONE_TTL_MS).cloned().collect()
+}
+
+/// Per folder, the latest change wins.
+fn merge_folders(
+    a: &BTreeMap<String, FolderState>,
+    b: &BTreeMap<String, FolderState>,
+    now: i64,
+) -> BTreeMap<String, FolderState> {
+    let mut out = a.clone();
+    let rank = |f: &FolderState| (f.updated_at, f.deleted, f.name.clone(), f.parent_id.clone());
+    for (id, folder) in b {
+        let have = out.entry(id.clone()).or_insert_with(|| folder.clone());
+        if rank(folder) > rank(have) {
+            *have = folder.clone();
+        }
+    }
+    out.retain(|_, f| !f.deleted || now - f.updated_at < TOMBSTONE_TTL_MS);
+    out
+}
+
 pub fn merge_book(a: &BookState, b: &BookState, now: i64) -> BookState {
     // The most recently read position wins.
     let progress = match (&a.progress, &b.progress) {
@@ -185,6 +244,9 @@ pub fn merge_book(a: &BookState, b: &BookState, now: i64) -> BookState {
         .map(|((kind, cfi), &deleted_at)| Tombstone { kind: kind.clone(), cfi: cfi.clone(), deleted_at })
         .collect();
 
+    // The latest move wins.
+    let (folder_at, folder_id) = (a.folder_at, &a.folder_id).max((b.folder_at, &b.folder_id));
+
     BookState {
         title: prefer(&a.title, &b.title),
         author: prefer(&a.author, &b.author),
@@ -195,6 +257,9 @@ pub fn merge_book(a: &BookState, b: &BookState, now: i64) -> BookState {
         highlights,
         bookmarks,
         tombstones,
+        folder_id: folder_id.clone(),
+        folder_at,
+        tags: merge_tags(&a.tags, &b.tags, now),
     }
 }
 
@@ -208,7 +273,7 @@ pub fn merge(a: &SyncState, b: &SyncState, now: i64) -> SyncState {
             merge_book(a.books.get(id).unwrap_or(&empty), b.books.get(id).unwrap_or(&empty), now)
         });
     }
-    SyncState { version: 1, books }
+    SyncState { version: 1, books, folders: merge_folders(&a.folders, &b.folders, now) }
 }
 
 #[cfg(test)]
@@ -235,7 +300,7 @@ mod tests {
     }
 
     fn state(b: BookState) -> SyncState {
-        SyncState { version: 1, books: BTreeMap::from([("b".to_string(), b)]) }
+        SyncState { version: 1, books: BTreeMap::from([("b".to_string(), b)]), ..Default::default() }
     }
 
     fn progress(at: i64, loc: &str) -> Option<ProgressState> {
@@ -296,7 +361,7 @@ mod tests {
     #[test]
     fn books_known_to_one_side_are_kept() {
         let a = state(book(vec![hl("a", "yellow", 1)], vec![]));
-        let b = SyncState { version: 1, books: BTreeMap::from([("other".to_string(), BookState::default())]) };
+        let b = SyncState { books: BTreeMap::from([("other".to_string(), BookState::default())]), ..Default::default() };
         let m = merge(&a, &b, 1000);
         assert_eq!(m.books.len(), 2);
     }
@@ -308,6 +373,29 @@ mod tests {
         assert!(merge_book(&kept, &removed, 1000).is_removed());
         let readded = BookState { added_at: 12, ..Default::default() };
         assert!(!merge_book(&removed, &readded, 1000).is_removed());
+    }
+
+    #[test]
+    fn the_latest_folder_move_and_tag_change_win() {
+        let tag = |name: &str, removed: bool, at: i64| TagState { name: name.into(), removed, updated_at: at };
+        let a = BookState {
+            folder_id: Some("old".into()),
+            folder_at: 1,
+            tags: vec![tag("classic", false, 1), tag("mine", false, 3)],
+            ..Default::default()
+        };
+        let b = BookState { folder_id: None, folder_at: 2, tags: vec![tag("Classic", true, 5)], ..Default::default() };
+        let m = merge_book(&a, &b, 1000);
+        assert_eq!(m, merge_book(&b, &a, 1000));
+        assert_eq!(m.folder_id, None, "taken out of the folder later than it was put in");
+        assert_eq!(m.tags, [tag("Classic", true, 5), tag("mine", false, 3)]);
+    }
+
+    #[test]
+    fn a_document_from_before_folders_still_reads() {
+        let old: SyncState = serde_json::from_str(r#"{"version":1,"books":{"b":{"title":"T"}}}"#).unwrap();
+        assert!(old.folders.is_empty());
+        assert!(old.books["b"].tags.is_empty());
     }
 
     #[test]

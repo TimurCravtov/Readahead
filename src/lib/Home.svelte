@@ -26,6 +26,25 @@
   import { sync, autoSync, syncNow, loadSyncStatus } from './sync.svelte'
   import { settings, updateSettings } from './settings.svelte'
   import { pins } from './pins.svelte'
+  import FolderBar from './FolderBar.svelte'
+  import TagFilter from './TagFilter.svelte'
+  import FolderNameDialog from './FolderNameDialog.svelte'
+  import MoveDialog from './MoveDialog.svelte'
+  import TagsDialog from './TagsDialog.svelte'
+  import { libraryNav } from './libraryNav.svelte'
+  import {
+    listFolders,
+    createFolder,
+    renameFolder,
+    moveFolder,
+    deleteFolder,
+    setBookFolder,
+    setBookTags,
+    booksWithin,
+    tagsOf,
+    hasTag,
+    type Folder,
+  } from './folders'
 
   let {
     onOpen,
@@ -33,6 +52,14 @@
   }: { onOpen: (b: Book, at?: string) => void; page?: 'library' | 'notes' } = $props()
 
   let books = $state<Book[]>([])
+  let folders = $state<Folder[]>([])
+  let pickedTags = $state<string[]>([])
+  let dialog = $state<
+    | { kind: 'new' }
+    | { kind: 'rename' | 'moveFolder'; folder: Folder }
+    | { kind: 'moveBook' | 'tags'; book: Book }
+    | null
+  >(null)
   let loaded = $state(false)
   let query = $state('')
   let sort = $state<Sort>((localStorage.getItem('rh.sort') as Sort) || 'recent')
@@ -47,9 +74,32 @@
   $effect(() => localStorage.setItem('rh.sort', sort))
   $effect(() => localStorage.setItem('rh.layout', layout))
 
-  const counts = $derived(countBooks(books))
+  // The books of the folder being looked at, subfolders included, narrowed to the picked tags.
+  const within = $derived(booksWithin(books, folders, libraryNav.folder))
+  const tagged = $derived(within.filter((b) => pickedTags.every((t) => hasTag(b.tags, t))))
+  // While searching or filtering, matches from subfolders are listed too, instead of the folders.
+  const narrowed = $derived(!!query.trim() || filter !== 'all' || pickedTags.length > 0)
+  const counts = $derived(countBooks(tagged))
   const current = $derived(currentBook(books))
-  const shown = $derived(visibleBooks(books, query, filter, sort, pins.ids))
+  const shown = $derived(
+    visibleBooks(
+      narrowed ? tagged : books.filter((b) => b.folderId === libraryNav.folder),
+      query,
+      filter,
+      sort,
+      pins.ids,
+    ),
+  )
+  // A tag stays listed while picked, so it can be unpicked.
+  const tagChoices = $derived.by(() => {
+    const here = tagsOf(within)
+    return [...here, ...pickedTags.filter((t) => !hasTag(here, t))]
+  })
+
+  function goTo(id: string | null) {
+    libraryNav.folder = id
+    pickedTags = []
+  }
 
   function say(msg: string) {
     toast = msg
@@ -63,8 +113,44 @@
   }
 
   async function refresh() {
-    books = await listBooks()
+    ;[books, folders] = await Promise.all([listBooks(), listFolders()])
+    // The open folder may be gone (deleted here or on another device).
+    if (!folders.some((f) => f.id === libraryNav.folder)) libraryNav.folder = null
     loaded = true
+  }
+
+  $effect(() => {
+    libraryNav.parent = folders.find((f) => f.id === libraryNav.folder)?.parentId ?? null
+  })
+
+  /**
+   * Close the dialog and show the result of a folder or tag change. It takes the already started change: what it
+   * is about is read from the dialog, which is gone once this runs.
+   */
+  async function organise(change: Promise<unknown>) {
+    dialog = null
+    try {
+      await change
+    } catch (e) {
+      say(String(e))
+    }
+    await refresh()
+  }
+
+  /** For the name dialog, which stays open and shows why a name was refused. */
+  async function saveName(change: Promise<unknown>) {
+    await change
+    dialog = null
+    await refresh()
+  }
+
+  async function removeFolder(folder: Folder) {
+    const parent = folders.find((f) => f.id === folder.parentId)
+    const ok = await ask(
+      `Delete the folder “${folder.name}”? Its books and subfolders move to ${parent ? `“${parent.name}”` : 'the library'}. No books are deleted.`,
+      { title: 'Delete folder', kind: 'warning', okLabel: 'Delete folder' },
+    )
+    if (ok) await organise(deleteFolder(folder.id))
   }
 
   async function importPaths(paths: string[]) {
@@ -74,6 +160,8 @@
     )
     if (!files.length) return say('No supported books in that selection')
     importing = files.length
+    // New books land in the folder being looked at.
+    const into = libraryNav.folder
     let added = 0
     let existing = 0
     const failed: string[] = []
@@ -81,6 +169,7 @@
       try {
         const { book, isNew } = await importBook(path)
         isNew ? added++ : existing++
+        if (isNew && into) await setBookFolder(book.id, into)
         // The book is in the library now; its title and cover follow when they have been read.
         if (isNew) readMetadata(book).then(refresh, console.error)
       } catch (e) {
@@ -215,14 +304,83 @@
 <div class="home">
   {#if page === 'notes'}
     <NotesPage {books} {onOpen} onBack={() => (page = 'library')} />
-  {:else if loaded && books.length === 0}
+  {:else if loaded && books.length === 0 && folders.length === 0}
     <EmptyLibrary onAdd={pickFiles} />
   {:else if loaded}
     <PageHeader />
     <LibraryControls bind:filter bind:query bind:sort bind:layout {counts} />
-    <BookShelf books={shown} {layout} {syncOn} canAdd={!query} {onOpen} onRemove={remove} onSync={setSync} onAdd={pickFiles} />
+    <TagFilter tags={tagChoices} bind:picked={pickedTags} />
+    <FolderBar
+      {folders}
+      {books}
+      current={libraryNav.folder}
+      showFolders={!narrowed}
+      onGo={goTo}
+      onNew={() => (dialog = { kind: 'new' })}
+      onRename={(folder) => (dialog = { kind: 'rename', folder })}
+      onMove={(folder) => (dialog = { kind: 'moveFolder', folder })}
+      onDelete={removeFolder}
+    />
+    <BookShelf
+      books={shown}
+      {layout}
+      {syncOn}
+      canAdd={!narrowed}
+      {onOpen}
+      onRemove={remove}
+      onSync={setSync}
+      onMove={(book) => (dialog = { kind: 'moveBook', book })}
+      onTags={(book) => (dialog = { kind: 'tags', book })}
+      onAdd={pickFiles}
+    />
   {/if}
 </div>
+
+{#if dialog?.kind === 'new'}
+  <FolderNameDialog
+    title="New folder"
+    confirmLabel="Create"
+    onSave={(name) => saveName(createFolder(name, libraryNav.folder))}
+    onCancel={() => (dialog = null)}
+  />
+{:else if dialog?.kind === 'rename'}
+  {@const folder = dialog.folder}
+  <FolderNameDialog
+    title="Rename folder"
+    confirmLabel="Rename"
+    initial={folder.name}
+    onSave={(name) => saveName(renameFolder(folder.id, name))}
+    onCancel={() => (dialog = null)}
+  />
+{:else if dialog?.kind === 'moveFolder'}
+  {@const folder = dialog.folder}
+  <MoveDialog
+    title="Move “{folder.name}” to"
+    {folders}
+    current={folder.parentId}
+    moving={folder.id}
+    onPick={(to) => organise(moveFolder(folder.id, to))}
+    onCancel={() => (dialog = null)}
+  />
+{:else if dialog?.kind === 'moveBook'}
+  {@const book = dialog.book}
+  <MoveDialog
+    title="Move “{book.title}” to"
+    {folders}
+    current={book.folderId}
+    onPick={(to) => organise(setBookFolder(book.id, to))}
+    onCancel={() => (dialog = null)}
+  />
+{:else if dialog?.kind === 'tags'}
+  {@const book = dialog.book}
+  <TagsDialog
+    title="Tags for “{book.title}”"
+    tags={book.tags}
+    known={tagsOf(books)}
+    onSave={(tags) => organise(setBookTags(book.id, tags))}
+    onCancel={() => (dialog = null)}
+  />
+{/if}
 
 {#if dragging}
   <div class="drop">

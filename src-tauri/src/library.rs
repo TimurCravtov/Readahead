@@ -8,6 +8,7 @@
 //! A book's id is the SHA-256 of its bytes, so importing the same file twice
 //! finds the existing entry instead of duplicating it.
 
+use crate::organize::{self, Tree};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -73,6 +74,22 @@ CREATE TABLE IF NOT EXISTS meta (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+-- How the library is organised (see organize.rs). Deleted folders and removed tags stay, marked, for syncing.
+CREATE TABLE IF NOT EXISTS folders (
+    id         TEXT PRIMARY KEY,
+    name       TEXT NOT NULL,
+    parent_id  TEXT,
+    deleted    INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS book_tags (
+    book_id    TEXT NOT NULL,
+    key        TEXT NOT NULL, -- the name in lower case
+    name       TEXT NOT NULL,
+    removed    INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (book_id, key)
+);
 ";
 
 const SUPPORTED: &[&str] = &["epub", "mobi", "azw3", "azw", "fb2", "fbz", "cbz", "pdf", "txt", "md", "markdown"];
@@ -103,6 +120,9 @@ pub struct Book {
     sync_enabled: bool,
     /// When the book was last confirmed to be in the sync store; none if not yet.
     synced_at: Option<i64>,
+    /// The folder the book is in; none at the top level.
+    folder_id: Option<String>,
+    tags: Vec<String>,
 }
 
 /// A highlighted passage. `cfi` is foliate's address of the selected range.
@@ -212,6 +232,9 @@ impl Library {
         add_column(&db, "books", "sync_enabled", "INTEGER NOT NULL DEFAULT 1");
         add_column(&db, "books", "synced_at", "INTEGER");
         add_column(&db, "books", "sync_since", "INTEGER");
+        // The book's folder, and when it was last moved (0: never).
+        add_column(&db, "books", "folder_id", "TEXT");
+        add_column(&db, "books", "folder_at", "INTEGER NOT NULL DEFAULT 0");
         add_column(&db, "bookmarks", "updated_at", "INTEGER NOT NULL DEFAULT 0");
         Ok(Self { db: Mutex::new(db), root })
     }
@@ -236,12 +259,19 @@ impl Library {
             total_pages: row.get("total_pages")?,
             sync_enabled: row.get::<_, i64>("sync_enabled")? != 0,
             synced_at: row.get("synced_at")?,
+            folder_id: row.get("folder_id")?,
+            tags: Vec::new(),
         })
     }
 
     fn get(&self, db: &Connection, id: &str) -> rusqlite::Result<Option<Book>> {
-        db.query_row("SELECT * FROM books WHERE id = ?1", [id], |r| self.row_to_book(r))
-            .optional()
+        let mut book = db
+            .query_row("SELECT * FROM books WHERE id = ?1", [id], |r| self.row_to_book(r))
+            .optional()?;
+        if let Some(book) = &mut book {
+            organise(db, std::slice::from_mut(book))?;
+        }
+        Ok(book)
     }
 
     fn format_of(&self, id: &str) -> Result<String, String> {
@@ -251,6 +281,17 @@ impl Library {
             .map_err(err)?
             .ok_or_else(|| format!("No book with id {id}"))
     }
+}
+
+/// Fill in each book's tags, and replace a folder that is gone by the one that took its contents.
+fn organise(db: &Connection, books: &mut [Book]) -> rusqlite::Result<()> {
+    let tree = Tree::load(db)?;
+    let mut tags = organize::all_tags(db)?;
+    for book in books {
+        book.folder_id = tree.resolve(book.folder_id.as_deref());
+        book.tags = tags.remove(&book.id).unwrap_or_default();
+    }
+    Ok(())
 }
 
 /// Copy a book file into the library and add it to the catalogue.
@@ -369,11 +410,12 @@ pub async fn list_books(lib: State<'_, Library>) -> Result<Vec<Book>, String> {
     let mut stmt = db
         .prepare("SELECT * FROM books ORDER BY COALESCE(last_read_at, added_at) DESC")
         .map_err(err)?;
-    let books = stmt
+    let mut books = stmt
         .query_map([], |r| lib.row_to_book(r))
         .map_err(err)?
         .collect::<rusqlite::Result<Vec<_>>>()
         .map_err(err)?;
+    organise(&db, &mut books).map_err(err)?;
     Ok(books)
 }
 
@@ -706,6 +748,7 @@ impl Library {
                 .flatten();
             db.execute("DELETE FROM highlights WHERE book_id = ?1", [id]).map_err(err)?;
             db.execute("DELETE FROM bookmarks WHERE book_id = ?1", [id]).map_err(err)?;
+            db.execute("DELETE FROM book_tags WHERE book_id = ?1", [id]).map_err(err)?;
             db.execute("DELETE FROM tombstones WHERE book_id = ?1", [id]).map_err(err)?;
             db.execute("DELETE FROM books WHERE id = ?1", [id]).map_err(err)?;
             match why {

@@ -1,4 +1,5 @@
 mod library;
+mod organize;
 mod sync;
 mod updater;
 
@@ -63,6 +64,13 @@ pub fn run() {
             library::save_bookmark,
             library::delete_bookmark,
             library::rename_bookmark,
+            organize::list_folders,
+            organize::create_folder,
+            organize::rename_folder,
+            organize::move_folder,
+            organize::delete_folder,
+            organize::set_book_folder,
+            organize::set_book_tags,
             sync::sync_status,
             sync::sync_use_folder,
             sync::sync_connect_gdrive,

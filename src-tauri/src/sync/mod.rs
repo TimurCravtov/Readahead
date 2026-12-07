@@ -18,7 +18,7 @@ use crate::library::{err, now, Library, Removal};
 use async_trait::async_trait;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
-use state::{merge, BookState, BookmarkState, HighlightState, ProgressState, SyncState, Tombstone};
+use state::{merge, BookState, BookmarkState, FolderState, HighlightState, ProgressState, SyncState, TagState, Tombstone};
 use std::{
     collections::BTreeMap,
     sync::atomic::{AtomicBool, Ordering},
@@ -152,7 +152,7 @@ fn read_local(db: &Connection) -> Result<SyncState, String> {
     let mut stmt = db
         .prepare(
             "SELECT id, title, author, format, location, progress, page, total_pages, last_read_at,
-                    COALESCE(sync_since, added_at) FROM books WHERE sync_enabled = 1",
+                    COALESCE(sync_since, added_at), folder_id, folder_at FROM books WHERE sync_enabled = 1",
         )
         .map_err(err)?;
     let rows = stmt
@@ -173,6 +173,8 @@ fn read_local(db: &Connection) -> Result<SyncState, String> {
                         total_pages: r.get(7).ok().flatten(),
                         last_read_at,
                     }),
+                    folder_id: r.get(10)?,
+                    folder_at: r.get(11)?,
                     ..Default::default()
                 },
             ))
@@ -236,6 +238,17 @@ fn read_local(db: &Connection) -> Result<SyncState, String> {
             .collect::<Result<_, _>>()
             .map_err(err)?;
 
+        let mut q = db
+            .prepare("SELECT name, removed, updated_at FROM book_tags WHERE book_id = ?1 ORDER BY key")
+            .map_err(err)?;
+        book.tags = q
+            .query_map([&id], |r| {
+                Ok(TagState { name: r.get(0)?, removed: r.get::<_, i64>(1)? != 0, updated_at: r.get(2)? })
+            })
+            .map_err(err)?
+            .collect::<Result<_, _>>()
+            .map_err(err)?;
+
         // Every book is listed, even with nothing read yet: other devices fetch it from here.
         books.insert(id, book);
     }
@@ -251,7 +264,18 @@ fn read_local(db: &Connection) -> Result<SyncState, String> {
     for (id, at) in removed {
         books.entry(id).or_insert_with(|| BookState { removed_at: Some(at), ..Default::default() });
     }
-    Ok(SyncState { version: 1, books })
+    let mut q = db.prepare("SELECT id, name, parent_id, deleted, updated_at FROM folders").map_err(err)?;
+    let folders = q
+        .query_map([], |r| {
+            Ok((
+                r.get(0)?,
+                FolderState { name: r.get(1)?, parent_id: r.get(2)?, deleted: r.get::<_, i64>(3)? != 0, updated_at: r.get(4)? },
+            ))
+        })
+        .map_err(err)?
+        .collect::<Result<_, _>>()
+        .map_err(err)?;
+    Ok(SyncState { version: 1, books, folders })
 }
 
 /// Write the merged state into the database. Books this device doesn't have are skipped
@@ -260,6 +284,22 @@ fn read_local(db: &Connection) -> Result<SyncState, String> {
 fn apply(db: &mut Connection, local: &SyncState, merged: &SyncState) -> Result<usize, String> {
     let tx = db.transaction().map_err(err)?;
     let mut changed = 0;
+    // Folders and tags are only overwritten by something at least as new: they may
+    // have been edited here while the sync was waiting for the network.
+    for (id, f) in &merged.folders {
+        tx.execute(
+            "INSERT INTO folders (id, name, parent_id, deleted, updated_at) VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT(id) DO UPDATE SET name = excluded.name, parent_id = excluded.parent_id,
+                 deleted = excluded.deleted, updated_at = excluded.updated_at
+             WHERE excluded.updated_at >= folders.updated_at",
+            params![id, f.name, f.parent_id, f.deleted, f.updated_at],
+        )
+        .map_err(err)?;
+    }
+    // Long-deleted folders that the merge has now forgotten.
+    for id in local.folders.keys().filter(|id| !merged.folders.contains_key(*id)) {
+        tx.execute("DELETE FROM folders WHERE id = ?1 AND deleted = 1", [id]).map_err(err)?;
+    }
     for (id, book) in &merged.books {
         if book.is_removed() || local.books.get(id) == Some(book) {
             continue;
@@ -274,6 +314,22 @@ fn apply(db: &mut Connection, local: &SyncState, merged: &SyncState) -> Result<u
             continue;
         }
         changed += 1;
+
+        tx.execute(
+            "UPDATE books SET folder_id = ?2, folder_at = ?3 WHERE id = ?1 AND folder_at <= ?3",
+            params![id, book.folder_id, book.folder_at],
+        )
+        .map_err(err)?;
+        for t in &book.tags {
+            tx.execute(
+                "INSERT INTO book_tags (book_id, key, name, removed, updated_at) VALUES (?1, ?2, ?3, ?4, ?5)
+                 ON CONFLICT(book_id, key) DO UPDATE SET name = excluded.name, removed = excluded.removed,
+                     updated_at = excluded.updated_at
+                 WHERE excluded.updated_at >= book_tags.updated_at",
+                params![id, t.name.to_lowercase(), t.name, t.removed, t.updated_at],
+            )
+            .map_err(err)?;
+        }
 
         if let Some(p) = &book.progress {
             tx.execute(
@@ -855,6 +911,49 @@ mod tests {
             run(&b, &cloud).await.unwrap();
         });
         assert_eq!(book_ids(&b), ["novel"]);
+    }
+
+    #[test]
+    fn folders_and_tags_travel_with_the_books() {
+        let (a, b, cloud) = (device("folders-a"), device("folders-b"), Memory::default());
+        add_book(&a, "novel");
+        {
+            let db = a.db.lock().unwrap();
+            db.execute("INSERT INTO folders (id, name, updated_at) VALUES ('f', 'Fiction', 5)", []).unwrap();
+            db.execute("UPDATE books SET folder_id = 'f', folder_at = 5", []).unwrap();
+            db.execute("INSERT INTO book_tags (book_id, key, name, updated_at) VALUES ('novel', 'classic', 'Classic', 5)", [])
+                .unwrap();
+        }
+        block_on(async {
+            run(&a, &cloud).await.unwrap();
+            run(&b, &cloud).await.unwrap();
+        });
+        let read = |lib: &Library| {
+            lib.db
+                .lock()
+                .unwrap()
+                .query_row(
+                    "SELECT f.name, t.name, t.removed FROM books
+                     JOIN folders f ON f.id = books.folder_id JOIN book_tags t ON t.book_id = books.id",
+                    [],
+                    |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?)),
+                )
+                .unwrap()
+        };
+        assert_eq!(read(&b), ("Fiction".into(), "Classic".into(), 0));
+
+        // A rename and a removed tag on B reach A.
+        {
+            let db = b.db.lock().unwrap();
+            db.execute("UPDATE folders SET name = 'Novels', updated_at = ?1", [now()]).unwrap();
+            db.execute("UPDATE book_tags SET removed = 1, updated_at = ?1", [now()]).unwrap();
+        }
+        block_on(async {
+            run(&b, &cloud).await.unwrap();
+            run(&a, &cloud).await.unwrap();
+        });
+        assert_eq!(read(&a), ("Novels".into(), "Classic".into(), 1));
+        assert!(!block_on(run(&a, &cloud)).unwrap().uploaded, "nothing left to send");
     }
 
     #[test]

@@ -21,7 +21,7 @@ install a release APK to go back. The Android environment variables are listed i
 
 ## Sync
 
-Books, reading position, highlights and bookmarks can be kept in step across devices, through Google Drive (a "Readahead" folder in My Drive; it counts towards your Drive storage and Readahead can only see files it created itself) or any folder that something else keeps in sync (Dropbox, Syncthing, Google Drive for desktop...). Removing a book removes it on every device; importing it again brings it back.
+Books, folders, tags, reading position, highlights and bookmarks can be kept in step across devices, through Google Drive (a "Readahead" folder in My Drive; it counts towards your Drive storage and Readahead can only see files it created itself) or any folder that something else keeps in sync (Dropbox, Syncthing, Google Drive for desktop...). Removing a book removes it on every device; importing it again brings it back.
 
 Signing in to Google needs an OAuth client of type "Desktop app" with the Drive API enabled and the `drive.file` scope. To build a release that signs in with one click, put its ID and secret in the environment when compiling:
 

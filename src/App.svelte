@@ -8,6 +8,7 @@
   import UpdateBanner from './lib/UpdateBanner.svelte'
   import { autoCheckForUpdates } from './lib/updater.svelte'
   import type { Book } from './lib/library'
+  import { libraryNav } from './lib/libraryNav.svelte'
 
   // The book being read, or null for the library.
   let reading = $state<Book | null>(null)
@@ -17,7 +18,7 @@
   let libraryPage = $state<'library' | 'notes'>('library')
 
   // Android's back button: the same as Esc in the reader (which closes whatever is open, then
-  // leaves the book); from the library it leaves the app.
+  // leaves the book). In the library it closes a dialog, then goes up a folder, then leaves the app.
   onMount(() => {
     autoCheckForUpdates()
     if (!/Android/i.test(navigator.userAgent)) return
@@ -27,7 +28,9 @@
       browser ? browser.open(e.payload) : window.open(e.payload)
     })
     const listener = onBackButtonPress(() => {
-      if (reading) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      if (reading || document.querySelector('[aria-modal="true"]')) {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      } else if (libraryPage === 'library' && libraryNav.folder) libraryNav.folder = libraryNav.parent
       else getCurrentWindow().close()
     })
     return () => {

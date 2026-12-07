@@ -27,7 +27,7 @@
   </div>
   <label class="search">
     <Icon name="search" size={15} />
-    <input type="search" placeholder="Search title or author" bind:value={query} />
+    <input type="search" placeholder="Search title, author or tag" bind:value={query} />
   </label>
   <select bind:value={sort} aria-label="Sort by">
     {#each SORTS as s}<option value={s.id}>{s.label}</option>{/each}
