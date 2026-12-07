@@ -1,4 +1,5 @@
 # Checks every push and pull request: the frontend type-checks and builds, and the Rust tests pass.
+# Release pull requests (opened by `npm run release`) are approved once the checks pass.
 name: CI
 
 on:
@@ -36,3 +37,29 @@ jobs:
       - name: Rust tests
         working-directory: src-tauri
         run: cargo test
+
+  # The release script (scripts/release.mjs) merges the pull request after this. Approving needs Settings → Actions →
+  # General → "Allow GitHub Actions to create and approve pull requests"; without it this only warns, and the release
+  # goes on (main has no rule that needs an approval).
+  approve-release:
+    name: Approve the release
+    needs: check
+    if: >-
+      github.event_name == 'pull_request' &&
+      startsWith(github.head_ref, 'release/v') &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Approve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if ! gh pr review "$PR" --approve --body "The checks passed."; then
+            echo "::warning::Could not approve: turn on Settings → Actions → General → Allow GitHub Actions to create and approve pull requests."
+          fi
