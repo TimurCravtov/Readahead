@@ -97,3 +97,17 @@ pub fn run() {
             }
         });
 }
+
+#[cfg(test)]
+mod tests {
+    /// Books can carry scripts, and their frames share the app's origin: only this policy keeps them from running.
+    #[test]
+    fn book_scripts_are_blocked() {
+        let conf: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let csp = conf["app"]["security"]["csp"].as_str().expect("a content security policy");
+        let scripts = csp.split(';').map(str::trim).find(|d| d.starts_with("script-src ")).expect("script-src");
+        for loose in ["'unsafe-inline'", "'unsafe-eval'", "blob:", "data:", "http", "*"] {
+            assert!(!scripts.contains(loose), "script-src allows {loose}");
+        }
+    }
+}

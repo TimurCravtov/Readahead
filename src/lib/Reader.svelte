@@ -1256,6 +1256,8 @@
     }
   })
 
+  // A book may carry scripts, and its frames share the app's origin, so a script that ran could call the app's own
+  // commands. The content security policy in tauri.conf.json is what stops them: it must not be loosened.
   async function open() {
     const file = await readBookFile(book)
     const v = document.createElement('foliate-view') as FoliateView
