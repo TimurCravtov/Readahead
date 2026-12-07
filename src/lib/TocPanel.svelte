@@ -84,7 +84,7 @@
 
 <style>
   .panel {
-    position: absolute; top: 0; left: 0; bottom: 0; z-index: 12; width: min(320px, 90%);
+    position: absolute; top: 46px; /* under the reader's title bar */ left: 0; bottom: 0; z-index: 12; width: min(320px, 90%);
     display: flex; flex-direction: column; background: var(--bg);
     border-right: 1px solid color-mix(in srgb, var(--muted) 28%, transparent);
     box-shadow: 12px 0 32px rgb(0 0 0 / 0.14);
@@ -114,7 +114,7 @@
   .item.current { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-weight: 600; }
   .empty { margin: 2rem 1rem; text-align: center; color: var(--muted); font-size: 0.85rem; line-height: 1.5; }
 
-  :global(html.mobile) .panel { width: min(92%, 440px); padding-top: env(safe-area-inset-top); }
+  :global(html.mobile) .panel { width: min(92%, 440px); top: 52px; }
   :global(html.mobile) .title { font-size: 1.05rem; }
   :global(html.mobile) .close { width: 44px; height: 44px; }
   :global(html.mobile) .field { height: 46px; }

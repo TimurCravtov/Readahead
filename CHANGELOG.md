@@ -23,6 +23,7 @@ each with a list.
 - Continue reading is below the Readahead name on the library page, with more room for the book's title. On phones,
   the search field is always in the title bar.
 - The reader's bottom controls no longer repeat the chapter name shown above the page.
+- The reader's title bar stays up while Contents, search, bookmarks or notes are open, and the panel sits under it.
 
 ### Fixed
 

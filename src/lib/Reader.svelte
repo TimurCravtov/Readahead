@@ -1492,7 +1492,7 @@
   }}
 />
 
-<TitleBar title={book.author ? `${book.author} - ${book.title}` : book.title} reveal={controlsVisible} overlay fullscreenButton={false} onleave={armHide}>
+<TitleBar title={book.author ? `${book.author} - ${book.title}` : book.title} reveal={controlsVisible || tocOpen || !!drawer} overlay fullscreenButton={false} onleave={armHide}>
   {#snippet leading()}
     <button class="ghost" onclick={onBack} title="Back to library (Esc)">
       <Icon name="back" />

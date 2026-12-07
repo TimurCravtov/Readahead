@@ -250,7 +250,7 @@
 
 <style>
   .panel {
-    position: absolute; top: 0; right: 0; bottom: 0; z-index: 12; width: min(340px, 90%);
+    position: absolute; top: 46px; /* under the reader's title bar */ right: 0; bottom: 0; z-index: 12; width: min(340px, 90%);
     display: flex; flex-direction: column; background: var(--bg);
     border-left: 1px solid color-mix(in srgb, var(--muted) 28%, transparent);
     box-shadow: -12px 0 32px rgb(0 0 0 / 0.14);
@@ -324,7 +324,7 @@
   .empty { margin: 2rem 1rem; text-align: center; color: var(--muted); font-size: 0.85rem; line-height: 1.5; }
 
   /* Phones: nothing hides until hover, and everything is finger-sized. */
-  :global(html.mobile) .panel { width: min(92%, 440px); padding-top: env(safe-area-inset-top); }
+  :global(html.mobile) .panel { width: min(92%, 440px); top: 52px; }
   :global(html.mobile) .tabs button { padding: 0.6rem 0.9rem; font-size: 1rem; }
   :global(html.mobile) .close { width: 44px; height: 44px; }
   :global(html.mobile) .add { padding: 0.8rem; font-size: 1rem; }
