@@ -1,20 +1,21 @@
 import { invoke } from '@tauri-apps/api/core'
+import { settings } from './settings.svelte'
 
 export type HighlightStyle = 'highlight' | 'underline'
 
-/** The five colours on offer. Highlights store the id, so the shades can change later. */
+/** The five colours on offer. Highlights store the id; the shade is the reader's choice (Settings → Theme). */
 export const HIGHLIGHT_COLORS = [
-  { id: 'yellow', label: 'Yellow', value: '#f2c230' },
-  { id: 'green', label: 'Green', value: '#4fb866' },
-  { id: 'blue', label: 'Blue', value: '#4a95ee' },
-  { id: 'pink', label: 'Pink', value: '#ec5f95' },
-  { id: 'purple', label: 'Purple', value: '#9a78e8' },
+  { id: 'yellow', label: 'Colour 1' },
+  { id: 'green', label: 'Colour 2' },
+  { id: 'blue', label: 'Colour 3' },
+  { id: 'pink', label: 'Colour 4' },
+  { id: 'purple', label: 'Colour 5' },
 ] as const
 
 export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number]['id']
 
 export const colorValue = (id: string) =>
-  HIGHLIGHT_COLORS.find((c) => c.id === id)?.value ?? HIGHLIGHT_COLORS[0].value
+  settings.highlightColors[Math.max(0, HIGHLIGHT_COLORS.findIndex((c) => c.id === id))]
 
 /** A highlighted passage, as the Rust library stores it. */
 export interface Highlight {

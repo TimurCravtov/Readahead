@@ -181,6 +181,12 @@
     await draw(next)
   }
 
+  // New shades chosen in the settings: paint the highlights on screen again.
+  $effect(() => {
+    void settings.highlightColors.join()
+    untrack(() => highlights.forEach((h) => void draw(h)))
+  })
+
   async function removeHighlightAt(cfi: string) {
     highlights = highlights.filter((x) => x.cfi !== cfi)
     await view?.deleteAnnotation({ value: cfi })
@@ -1020,7 +1026,7 @@
   }
 
   /** Push the theme, font and layout settings into the open book. */
-  function applySettings(s: Omit<ReaderSettings, 'highlightStyle' | 'fullscreenInfo' | 'showContinue' | 'marginsChosen' | 'customTheme' | 'appCss'>) {
+  function applySettings(s: Omit<ReaderSettings, 'highlightStyle' | 'fullscreenInfo' | 'showContinue' | 'marginsChosen' | 'customTheme' | 'appCss' | 'highlightColors'>) {
     const r = view?.renderer
     if (!view || !r) return
     r.setStyles?.(bookCSS(s))

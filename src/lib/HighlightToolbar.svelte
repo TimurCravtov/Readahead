@@ -1,6 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
-  import { HIGHLIGHT_COLORS, type HighlightColor, type HighlightStyle } from './highlights'
+  import { HIGHLIGHT_COLORS, colorValue, type HighlightColor, type HighlightStyle } from './highlights'
 
   let {
     anchor,
@@ -81,7 +81,7 @@
       <button
         class="color"
         class:current={color === c.id}
-        style="--c: {c.value}"
+        style="--c: {colorValue(c.id)}"
         title={c.label}
         aria-label={c.label}
         onclick={() => onColor(c.id)}

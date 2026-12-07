@@ -39,6 +39,8 @@ export interface ReaderSettings {
   /** First-line indent of each paragraph, in em. */
   indent: number | null
   align: AlignName
+  /** The shades of the five highlight colours, in order. A highlight stores which of the five it is, not its shade. */
+  highlightColors: string[]
   /** The style the highlight toolbar starts with. */
   highlightStyle: HighlightStyleName
   /** Show the time and battery level while in full screen. */
@@ -53,6 +55,14 @@ export interface ReaderSettings {
 
 export const FONT_SIZE_MIN = 12
 export const FONT_SIZE_MAX = 36
+export const HIGHLIGHT_PALETTES: { name: string; colors: string[] }[] = [
+  { name: 'Classic', colors: ['#f2c230', '#4fb866', '#4a95ee', '#ec5f95', '#9a78e8'] },
+  { name: 'Pastel', colors: ['#f5d97a', '#9fd8a8', '#9cc5f5', '#f5a8c4', '#c3aff2'] },
+  { name: 'Vivid', colors: ['#ffd400', '#00c853', '#0091ff', '#ff2d75', '#9c3dff'] },
+  { name: 'Earth', colors: ['#d9a441', '#8a9a5b', '#5f8a8b', '#c1666b', '#8d6a9f'] },
+  { name: 'Ocean', colors: ['#7fd1c1', '#3fb0ac', '#4a95ee', '#5b6ee1', '#8f7ee7'] },
+]
+
 export const DEFAULT_FONT_SIZE = 18
 /** Ranges of the text spacing sliders; `start` is where the thumb sits while the value is "Book". */
 export const LINE_HEIGHT = { min: 1, max: 2.5, step: 0.05, start: 1.5 }
@@ -197,7 +207,7 @@ export const LAYOUTS: { id: LayoutName; label: string }[] = [
 const KEY = 'readahead.settings'
 const MAX_CSS = 50_000
 
-const defaults: ReaderSettings = { theme: 'system', customTheme: null, bookCss: '', appCss: '', font: 'book', fontSize: DEFAULT_FONT_SIZE, layout: 'double',
+const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].colors], theme: 'system', customTheme: null, bookCss: '', appCss: '', font: 'book', fontSize: DEFAULT_FONT_SIZE, layout: 'double',
   margins: isMobile ? MARGIN_MIN : MARGIN_DEFAULT,
   marginsChosen: false,
   lineHeight: null,
@@ -228,6 +238,8 @@ function load(): ReaderSettings {
     if (typeof saved.margins === 'number' && (saved.marginsChosen || !isMobile)) s.margins = clampMargin(saved.margins)
     s.marginsChosen = saved.marginsChosen === true
     if (ALIGNS.some((a) => a.id === saved.align)) s.align = saved.align!
+    const shades = saved.highlightColors
+    if (Array.isArray(shades) && shades.length === 5 && shades.every((c) => /^#[0-9a-f]{6}$/i.test(c))) s.highlightColors = shades
     if (saved.highlightStyle === 'highlight' || saved.highlightStyle === 'underline') s.highlightStyle = saved.highlightStyle
     if (typeof saved.fullscreenInfo === 'boolean') s.fullscreenInfo = saved.fullscreenInfo
     if (typeof saved.showContinue === 'boolean') s.showContinue = saved.showContinue

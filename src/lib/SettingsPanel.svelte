@@ -9,6 +9,7 @@
     settings,
     updateSettings,
     THEMES,
+    HIGHLIGHT_PALETTES,
     FONTS,
     LAYOUTS,
     FONT_SIZE_MIN,
@@ -193,6 +194,32 @@
       </label>
     </details>
   </section>
+
+  {#if !fixedLayout}
+    <section>
+      <h3>Highlight colours</h3>
+      <div class="palettes">
+        {#each HIGHLIGHT_PALETTES as p}
+          {@const chosen = p.colors.join() === settings.highlightColors.join()}
+          <button class="palette" class:active={chosen} aria-pressed={chosen} onclick={() => updateSettings({ highlightColors: [...p.colors] })}>
+            <span class="dots">{#each p.colors as c}<i style="background: {c}"></i>{/each}</span>
+            <span>{p.name}</span>
+          </button>
+        {/each}
+      </div>
+      <p class="note">Or tap a colour to change it. Highlights you already made follow.</p>
+      <div class="shades">
+        {#each settings.highlightColors as c, i}
+          <input
+            type="color"
+            aria-label="Highlight colour {i + 1}"
+            value={c}
+            oninput={(e) => updateSettings({ highlightColors: settings.highlightColors.map((old, j) => (j === i ? e.currentTarget.value : old)) })}
+          />
+        {/each}
+      </div>
+    </section>
+  {/if}
   {/if}
 
   {#if !fixedLayout}
@@ -400,6 +427,17 @@
     color: var(--fg); font-size: 0.85rem; text-align: left;
   }
   .body { display: flex; flex-direction: column; gap: 1rem; }
+
+  .palettes { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 0.4rem; }
+  .palette {
+    display: flex; flex-direction: column; align-items: center; gap: 0.35rem; padding: 0.5rem 0.3rem; border-radius: 10px;
+    font-size: 0.75rem; background: color-mix(in srgb, var(--fg) 5%, transparent);
+  }
+  .palette.active { border-color: var(--accent); color: var(--accent); }
+  .dots { display: flex; gap: 3px; }
+  .dots i { width: 13px; height: 13px; border-radius: 50%; }
+  .shades { display: flex; justify-content: space-between; gap: 0.4rem; }
+  .shades input { flex: 1; min-width: 0; height: 36px; padding: 2px; border: none; border-radius: 8px; background: transparent; cursor: pointer; }
 
   /* A panel of one fixed height (it does not grow or shrink from tab to tab) with tabs along its top;
      only the chosen tab's settings scroll inside it. */

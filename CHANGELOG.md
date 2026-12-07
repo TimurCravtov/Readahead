@@ -11,6 +11,7 @@ each with a list.
 
 ### New
 
+- Choose your highlight colours in Settings → Theme: ready-made palettes, or your own.
 - Rest the mouse on a page's top right corner, or hold it on a phone, to bookmark the page, or to rename or remove its bookmark.
 - An OK button when naming a bookmark, and on phones the bookmarks and notes panel leaves a third of the page in view.
 - On Android, a daily reading reminder: turn it on and pick the time in Settings → More. It names the book you are
