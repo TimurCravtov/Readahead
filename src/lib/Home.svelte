@@ -28,6 +28,7 @@
   import NotesPage from './NotesPage.svelte'
   import { currentBook, visibleBooks, type Sort, type Layout } from './libraryView'
   import { remindAbout } from './reminder'
+  import PullToSync from './PullToSync.svelte'
   import { sync, autoSync, syncNow, loadSyncStatus } from './sync.svelte'
   import { settings, updateSettings } from './settings.svelte'
   import { pins } from './pins.svelte'
@@ -321,6 +322,7 @@
 <svelte:window onkeydown={onEscape} />
 
 <div class="home">
+  {#if isMobile && page === 'library'}<PullToSync {say} />{/if}
   {#if page === 'notes'}
     <NotesPage {books} {onOpen} onBack={() => (page = 'library')} />
   {:else if page === 'settings'}
@@ -421,7 +423,7 @@
 <style>
   .bar-title { margin: 0; font-size: 1.2rem; font-family: Georgia, 'Times New Roman', serif; }
   /* The scrollbar's room is always reserved, so the page does not shift sideways when it grows tall enough to need one. */
-  .home { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 1.5rem 2rem 3rem; }
+  .home { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; padding: 1.5rem 2rem 3rem; }
 
   :global(.ghost.nav.on) { color: var(--accent); }
   .continue { display: flex; margin-bottom: 1.1rem; }
