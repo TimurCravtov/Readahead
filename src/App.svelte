@@ -17,12 +17,13 @@
   // Where in the book to open it (a note picked in the library); null: where it was left off.
   let startAt = $state<string | null>(null)
   // The library's page survives reading a book, so Back from a note lands on the notes again.
-  let libraryPage = $state<'library' | 'notes'>('library')
+  let libraryPage = $state<'library' | 'notes' | 'settings'>('library')
   // What changed, shown once after an update.
   let whatsNew = $state<{ version: string; releases: ReleaseNotes[] } | null>(null)
 
   // Android's back button: the same as Esc in the reader (which closes whatever is open, then
-  // leaves the book). In the library it closes a dialog, then goes up a folder, then leaves the app.
+  // leaves the book). In the library it closes a dialog, then leaves the notes or settings page, then goes up a folder,
+  // then leaves the app.
   onMount(() => {
     const used = usedBefore() // before the update check below writes anything
     loadCurrentVersion().then((version) => {
@@ -39,7 +40,8 @@
     const listener = onBackButtonPress(() => {
       if (reading || document.querySelector('[aria-modal="true"]')) {
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
-      } else if (libraryPage === 'library' && libraryNav.folder) libraryNav.folder = libraryNav.parent
+      } else if (libraryPage !== 'library') libraryPage = 'library'
+      else if (libraryNav.folder) libraryNav.folder = libraryNav.parent
       else getCurrentWindow().close()
     })
     return () => {

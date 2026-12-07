@@ -9,6 +9,14 @@ each with a list.
 
 ## Unreleased
 
+### Improved
+
+- Settings open as a page of their own, with a button back to the library.
+
+### Fixed
+
+- On Android, Back on the notes page returns to the library instead of closing the app.
+
 ## 0.3.0 — 2026-12-07
 
 ### New

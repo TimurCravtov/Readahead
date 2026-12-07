@@ -23,7 +23,7 @@
   import { isMobile } from './platform'
   import BookShelf from './BookShelf.svelte'
   import EmptyLibrary from './EmptyLibrary.svelte'
-  import SettingsPanel from './SettingsPanel.svelte'
+  import SettingsPage from './SettingsPage.svelte'
   import SyncStatus from './SyncStatus.svelte'
   import NotesPage from './NotesPage.svelte'
   import { currentBook, visibleBooks, type Sort, type Layout } from './libraryView'
@@ -53,7 +53,7 @@
   let {
     onOpen,
     page = $bindable('library'),
-  }: { onOpen: (b: Book, at?: string) => void; page?: 'library' | 'notes' } = $props()
+  }: { onOpen: (b: Book, at?: string) => void; page?: 'library' | 'notes' | 'settings' } = $props()
 
   let books = $state<Book[]>([])
   let folders = $state<Folder[]>([])
@@ -69,7 +69,12 @@
   let sort = $state<Sort>((localStorage.getItem('rh.sort') as Sort) || 'recent')
   let layout = $state<Layout>((localStorage.getItem('rh.layout') as Layout) || 'grid')
   let dragging = $state(false)
-  let settingsOpen = $state(false)
+  /** Esc leaves the notes or settings page, unless it is for a dialog or a text field there. */
+  function onEscape(e: KeyboardEvent) {
+    if (e.key !== 'Escape' || page === 'library') return
+    if (document.querySelector('[aria-modal="true"]') || (e.target as Element).closest?.('input, textarea, select')) return
+    page = 'library'
+  }
   let importing = $state(0)
   let toast = $state('')
   let toastTimer: ReturnType<typeof setTimeout> | undefined
@@ -308,35 +313,24 @@
     <SyncStatus />
     <button
       class="ghost nav"
-      class:on={settingsOpen}
-      aria-pressed={settingsOpen}
+      class:on={page === 'settings'}
+      aria-pressed={page === 'settings'}
       aria-label="Settings"
       title="Settings"
-      onclick={(e) => {
-        e.stopPropagation()
-        settingsOpen = !settingsOpen
-      }}
+      onclick={() => (page = page === 'settings' ? 'library' : 'settings')}
     >
       <Icon name="gear" />
     </button>
   {/snippet}
 </TitleBar>
 
-<svelte:window
-  onclick={() => (settingsOpen = false)}
-  onkeydown={(e) => e.key === 'Escape' && (settingsOpen = false)}
-/>
-
-<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-{#if settingsOpen}
-  <div class="settings-pop" onclick={(e) => e.stopPropagation()}>
-    <SettingsPanel placement="below" />
-  </div>
-{/if}
+<svelte:window onkeydown={onEscape} />
 
 <div class="home">
   {#if page === 'notes'}
     <NotesPage {books} {onOpen} onBack={() => (page = 'library')} />
+  {:else if page === 'settings'}
+    <SettingsPage onBack={() => (page = 'library')} />
   {:else if loaded && books.length === 0 && folders.length === 0}
     <EmptyLibrary onAdd={pickFiles} />
   {:else if loaded}
@@ -431,10 +425,6 @@
   /* The scrollbar's room is always reserved, so the page does not shift sideways when it grows tall enough to need one. */
   .home { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 1.5rem 2rem 3rem; }
 
-  .settings-pop { position: fixed; top: 44px; right: 0; width: 0; height: 0; z-index: 50; }
-  /* On a phone the panel fills the width under the bar (it is stretched between the left and right of this box, which
-     is otherwise zero wide: the panel then came out 2px wide, off the screen). */
-  :global(html.mobile) .settings-pop { left: 0.5rem; right: 0.5rem; width: auto; top: calc(env(safe-area-inset-top) + 52px); }
   :global(.ghost.nav.on) { color: var(--accent); }
 
   /* An outlined + : fills with the accent on hover. */

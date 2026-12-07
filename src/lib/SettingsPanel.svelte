@@ -34,9 +34,11 @@
   import { isMobile } from './platform'
 
   /** Fixed-layout books (comics) have no text to reflow, so only the theme applies. */
-  let { fixedLayout = false, placement = 'above' }: { fixedLayout?: boolean; placement?: 'above' | 'below' } = $props()
+  // "above": a panel over the book, above the reader's controls. "page": the library's settings, on a page of their own.
+  let { fixedLayout = false, placement = 'above' }: { fixedLayout?: boolean; placement?: 'above' | 'page' } = $props()
 
-  // The settings are in tabs, in a panel of one fixed height, so the page behind it stays in view while a setting changes.
+  // The settings are in tabs. Over a book they are in a panel of one fixed height, so the page behind it stays in view
+  // while a setting changes.
   const TABS: { id: Tab; label: string }[] = [
     { id: 'theme', label: 'Theme' },
     { id: 'text', label: 'Text' },
@@ -46,7 +48,7 @@
   ]
   // Syncing is about the library, not one book, so its tab is only in the library's panel.
   const tabs = $derived(
-    TABS.filter((t) => (t.id === 'sync' ? placement === 'below' : !fixedLayout || t.id === 'theme' || t.id === 'more')),
+    TABS.filter((t) => (t.id === 'sync' ? placement === 'page' : !fixedLayout || t.id === 'theme' || t.id === 'more')),
   )
   let tab = $state<Tab>(lastTab)
   let aboutOpen = $state(false)
@@ -120,7 +122,7 @@
   </div>
 {/snippet}
 
-<div class="panel" class:below={placement === 'below'} role="dialog" aria-label="Appearance">
+<div class="panel" class:page={placement === 'page'} role={placement === 'page' ? 'region' : 'dialog'} aria-label="Appearance">
   <div class="tabs" role="tablist">
     {#each tabs as t}
       <button role="tab" aria-selected={active === t.id} class:active={active === t.id} onclick={() => (tab = t.id)}>{t.label}</button>
@@ -128,7 +130,7 @@
   </div>
   <div class="body">
   {#if show('theme')}
-  {#if placement === 'below'}<p class="note">These apply to every book you read.</p>{/if}
+  {#if placement === 'page'}<p class="note">These apply to every book you read.</p>{/if}
   <section>
     <h3>Theme</h3>
     <div class="themes">
@@ -315,7 +317,7 @@
   {/if}
 
   {#if show('more')}
-  {#if placement === 'below'}
+  {#if placement === 'page'}
     <section>
       <h3>Library</h3>
       <label class="switch">
@@ -361,7 +363,7 @@
   </section>
   {/if}
 
-  {#if show('sync') && placement === 'below'}<SyncSection />{/if}
+  {#if show('sync') && placement === 'page'}<SyncSection />{/if}
   </div>
 </div>
 
@@ -379,13 +381,11 @@
     box-shadow: 0 14px 40px rgb(0 0 0 / 0.22);
     color: var(--fg); font-size: 0.85rem; text-align: left;
   }
-  .panel.below { bottom: auto; top: 0; max-height: calc(100vh - 100px); }
   .body { display: flex; flex-direction: column; gap: 1rem; }
 
   /* A panel of one fixed height (it does not grow or shrink from tab to tab) with tabs along its top;
      only the chosen tab's settings scroll inside it. */
   .panel { overflow: hidden; padding: 0; gap: 0; height: min(58dvh, 440px); max-height: none; }
-  .panel.below { height: min(70dvh, 520px); }
   .panel .body { flex: 1; min-height: 0; overflow-y: auto; padding: 0.8rem 0.9rem 1rem; }
   .tabs {
     display: flex; flex-shrink: 0; gap: 0.1rem; padding: 0.3rem 0.5rem 0; /* the tabs share the width: no sideways scrolling */
@@ -487,7 +487,6 @@
     left: 0; right: 0; width: auto; bottom: 100%; gap: 1.3rem; padding: 1rem 1rem 1.2rem;
     max-height: 68dvh; border-radius: 18px 18px 0 0; border-width: 1px 0 0; font-size: 1.05rem;
   }
-  :global(html.mobile) .panel.below { top: 0; bottom: auto; max-height: calc(100dvh - 100px); border-radius: 14px; border-width: 1px; }
   :global(html.mobile) h3 { font-size: 0.8rem; margin-bottom: 0.7rem; }
   :global(html.mobile) .note { font-size: 0.9rem; }
   :global(html.mobile) .themes { gap: 0.6rem; }
@@ -508,7 +507,14 @@
   :global(html.mobile) .switch input { width: 3.2rem; height: 1.8rem; }
   /* Phones: shorter than the full sheet, so the page above it can be seen. */
   :global(html.mobile) .panel { padding: 0; gap: 0; height: min(46dvh, 380px); max-height: none; font-size: 1rem; }
-  :global(html.mobile) .panel.below { height: min(70dvh, 560px); }
   :global(html.mobile) .panel .body { gap: 1.2rem; padding: 0.9rem 1rem 1.2rem; }
   :global(html.mobile) .tabs button { padding: 0.55rem 0; font-size: 0.95rem; }
+
+  /* As a page: no box, and the page scrolls rather than something inside it. Last, to win over the rules above. */
+  .panel.page, :global(html.mobile) .panel.page {
+    position: static; width: auto; height: auto; max-height: none; overflow: visible;
+    border: none; border-radius: 0; box-shadow: none; background: transparent;
+  }
+  .panel.page .tabs { padding: 0; }
+  .panel.page .body, :global(html.mobile) .panel.page .body { overflow: visible; padding: 1.1rem 0 0; }
 </style>
