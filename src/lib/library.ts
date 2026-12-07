@@ -65,7 +65,31 @@ export const coverUrl = (book: Book) =>
  * its real title, author and cover are read afterwards by `readMetadata`.
  */
 export async function importBook(path: string): Promise<{ book: Book; isNew: boolean }> {
-  return invoke<ImportResult>(isContentUri(path) ? 'import_book_uri' : 'import_book', isContentUri(path) ? { uri: path } : { path })
+  if (!isContentUri(path)) return invoke<ImportResult>('import_book', { path })
+  // The link often does not hold the file's name (…/document/1234); Android knows it (MainActivity.kt).
+  const files = (window as unknown as { ReadaheadFiles?: { name(uri: string): string } }).ReadaheadFiles
+  let name: string | null = null
+  try {
+    name = files?.name(path) || null
+  } catch (e) {
+    console.warn('Could not get the file name', e)
+  }
+  return invoke<ImportResult>('import_book_uri', { uri: path, name })
+}
+
+/**
+ * A title from a book's own metadata, or '' when it is one that tools fill in by themselves ("Untitled", "Document1",
+ * "Microsoft Word - notes.docx"), which says less than the file name.
+ */
+export function usableTitle(title: string): string {
+  const t = title
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^Microsoft (Word|PowerPoint|Excel) - /i, '')
+    .replace(/\.(docx?|pptx?|xlsx?|odt|rtf|txt|tex|dvi|ps|pdf|indd|pages|key|html?|md)$/i, '')
+    .trim()
+  if (/^untitled\b/i.test(t) || /^(new )?(document|doc|presentation|title|no title|unknown|none|null|anonymous)[\s\d_-]*$/i.test(t)) return ''
+  return /[\p{L}\p{N}]/u.test(t) && !/^\d+$/.test(t) ? t : ''
 }
 
 /** Reading a book's metadata is given this long; a format that stalls (pdf.js in some webviews) must not hold anything up. */
@@ -88,7 +112,7 @@ async function readMetadataNow(book: Book): Promise<void> {
   const work = async () => {
     const file = await readBookFile(book)
     const parsed = (file instanceof File ? await makeBook(file) : file) as unknown as ParsedBook
-    const title = formatLanguageMap(parsed.metadata?.title) || book.title
+    const title = usableTitle(formatLanguageMap(parsed.metadata?.title)) || book.title
     const author = formatContributor(parsed.metadata?.author)
     await invoke('set_book_meta', { id: book.id, title, author })
 

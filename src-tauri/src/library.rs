@@ -309,33 +309,48 @@ pub async fn import_book(lib: State<'_, Library>, path: String) -> Result<Import
     let title = src
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "Untitled".into());
+        .unwrap_or_else(|| UNTITLED.into());
     lib.add_book(&bytes, &format, &title)
 }
 
 /// Import a book from a content:// link, as Android's file picker hands out (only the system
-/// can open those; the fs plugin does it from here). The format comes from the file name if it
-/// has a known extension, otherwise from the content itself.
+/// can open those; the fs plugin does it from here). `name` is the file's name as Android gives
+/// it; without one it comes from the link. The format comes from the name if it has a known
+/// extension, otherwise from the content itself.
 #[tauri::command]
-pub async fn import_book_uri(app: tauri::AppHandle, lib: State<'_, Library>, uri: String) -> Result<ImportResult, String> {
+pub async fn import_book_uri(
+    app: tauri::AppHandle,
+    lib: State<'_, Library>,
+    uri: String,
+    name: Option<String>,
+) -> Result<ImportResult, String> {
     use tauri_plugin_fs::{FilePath, FsExt};
     let path: FilePath = uri.parse().map_err(|_| format!("Bad file link: {uri}"))?;
     let bytes = app.fs().read(path).map_err(|e| format!("Could not read the file: {e}"))?;
-    // The link ends in the file name, or in an id like primary%3ADownload%2Fbook.epub or document/1234.
-    let name = percent_decode(&uri);
-    let name = name.rsplit(['/', '\\', ':']).next().unwrap_or("").to_string();
-    let (stem, ext) = match name.rsplit_once('.') {
-        Some((stem, ext)) => (stem.to_string(), ext.to_lowercase()),
-        None => (name.clone(), String::new()),
-    };
+    let (title, ext) = name_parts(name.as_deref().filter(|n| !n.trim().is_empty()).unwrap_or(&uri));
     let format = if SUPPORTED.contains(&ext.as_str()) {
         ext
     } else {
         sniff_format(&bytes).ok_or("That does not look like a supported book")?.to_string()
     };
-    let title = if stem.trim().is_empty() || stem.chars().all(|c| c.is_ascii_digit()) { "Untitled".to_string() } else { stem };
     lib.add_book(&bytes, &format, &title)
 }
+
+/// A book's title and lower-case extension from its file name, or from a content:// link, which ends in the name or
+/// in an id like primary%3ADownload%2Fbook.epub or document/1234. An id says nothing: that is "Untitled".
+fn name_parts(name: &str) -> (String, String) {
+    let name = percent_decode(name);
+    let name = name.rsplit(['/', '\\', ':']).next().unwrap_or("").trim();
+    let (stem, ext) = match name.rsplit_once('.') {
+        Some((stem, ext)) if !ext.contains(' ') => (stem.trim(), ext.to_lowercase()),
+        _ => (name, String::new()),
+    };
+    let title = if stem.is_empty() || stem.chars().all(|c| c.is_ascii_digit()) { UNTITLED.to_string() } else { stem.to_string() };
+    (title, ext)
+}
+
+/// The title of a book whose name nothing told.
+const UNTITLED: &str = "Untitled";
 
 /// Undo percent-encoding (`%20` and so on) in a header value.
 fn percent_decode(s: &str) -> String {
@@ -385,6 +400,12 @@ impl Library {
         {
             let db = self.db.lock().map_err(err)?;
             if let Some(book) = self.get(&db, &id).map_err(err)? {
+                // Imported again with a name where it had none (Android used to lose them): take the name.
+                if book.title == UNTITLED && title != UNTITLED {
+                    db.execute("UPDATE books SET title = ?2 WHERE id = ?1", params![id, title]).map_err(err)?;
+                    let book = self.get(&db, &id).map_err(err)?.ok_or("Import failed")?;
+                    return Ok(ImportResult { book, is_new: false });
+                }
                 return Ok(ImportResult { book, is_new: false });
             }
         }
@@ -791,6 +812,36 @@ mod tests {
         assert_eq!(sniff_format(b"Just some words."), Some("txt"));
         assert_eq!(sniff_format(&[0, 1, 2, 0, 9]), None);
         assert_eq!(sniff_format(b""), None);
+    }
+
+    #[test]
+    fn names_come_from_the_file_name_or_the_link() {
+        let parts = |s: &str| {
+            let (t, e) = name_parts(s);
+            (t, e)
+        };
+        assert_eq!(parts("Dune.pdf"), ("Dune".into(), "pdf".into()));
+        assert_eq!(parts("My Book (draft).EPUB"), ("My Book (draft)".into(), "epub".into()));
+        assert_eq!(parts("content://com.android.providers.downloads.documents/document/1234"), ("Untitled".into(), "".into()));
+        assert_eq!(
+            parts("content://com.android.externalstorage.documents/document/primary%3ADownload%2FSolaris.pdf"),
+            ("Solaris".into(), "pdf".into())
+        );
+        assert_eq!(parts("Notes. Chapter one"), ("Notes. Chapter one".into(), "".into()));
+    }
+
+    #[test]
+    fn importing_again_names_a_book_that_had_no_name() {
+        let root = std::env::temp_dir().join(format!("readahead-name-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let lib = Library::open(root).unwrap();
+        let first = lib.add_book(b"%PDF-1.7 same bytes", "pdf", UNTITLED).unwrap();
+        assert_eq!(first.book.title, "Untitled");
+        let again = lib.add_book(b"%PDF-1.7 same bytes", "pdf", "Solaris").unwrap();
+        assert!(!again.is_new);
+        assert_eq!(again.book.title, "Solaris");
+        // A name it has already is kept.
+        assert_eq!(lib.add_book(b"%PDF-1.7 same bytes", "pdf", "Other").unwrap().book.title, "Solaris");
     }
 
     #[test]
