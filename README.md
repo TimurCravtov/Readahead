@@ -20,6 +20,24 @@
   <a href="https://github.com/TimurCravtov/Readahead/releases/latest"><b>Download</b></a>
 </p>
 
+<p align="center">
+  <img src="docs/screenshots/desktop-library.webp" alt="The library on Windows: classic novels with their covers and reading progress" width="100%" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/desktop-reading.webp" alt="A Tale of Two Cities in two columns on Windows, with a highlighted line" width="100%" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/phone-library.webp" alt="The library on an Android phone" width="31%" />
+  <img src="docs/screenshots/phone-reading.webp" alt="Reading with highlights on a phone" width="31%" />
+  <img src="docs/screenshots/phone-themes.webp" alt="Choosing a theme on a phone" width="31%" />
+</p>
+
+<p align="center">
+  <sub>Books and covers from <a href="https://standardebooks.org">Standard Ebooks</a>, free public-domain editions.</sub>
+</p>
+
 ## Contents
 
 - [About](#about)
