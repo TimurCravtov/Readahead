@@ -101,36 +101,72 @@ const METADATA_TIMEOUT_MS = 20_000
  */
 let metadataQueue: Promise<void> = Promise.resolve()
 
+/** Books whose cover has been seen to since the app started: one that fails is not tried again until the next start. */
+const coverTried = new Set<string>()
+
 /** One book at a time: a pile of imports must not parse a pile of books at once. */
-export function readMetadata(book: Book): Promise<void> {
-  const run = metadataQueue.then(() => readMetadataNow(book))
+function queued(work: () => Promise<unknown>): Promise<void> {
+  const timeout = () =>
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('reading the book took too long')), METADATA_TIMEOUT_MS),
+    )
+  const run = metadataQueue.then(async () => {
+    try {
+      await Promise.race([work(), timeout()])
+    } catch (e) {
+      console.warn('Could not read the book', e)
+    }
+  })
   metadataQueue = run
   return run
 }
 
-async function readMetadataNow(book: Book): Promise<void> {
-  const work = async () => {
-    const file = await readBookFile(book)
-    const parsed = (file instanceof File ? await makeBook(file) : file) as unknown as ParsedBook
-    const title = usableTitle(formatLanguageMap(parsed.metadata?.title)) || book.title
-    const author = formatContributor(parsed.metadata?.author)
-    await invoke('set_book_meta', { id: book.id, title, author })
-
-    const cover = await parsed.getCover?.()
-    if (cover && cover.size > 0) {
-      await invoke<string>('save_cover', await cover.arrayBuffer(), {
-        headers: { 'x-book-id': book.id, 'content-type': cover.type || 'image/jpeg' },
-      })
+export function readMetadata(book: Book): Promise<void> {
+  coverTried.add(book.id)
+  return queued(async () => {
+    const parsed = await parseBook(book)
+    try {
+      const title = usableTitle(formatLanguageMap(parsed.metadata?.title)) || book.title
+      const author = formatContributor(parsed.metadata?.author)
+      await invoke('set_book_meta', { id: book.id, title, author })
+      await saveCover(book, parsed)
+    } finally {
+      parsed.destroy?.()
     }
+  })
+}
+
+/**
+ * Give PDFs without a cover their first page as one. Importing does that already; this is for books it missed (added
+ * before, or too slow to read then). `onCover` is called after each one.
+ */
+export function fillMissingCovers(books: Book[], onCover: () => void) {
+  for (const book of books) {
+    if (book.format !== 'pdf' || book.coverPath || coverTried.has(book.id)) continue
+    coverTried.add(book.id)
+    queued(async () => {
+      const parsed = await parseBook(book)
+      try {
+        if (await saveCover(book, parsed)) onCover()
+      } finally {
+        parsed.destroy?.()
+      }
+    })
   }
-  const timeout = new Promise<never>((_, reject) =>
-    setTimeout(() => reject(new Error('reading the metadata took too long')), METADATA_TIMEOUT_MS),
-  )
-  try {
-    await Promise.race([work(), timeout])
-  } catch (e) {
-    console.warn('Could not read metadata', e)
-  }
+}
+
+async function parseBook(book: Book): Promise<ParsedBook> {
+  const file = await readBookFile(book)
+  return (file instanceof File ? await makeBook(file) : file) as unknown as ParsedBook
+}
+
+async function saveCover(book: Book, parsed: ParsedBook): Promise<boolean> {
+  const cover = await parsed.getCover?.()
+  if (!cover?.size) return false
+  await invoke<string>('save_cover', await cover.arrayBuffer(), {
+    headers: { 'x-book-id': book.id, 'content-type': cover.type || 'image/jpeg' },
+  })
+  return true
 }
 
 type ImportResult = { book: Book; isNew: boolean }
@@ -145,6 +181,7 @@ type LanguageMap = string | Record<string, string> | undefined
 interface ParsedBook {
   metadata?: { title?: LanguageMap; author?: Contributor | Contributor[] }
   getCover?: () => Promise<Blob | null>
+  destroy?: () => void
 }
 
 function formatLanguageMap(x: LanguageMap): string {

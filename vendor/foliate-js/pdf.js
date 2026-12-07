@@ -118,12 +118,14 @@ const renderLayers = async (page, doc, viewport) => {
 const renderPage = async (page, getImageBlob) => {
     const viewport = page.getViewport({ scale: 1 })
     if (getImageBlob) {
+        // Readahead patch: the cover is a small JPEG whatever the page's size (it was a PNG of the page at 100%).
+        const small = page.getViewport({ scale: Math.min(600 / viewport.width, 900 / viewport.height) })
         const canvas = document.createElement('canvas')
-        canvas.height = viewport.height
-        canvas.width = viewport.width
+        canvas.height = small.height
+        canvas.width = small.width
         const canvasContext = canvas.getContext('2d')
-        await page.render({ canvasContext, viewport }).promise
-        return new Promise(resolve => canvas.toBlob(resolve))
+        await page.render({ canvasContext, viewport: small }).promise
+        return new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.85))
     }
     const src = URL.createObjectURL(new Blob([`
         <!DOCTYPE html>

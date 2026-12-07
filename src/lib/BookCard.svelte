@@ -53,7 +53,7 @@
 <article class="card {layout}" oncontextmenu={(e) => openMenuAtPointer(book.id, e)}>
   <button class="cover" onclick={() => onOpen(book)} title="Read {book.title}">
     {#if cover}
-      <img src={cover} alt="" loading="lazy" />
+      <img src={cover} alt="" loading="lazy" class:page={book.format === 'pdf'} />
     {:else}
       <div class="placeholder" style="--h: {hue}">
         <span>{book.title}</span>
@@ -170,6 +170,8 @@
   .list .cover { width: 52px; flex-shrink: 0; border-radius: 6px; }
   .cover:hover { transform: translateY(-3px); box-shadow: 0 2px 4px rgb(0 0 0 / 0.14), 0 12px 28px rgb(0 0 0 / 0.14); }
   .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  /* A PDF's cover is its first page, of any shape: all of it, on paper white. */
+  .cover img.page { object-fit: contain; background: #fff; }
 
   .placeholder {
     width: 100%; height: 100%; display: grid; place-items: center; padding: 12%;

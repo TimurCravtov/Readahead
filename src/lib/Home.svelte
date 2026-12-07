@@ -6,6 +6,7 @@
     listBooks,
     importBook,
     readMetadata,
+    fillMissingCovers,
     removeBook,
     isContentUri,
     setBookSync,
@@ -120,6 +121,7 @@
     // The open folder may be gone (deleted here or on another device).
     if (!folders.some((f) => f.id === libraryNav.folder)) libraryNav.folder = null
     loaded = true
+    fillMissingCovers(books, refresh)
   }
 
   $effect(() => {

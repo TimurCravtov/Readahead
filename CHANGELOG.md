@@ -28,6 +28,7 @@ each with a list.
 - The Google sign-in button shows how much time is left, and gives up after 3 minutes instead of waiting on.
 - On Android, the app icon shows the whole logo on a white rounded tile.
 - PDFs: zooming out stops where the whole page fits, and panning and zooming are lighter on phones.
+- PDFs without a cover get their first page as one, shown whole.
 - The library no longer has the All / Reading / Not started / Finished bar; search, sort and layout fit on one row
   on phones.
 
