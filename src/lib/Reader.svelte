@@ -9,6 +9,7 @@
   import { ScreenPages, pageInfoFrom, formatPage, formatPercent } from './pageinfo'
   import { bookCSS, onThemeChange } from './bookStyles'
   import { readBookFile, saveProgress, type Book } from './library'
+  import { openLink } from './links'
   import { remindAbout } from './reminder'
   import { bookShown } from './openBook'
   import TitleBar from './TitleBar.svelte'
@@ -458,6 +459,12 @@
   let note = $state<{ label: string; href: string } | null>(null)
   let noteHost: HTMLDivElement
   let noteView: FoliateView | null = null
+  /** A link that leaves the book: left to the page engine, it would open over the app. */
+  function openOutside(e: Event) {
+    e.preventDefault()
+    openLink((e as CustomEvent<{ href_: string }>).detail.href_)
+  }
+
   const footnotes = new FootnoteHandler()
   const NOTE_LABELS: Record<string, string> = {
     footnote: 'Footnote',
@@ -480,6 +487,7 @@
     const { view: nv } = (e as CustomEvent<{ view: FoliateView }>).detail
     closeNote()
     noteView = nv
+    nv.addEventListener('external-link', openOutside)
     nv.style.cssText = 'display:block;width:100%;height:100%'
     noteHost.replaceChildren(nv)
     const r = nv.renderer
@@ -1363,6 +1371,7 @@
       if (toolbar?.mode === 'edit' && toolbar.cfi === h.cfi) return closeToolbar()
       toolbar = { mode: 'edit', anchor, style: h.style, color: h.color, doc, cfi: h.cfi }
     })
+    v.addEventListener('external-link', openOutside)
     v.addEventListener('link', (e) => {
       const { href } = (e as CustomEvent<{ href: string }>).detail
       // handle() returns nothing for ordinary links, which then navigate as usual.

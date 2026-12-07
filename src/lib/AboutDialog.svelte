@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { openLink } from './links'
   import { onMount } from 'svelte'
   import logo from '../assets/logo.png'
   import Icon from './Icon.svelte'
@@ -57,7 +58,7 @@
             <span>What's new</span>
           </button>
         {/if}
-        <a class="repo" href={REPO} target="_blank" rel="noreferrer">
+        <a class="repo" href={REPO} onclick={(e) => (e.preventDefault(), openLink(REPO))}>
           <Icon name="external" size={16} />
           <span>github.com/TimurCravtov/Readahead</span>
         </a>

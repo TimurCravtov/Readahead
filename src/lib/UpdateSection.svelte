@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { openLink } from './links'
   import { onMount } from 'svelte'
   import { updater, loadCurrentVersion, checkForUpdates, installUpdate } from './updater.svelte'
   import { updateNotes } from './changelog'
@@ -41,7 +42,7 @@
       <button class="primary" onclick={installUpdate} disabled={updater.installing}>
         {installLabel}
       </button>
-      <a class="btn-link" href={updater.available.releaseUrl} target="_blank" rel="noreferrer">
+      <a class="btn-link" href={updater.available.releaseUrl} onclick={(e) => (e.preventDefault(), openLink(updater.available!.releaseUrl))}>
         Release notes
       </a>
     </div>

@@ -31,6 +31,7 @@ each with a list.
 
 ### Fixed
 
+- Web links in books open in your browser, instead of taking over the app with no way back.
 - Turning pages in PDFs and comics no longer flashes an empty page.
 - Clicking between the lines of a highlight now opens its menu.
 - On phones, tapping a highlight no longer hides its menu straight away.
