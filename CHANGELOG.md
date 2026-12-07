@@ -31,6 +31,7 @@ each with a list.
 
 ### Fixed
 
+- Turning pages in PDFs and comics no longer flashes an empty page.
 - Clicking between the lines of a highlight now opens its menu.
 - On phones, tapping a highlight no longer hides its menu straight away.
 - Scripts inside a book no longer run, so a book cannot reach into the app.

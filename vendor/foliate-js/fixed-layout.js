@@ -43,6 +43,7 @@ export class FixedLayout extends HTMLElement {
     #center
     #side
     #zoom
+    #turn = 0
     constructor() {
         super()
 
@@ -76,6 +77,9 @@ export class FixedLayout extends HTMLElement {
         const onZoom = srcOptionIsString ? null : srcOption?.onZoom
         const element = document.createElement('div')
         element.setAttribute('dir', 'ltr')
+        // Readahead patch: out of sight until the whole spread is ready (see #showSpread)
+        element.dataset.next = ''
+        Object.assign(element.style, { position: 'fixed', visibility: 'hidden' })
         const iframe = document.createElement('iframe')
         element.append(iframe)
         Object.assign(iframe.style, {
@@ -165,8 +169,14 @@ export class FixedLayout extends HTMLElement {
             transform(right)
         }
     }
+    // Readahead patch: the pages on screen stay until the next ones are drawn, so a turn does not flash an empty page.
+    // Returns false if another turn started meanwhile.
     async #showSpread({ left, right, center, side }) {
-        this.#root.replaceChildren()
+        const turn = ++this.#turn
+        for (const element of [...this.#root.children])
+            if ('next' in element.dataset) element.remove() // from a turn that never finished
+        const old = [...this.#root.children]
+        for (const element of old) element.dataset.leaving = ''
         this.#left = null
         this.#right = null
         this.#center = null
@@ -181,6 +191,23 @@ export class FixedLayout extends HTMLElement {
                 : this.#right.blank ? 'left' : side
             this.#render()
         }
+        await this.#drawn(turn)
+        if (turn !== this.#turn) return false
+        for (const element of old) element.remove()
+        for (const element of this.#root.children) {
+            delete element.dataset.next
+            Object.assign(element.style, { position: '', visibility: '' })
+        }
+        this.scrollTo(0, 0)
+        return true
+    }
+    // Pages that draw themselves (PDF) are empty when loaded: wait for their first picture, but not forever.
+    async #drawn(turn) {
+        const frames = [this.#left, this.#center, this.#right].filter(frame => frame?.onZoom)
+        const until = performance.now() + 2000
+        while (turn === this.#turn && performance.now() < until
+            && !frames.every(frame => frame.iframe.contentDocument?.querySelector('#canvas canvas')))
+            await new Promise(resolve => setTimeout(resolve, 10))
     }
     #goLeft() {
         if (this.#center || this.#left?.blank) return
@@ -275,7 +302,7 @@ export class FixedLayout extends HTMLElement {
         if (spread.center) {
             const index = this.book.sections.indexOf(spread.center)
             const src = await spread.center?.load?.()
-            await this.#showSpread({ center: { index, src } })
+            if (!await this.#showSpread({ center: { index, src } })) return
         } else {
             const indexL = this.book.sections.indexOf(spread.left)
             const indexR = this.book.sections.indexOf(spread.right)
@@ -283,7 +310,7 @@ export class FixedLayout extends HTMLElement {
             const srcR = await spread.right?.load?.()
             const left = { index: indexL, src: srcL }
             const right = { index: indexR, src: srcR }
-            await this.#showSpread({ left, right, side })
+            if (!await this.#showSpread({ left, right, side })) return
         }
         this.#reportLocation(reason)
     }
@@ -308,8 +335,9 @@ export class FixedLayout extends HTMLElement {
         if (!s) return this.goToSpread(this.#index - 1, this.rtl ? 'left' : 'right', 'page')
     }
     getContents() {
-        return Array.from(this.#root.querySelectorAll('iframe'), frame => ({
-            doc: frame.contentDocument,
+        // Readahead patch: not the pages being replaced
+        return Array.from(this.#root.children).filter(element => !('leaving' in element.dataset)).map(element => ({
+            doc: element.querySelector('iframe').contentDocument,
             // TODO: index, overlayer
         }))
     }
