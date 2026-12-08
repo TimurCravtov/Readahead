@@ -26,7 +26,7 @@
   import PageHeader from './PageHeader.svelte'
   import ContinueChip from './ContinueChip.svelte'
   import LibraryControls from './LibraryControls.svelte'
-  import SearchBox from './SearchBox.svelte'
+  import { SearchBox } from './ui'
   import { isMobile } from './platform'
   import BookShelf from './BookShelf.svelte'
   import EmptyLibrary from './EmptyLibrary.svelte'
@@ -487,7 +487,7 @@
         <EmptyLibrary onAdd={addBooks} />
       {:else if loaded}
         <!-- A phone has the logo and name in the title bar, and the search here in their place. -->
-        {#if isMobile}<div class="find"><SearchBox bind:query /></div>{:else}<PageHeader />{/if}
+        {#if isMobile}<div class="find"><SearchBox bind:query label="Search title, author or tag" /></div>{:else}<PageHeader />{/if}
         {#if current && settings.showContinue && !narrowed}
           <div class="continue"><ContinueChip book={current} {onOpen} onHide={hideContinue} /></div>
         {/if}

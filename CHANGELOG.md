@@ -14,6 +14,10 @@ each with a list.
 - Write your own notes on highlights: select text (or tap a highlight) and press the pencil. They show in your notes,
   can be searched, and sync with your highlights.
 
+### Improved
+
+- The Notes page searches and sorts like the library, and a book's notes slide open.
+
 ### Fixed
 
 - The library keeps its title bar in full screen.
