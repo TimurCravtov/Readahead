@@ -131,6 +131,8 @@
   }
   let importing = $state(0)
   let toast = $state('')
+  /** The message says something went through: it gets a tick. */
+  let toastDone = $state(false)
   let toastTimer: ReturnType<typeof setTimeout> | undefined
 
   $effect(() => localStorage.setItem('rh.sort', sort))
@@ -169,8 +171,9 @@
     goTo(parent)
   }
 
-  function say(msg: string) {
+  function say(msg: string, done = false) {
     toast = msg
+    toastDone = done
     clearTimeout(toastTimer)
     toastTimer = setTimeout(() => (toast = ''), 3500)
   }
@@ -632,7 +635,10 @@
 {/if}
 
 {#if importing || toast}
-  <div class="toast">{importing ? `Importing… ${importing} left` : toast}</div>
+  <div class="toast" class:done={toastDone && !importing} role="status">
+    {#if toastDone && !importing}<span class="tick"><Icon name="check" size={15} /></span>{/if}
+    {importing ? `Importing… ${importing} left` : toast}
+  </div>
 {/if}
 
 <style>
@@ -670,13 +676,17 @@
   }
   .drop p { margin: 0.5rem 0 0; font-weight: 600; }
 
+  /* A pill above the bottom edge, as wide as its words. (Centred by margins: placed from the middle it could only be
+     half the screen wide, and wrapped short messages.) */
   .toast {
-    position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%); z-index: 60;
-    max-width: min(90vw, 28rem); padding: 0.65rem 1rem 0.65rem 0.9rem; border-radius: 10px; font-size: 0.85rem;
-    /* The theme's own colors: a raised surface with an accent edge, readable on light and dark themes alike. */
-    background: color-mix(in srgb, var(--fg) 9%, var(--bg)); color: var(--fg);
-    border: 1px solid color-mix(in srgb, var(--muted) 35%, transparent); border-left: 3px solid var(--accent);
-    box-shadow: 0 8px 24px rgb(0 0 0 / 0.22);
+    position: fixed; left: 1rem; right: 1rem; bottom: 1.5rem; z-index: 60; margin: 0 auto; width: fit-content; max-width: 28rem;
+    display: flex; align-items: center; gap: 0.6rem; padding: 0.65rem 1.15rem; border-radius: 22px; font-size: 0.88rem; line-height: 1.35;
+    background: color-mix(in srgb, var(--fg) 11%, var(--bg)); color: var(--fg);
+    box-shadow: 0 10px 30px rgb(0 0 0 / 0.28), 0 0 0 1px color-mix(in srgb, var(--fg) 8%, transparent);
+    animation: toast-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
+  .toast.done { padding-left: 0.7rem; }
+  .tick { display: grid; place-items: center; flex-shrink: 0; width: 24px; height: 24px; border-radius: 50%; background: #2f9e66; color: #fff; }
+  @keyframes toast-up { from { opacity: 0; translate: 0 12px; } }
   :global(html.mobile) .toast { bottom: calc(1.5rem + env(safe-area-inset-bottom)); font-size: 1rem; }
 </style>

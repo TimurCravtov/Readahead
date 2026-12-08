@@ -5,7 +5,7 @@
   import { sync, syncNow } from './sync.svelte'
 
   // Pull the library down from its top to sync (phones). It sits first in the scrolling page and listens on it.
-  let { say }: { say: (message: string) => void } = $props()
+  let { say }: { say: (message: string, done?: boolean) => void } = $props()
 
   /** How far the page has to come down for letting go to sync. */
   const NEEDED = 60
@@ -70,7 +70,8 @@
     if (sync.busy) while (sync.busy) await new Promise((r) => setTimeout(r, 200))
     else await syncNow()
     working = false
-    say(sync.error ? `Sync problem: ${sync.error}` : sync.summary ? `Synced: ${sync.summary}` : 'Your library is up to date')
+    if (sync.error) say(`Sync problem: ${sync.error}`)
+    else say(sync.summary ? `Synced: ${sync.summary}` : 'Your library is up to date', true)
   }
 </script>
 
