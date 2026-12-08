@@ -1,0 +1,5 @@
+<!-- The name of the test build, which lives beside the real app. -->
+<resources>
+    <string name="app_name">"Readahead Dev"</string>
+    <string name="main_activity_title">"Readahead Dev"</string>
+</resources>

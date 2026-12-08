@@ -131,6 +131,8 @@
   }
   let importing = $state(0)
   let toast = $state('')
+  /** The message says something went through: it gets a tick. */
+  let toastDone = $state(false)
   let toastTimer: ReturnType<typeof setTimeout> | undefined
 
   $effect(() => localStorage.setItem('rh.sort', sort))
@@ -143,7 +145,7 @@
   const narrowed = $derived(!!query.trim() || pickedTags.length > 0)
   const current = $derived(currentBook(books))
   // A phone's search is in the title bar.
-  const barSearch = $derived(isMobile && page === 'library' && (books.length > 0 || folders.length > 0))
+  const barBrand = $derived(isMobile && page === 'library' && (books.length > 0 || folders.length > 0))
   const shown = $derived(
     visibleBooks(
       narrowed ? tagged : books.filter((b) => b.folderId === libraryNav.folder),
@@ -169,8 +171,9 @@
     goTo(parent)
   }
 
-  function say(msg: string) {
+  function say(msg: string, done = false) {
     toast = msg
+    toastDone = done
     clearTimeout(toastTimer)
     toastTimer = setTimeout(() => (toast = ''), 3500)
   }
@@ -397,8 +400,8 @@
   })
 </script>
 
-{#snippet search()}
-  <SearchBox bind:query />
+{#snippet brand()}
+  <PageHeader bar />
 {/snippet}
 
 {#snippet back()}
@@ -418,7 +421,7 @@
   </h1>
 {/snippet}
 
-<TitleBar brand={false} divider={false} leading={page === 'library' ? undefined : back} middle={barSearch ? search : undefined}>
+<TitleBar brand={false} divider={false} leading={page === 'library' ? undefined : back} middle={barBrand ? brand : undefined}>
   {#snippet actions()}
     <button
       class="ghost nav"
@@ -483,7 +486,8 @@
       {:else if loaded && books.length === 0 && folders.length === 0}
         <EmptyLibrary onAdd={addBooks} />
       {:else if loaded}
-        <PageHeader />
+        <!-- A phone has the logo and name in the title bar, and the search here in their place. -->
+        {#if isMobile}<div class="find"><SearchBox bind:query /></div>{:else}<PageHeader />{/if}
         {#if current && settings.showContinue && !narrowed}
           <div class="continue"><ContinueChip book={current} {onOpen} onHide={hideContinue} /></div>
         {/if}
@@ -631,7 +635,10 @@
 {/if}
 
 {#if importing || toast}
-  <div class="toast">{importing ? `Importing… ${importing} left` : toast}</div>
+  <div class="toast" class:done={toastDone && !importing} role="status">
+    {#if toastDone && !importing}<span class="tick"><Icon name="check" size={14} /></span>{/if}
+    {importing ? `Importing… ${importing} left` : toast}
+  </div>
 {/if}
 
 <style>
@@ -647,6 +654,7 @@
   @keyframes from-left { from { opacity: 0; transform: translateX(-48px); } }
 
   :global(.ghost.nav.on) { color: var(--accent); }
+  .find { display: flex; margin-bottom: 1rem; }
   .continue { display: flex; margin-bottom: 1.1rem; }
 
   /* An outlined + : fills with the accent on hover. */
@@ -668,13 +676,17 @@
   }
   .drop p { margin: 0.5rem 0 0; font-weight: 600; }
 
+  /* A pill above the bottom edge, as wide as its words. (Centred by margins: placed from the middle it could only be
+     half the screen wide, and wrapped short messages.) */
   .toast {
-    position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%); z-index: 60;
-    max-width: min(90vw, 28rem); padding: 0.65rem 1rem 0.65rem 0.9rem; border-radius: 10px; font-size: 0.85rem;
-    /* The theme's own colors: a raised surface with an accent edge, readable on light and dark themes alike. */
-    background: color-mix(in srgb, var(--fg) 9%, var(--bg)); color: var(--fg);
-    border: 1px solid color-mix(in srgb, var(--muted) 35%, transparent); border-left: 3px solid var(--accent);
-    box-shadow: 0 8px 24px rgb(0 0 0 / 0.22);
+    position: fixed; left: 1rem; right: 1rem; bottom: 1.5rem; z-index: 60; margin: 0 auto; width: fit-content; max-width: 28rem;
+    display: flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.85rem; border-radius: 18px; font-size: 0.8rem; line-height: 1.35;
+    background: color-mix(in srgb, var(--fg) 11%, var(--bg)); color: var(--fg);
+    box-shadow: 0 6px 18px rgb(0 0 0 / 0.2), 0 0 0 1px color-mix(in srgb, var(--fg) 8%, transparent);
+    animation: toast-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
-  :global(html.mobile) .toast { bottom: calc(1.5rem + env(safe-area-inset-bottom)); font-size: 1rem; }
+  .toast.done { padding-left: 0.7rem; }
+  .tick { display: grid; flex-shrink: 0; color: var(--muted); }
+  @keyframes toast-up { from { opacity: 0; translate: 0 12px; } }
+  :global(html.mobile) .toast { bottom: calc(1.25rem + env(safe-area-inset-bottom)); font-size: 0.85rem; }
 </style>

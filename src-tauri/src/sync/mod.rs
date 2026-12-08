@@ -28,7 +28,8 @@ use tauri::State;
 /// The file every provider stores.
 pub const FILE_NAME: &str = "readahead-sync.json";
 #[cfg(desktop)]
-const KEYRING_SERVICE: &str = "dev.readahead.app";
+// A development build keeps its own sign-in, so disconnecting it leaves the real app's alone.
+const KEYRING_SERVICE: &str = if cfg!(debug_assertions) { "dev.readahead.app.dev" } else { "dev.readahead.app" };
 
 /// Somewhere to keep the sync document and the book files ("blobs", named like
 /// `book-<id>.epub` and `cover-<id>.jpg`). All calls are whole-file: there is no

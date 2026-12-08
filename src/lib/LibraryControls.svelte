@@ -19,45 +19,59 @@
 </script>
 
 <div class="controls">
-  <!-- A phone has its search in the title bar (Home). -->
+  <!-- A phone has its search above these (Home). -->
   {#if !isMobile}<div class="find"><SearchBox bind:query /></div>{/if}
-  <select bind:value={sort} aria-label="Sort by">
-    {#each SORTS as s}<option value={s.id}>{s.label}</option>{/each}
-  </select>
-  {#if onNewFolder}
-    <button class="new" onclick={onNewFolder} title="New folder" aria-label="New folder">
-      <Icon name="folderPlus" size={18} />
-    </button>
-  {/if}
-  <div class="seg" role="group" aria-label="Layout">
-    <button aria-label="Grid" class:active={layout === 'grid'} onclick={() => (layout = 'grid')}>
-      <Icon name="grid" size={15} />
-    </button>
-    <button aria-label="List" class:active={layout === 'list'} onclick={() => (layout = 'list')}>
-      <Icon name="list" size={15} />
+  <!-- With an arrow of our own: the system's sits hard against the edge of the box. -->
+  <span class="sort">
+    <select bind:value={sort} aria-label="Sort by">
+      {#each SORTS as s}<option value={s.id}>{s.label}</option>{/each}
+    </select>
+    <Icon name="chevron" size={14} />
+  </span>
+  <div class="tools">
+    {#if onNewFolder}
+      <button class="tool" onclick={onNewFolder} title="New folder" aria-label="New folder">
+        <Icon name="folderPlus" size={19} />
+      </button>
+    {/if}
+    <!-- One button, showing the layout a press switches to. -->
+    <button
+      class="tool"
+      onclick={() => (layout = layout === 'grid' ? 'list' : 'grid')}
+      title={layout === 'grid' ? 'Show as a list' : 'Show as a grid'}
+      aria-label={layout === 'grid' ? 'Show as a list' : 'Show as a grid'}
+    >
+      <Icon name={layout === 'grid' ? 'list' : 'grid'} size={18} />
     </button>
   </div>
 </div>
 
 <style>
-  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-bottom: 1.25rem; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-bottom: 1.1rem; }
   .find { display: flex; flex: 1 1 0; min-width: 0; margin-right: auto; }
+  /* No boxes: the sort order reads as a line of text, and the tools as icons. */
+  .sort { position: relative; display: flex; }
+  .sort :global(svg) {
+    position: absolute; right: 0.55rem; top: 50%; translate: 0 -50%; rotate: 90deg; color: var(--muted); pointer-events: none;
+  }
   select {
-    height: 30px; padding: 0 0.5rem; border: none; border-radius: 8px; font: inherit; font-size: 0.85rem;
-    color: var(--fg); background: color-mix(in srgb, var(--fg) 6%, transparent);
+    appearance: none; -webkit-appearance: none; field-sizing: content; cursor: pointer;
+    height: 34px; padding: 0 1.9rem 0 0.7rem; border: none; border-radius: 999px; font: inherit; font-size: 0.85rem;
+    font-weight: 550; color: var(--fg); background: transparent;
   }
+  select:hover { background: color-mix(in srgb, var(--fg) 7%, transparent); }
   select option { background: var(--bg); color: var(--fg); }
-  /* The folder-with-a-plus, as high as the sort box beside it. */
-  .new {
-    display: grid; place-items: center; width: 34px; height: 30px; padding: 0; border: none; border-radius: 8px;
-    background: color-mix(in srgb, var(--fg) 6%, transparent);
+  .tools { display: flex; gap: 0.15rem; }
+  .tool {
+    display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: none; border-radius: 50%;
+    color: var(--muted); background: transparent;
   }
-  .new:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 12%, transparent); }
-  :global(html.mobile) .new { min-height: 0; width: 40px; }
-  .seg { display: flex; padding: 2px; border-radius: 8px; background: color-mix(in srgb, var(--fg) 6%, transparent); }
-  .seg button { display: grid; place-items: center; width: 30px; height: 26px; padding: 0; border: none; border-radius: 6px; }
-  .seg button.active { background: var(--bg); color: var(--fg); box-shadow: 0 1px 3px rgb(0 0 0 / 0.15); }
-  :global(html.mobile) .seg { margin-left: auto; }
-  /* As high as the sort box beside it, not the 44px a phone gives buttons; wider instead, to stay easy to hit. */
-  :global(html.mobile) .seg button { min-height: 0; width: 38px; }
+  .tool:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }
+  /* A phone: the order at the left edge of the page, the tools at the right one. */
+  :global(html.mobile) .controls { margin-bottom: 0.85rem; }
+  :global(html.mobile) select { height: 40px; padding-left: 0.15rem; padding-right: 1.6rem; font-size: 0.98rem; }
+  :global(html.mobile) select:hover { background: transparent; }
+  :global(html.mobile) .sort :global(svg) { right: 0.4rem; }
+  :global(html.mobile) .tools { margin: 0 -0.5rem 0 auto; }
+  :global(html.mobile) .tool { width: 44px; height: 44px; }
 </style>

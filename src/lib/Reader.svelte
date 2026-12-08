@@ -20,7 +20,8 @@
   import StatusClock from './StatusClock.svelte'
   import { attachZoom, type ZoomPoint } from './zoomGestures'
   import TocPanel from './TocPanel.svelte'
-  import AnnotationsPanel, { type PanelTab, type SearchGroup } from './AnnotationsPanel.svelte'
+  import AnnotationsPanel, { type PanelTab } from './AnnotationsPanel.svelte'
+  import SearchBar, { type SearchGroup } from './SearchBar.svelte'
   import { deleteBookmark, listBookmarks, renameBookmark, saveBookmark, type Bookmark } from './bookmarks'
   import BookmarkCorner from './BookmarkCorner.svelte'
   import {
@@ -110,12 +111,14 @@
     return { left: at.x, right: at.x, top: line.top + dy, bottom: line.bottom + dy }
   }
 
+  const hasTextLayer = (doc: Document) => !!doc.querySelector('.textLayer')
+
   /** Called after a mouse or keyboard selection finishes. */
   function offerHighlight(doc: Document, index: number, at?: { x: number; y: number }) {
     const v = view
     const sel = doc.getSelection()
-    // Fixed pages (PDF, comics) have no flowing text to anchor a highlight to.
-    if (!v || v.isFixedLayout || !sel || sel.isCollapsed || sel.rangeCount === 0) return
+    // Of the fixed pages only PDF's have a text layer to anchor a highlight to.
+    if (!v || (v.isFixedLayout && !hasTextLayer(doc)) || !sel || sel.isCollapsed || sel.rangeCount === 0) return
     const text = sel.toString().trim()
     const range = sel.getRangeAt(0)
     const anchor = anchorOf(doc, range, at)
@@ -382,23 +385,36 @@
     return `p. ${page.estimated ? '~' : ''}${n}`
   }
 
-  // Search the whole book. Results are marked in the text until the search is cleared.
+  // Search the whole book. The line stays up, and the matches marked in the text, until it is closed.
+  let searchOpen = $state(false)
+  let listOpen = $state(false)
   let searchQuery = $state('')
   let searching = $state(false)
   let results = $state<SearchGroup[]>([])
+  /** The match gone to, counted through all the results; -1 before the first. */
+  let searchAt = $state(-1)
   let searchToken = 0
-  let searchTimer: ReturnType<typeof setTimeout> | undefined
+  const matches = $derived(results.flatMap((g) => g.items))
 
-  function onQuery(q: string) {
-    searchQuery = q
-    clearTimeout(searchTimer)
-    searchTimer = setTimeout(() => runSearch(q.trim()), 300)
+  // Every match is outlined in the text; the one gone to is filled as well, to tell it from the others on the page.
+  let marked: string | null = null
+  const drawMark = (cfi: string) => view?.addAnnotation({ value: cfi, current: true } as never)
+  function markMatch(cfi: string | null) {
+    const old = marked
+    marked = cfi
+    if (old && old !== cfi) {
+      const own = highlights.find((h) => h.cfi === old) // a highlight made on the same words stays
+      view?.deleteAnnotation({ value: old }).then(() => own && draw(own))
+    }
+    if (cfi) drawMark(cfi)
   }
 
   async function runSearch(q: string) {
     const v = view
     const token = ++searchToken
     results = []
+    searchAt = -1
+    markMatch(null)
     v?.clearSearch()
     if (!v || q.length < 2) {
       searching = false
@@ -409,7 +425,14 @@
       for await (const r of v.search({ query: q })) {
         if (token !== searchToken) return // a newer search took over
         const item = r as { label?: string; subitems?: SearchGroup['items'] }
-        if (item.subitems) results = [...results, { label: item.label ?? '', items: item.subitems }]
+        if (!item.subitems) continue
+        let label = item.label ?? ''
+        // A PDF's matches go by page: it may have no chapters at all.
+        if (v.isFixedLayout) {
+          const to = v.resolveNavigation(item.subitems[0]!.cfi) as { index: number }
+          label = `Page ${to.index + 1}${label ? ` · ${label}` : ''}`
+        }
+        results = [...results, { label, items: item.subitems }]
       }
     } catch (err) {
       console.warn('Search failed', err)
@@ -417,18 +440,74 @@
     if (token === searchToken) searching = false
   }
 
-  function clearSearch() {
-    searchToken++
-    clearTimeout(searchTimer)
-    searchQuery = ''
-    results = []
-    searching = false
-    view?.clearSearch()
+  function submitSearch(q: string) {
+    listOpen = true
+    // The same words again only bring the list back.
+    if (q === searchQuery && matches.length) return
+    searchQuery = q
+    runSearch(q)
+  }
+
+  async function goToMatch(i: number) {
+    const v = view
+    const match = matches[i]
+    if (!v || !match) return
+    const first = searchAt < 0
+    searchAt = i
+    if (isMobile) listOpen = false // the list covers the page
+    // Only the first jump goes into the history, so Back returns to where you were reading, not match by match.
+    if (first) await v.goTo(match.cfi)
+    else await v.renderer.goTo(v.resolveNavigation(match.cfi) as { index: number })
+    markMatch(match.cfi)
+    await showOnPage(match.cfi)
+  }
+
+  /** A zoomed-in PDF page does not move by itself: bring the match into view. */
+  async function showOnPage(cfi: string) {
+    const v = view
+    if (!v?.isFixedLayout) return
+    const { index, anchor } = v.resolveNavigation(cfi) as unknown as { index: number; anchor: (doc: Document) => Range }
+    // The page's text arrives a moment after its picture.
+    for (let i = 0; i < 20; i++) {
+      const doc = v.renderer.getContents?.().find((c) => c.index === index)?.doc
+      const frame = doc?.defaultView?.frameElement?.getBoundingClientRect()
+      if (doc && frame && doc.querySelector('.textLayer span')) {
+        const r = anchor(doc).getBoundingClientRect()
+        const box = v.renderer.getBoundingClientRect()
+        const x = frame.left + r.left + r.width / 2
+        const y = frame.top + r.top + r.height / 2
+        if (x < box.left || x > box.right || y < box.top || y > box.bottom)
+          v.renderer.scrollBy({ left: x - box.left - box.width / 2, top: y - box.top - box.height / 2 })
+        return
+      }
+      await new Promise((done) => setTimeout(done, 100))
+    }
+  }
+
+  function stepMatch(by: 1 | -1) {
+    const n = matches.length
+    if (n) goToMatch(searchAt < 0 ? (by > 0 ? 0 : n - 1) : (searchAt + by + n) % n)
   }
 
   function openSearch() {
-    if (drawer === 'search') drawer = null
-    else drawer = 'search'
+    drawer = null
+    tocOpen = false
+    closeSettings()
+    hideControls()
+    searchOpen = true
+    tick().then(() => stage.querySelector<HTMLInputElement>('[role="search"] input')?.focus())
+  }
+
+  function closeSearch() {
+    searchToken++
+    searchOpen = false
+    listOpen = false
+    searching = false
+    searchQuery = ''
+    searchAt = -1
+    results = []
+    markMatch(null)
+    view?.clearSearch()
   }
 
   async function removeBookmark(cfi: string) {
@@ -538,16 +617,17 @@
   let hovering = false
   let hideTimer: ReturnType<typeof setTimeout> | undefined
 
-  // The progress line lives in an overlay that appears on a click in the middle
+  // The reading controls are an overlay that appears on a click in the middle
   // of the page or when the pointer nears the top or bottom edge, and hides
-  // itself after a few idle seconds.
+  // itself after a few idle seconds. The one a click brings up leaves out the
+  // page number and percent (until the progress line is dragged).
   const HIDE_AFTER_MS = isMobile ? 6000 : 3000 // touching takes longer than pointing
   /** As tall as the bar itself (38px row + border), so it only appears when the pointer is on the spot it will occupy. */
   const EDGE_BOTTOM = 40
   const EDGE_TOP = 46
 
   /** The bar came up because the pointer touched the edge (it goes as soon as the pointer leaves), not from a click (it idles away). */
-  let hoverShown = false
+  let hoverShown = $state(false)
   const HOVER_HIDE_MS = 150
 
   function armHide() {
@@ -908,6 +988,11 @@
 
   /** Left quarter: previous page. Right quarter: next page. Middle: show or hide controls. */
   function onZoneClick(x: number) {
+    // The list of matches closes like the panels; the search line itself stays.
+    if (listOpen) {
+      listOpen = false
+      return
+    }
     // A click on the page just closes an open note, toolbar or the settings panel.
     if (note || settingsOpen || toolbar || drawer || tocOpen) {
       tocOpen = false
@@ -951,6 +1036,78 @@
     }
     return [...found].sort((a, b) => a - b)
   })
+
+  // The page each chapter in the contents starts on. Where a chapter begins (which section, and how far into its text) is
+  // worked out once, when the contents are first opened; the page number follows from the current page count.
+  let tocPlaces = $state.raw<Map<string, { index: number; within: number }> | null>(null)
+
+  $effect(() => {
+    const v = view
+    if (tocOpen && toc && v && !untrack(() => tocPlaces)) placeToc(v).then((places) => (tocPlaces = places))
+  })
+
+  async function placeToc(v: FoliateView) {
+    const places = new Map<string, { index: number; within: number }>()
+    /** Per section: the share of its text before each element. */
+    const sections = new Map<number, { doc: Document; before: Map<Node, number> }>()
+    for (const href of flattenToc(v.book.toc)) {
+      try {
+        const to = (await v.resolveNavigation(href)) as { index?: number; anchor?: unknown } | undefined
+        if (typeof to?.index !== 'number') continue
+        let within = 0
+        const section = v.book.sections[to.index] as { createDocument?: () => Document | Promise<Document> }
+        if (!v.isFixedLayout && typeof to.anchor === 'function' && section.createDocument) {
+          let read = sections.get(to.index)
+          if (!read) {
+            const doc = await section.createDocument()
+            const before = new Map<Node, number>()
+            const walker = doc.createTreeWalker(doc.body ?? doc.documentElement, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT)
+            let length = 0
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+              if (node.nodeType === Node.TEXT_NODE) length += node.textContent!.length
+              else before.set(node, length)
+            }
+            for (const [node, at] of before) before.set(node, length ? at / length : 0)
+            sections.set(to.index, (read = { doc, before }))
+          }
+          const target = to.anchor(read.doc) as Node | Range | number | null
+          if (target && typeof target === 'object') {
+            const node = 'startContainer' in target ? target.startContainer : target
+            within = read.before.get(node) ?? read.before.get(node.parentNode!) ?? 0
+          }
+        }
+        places.set(href, { index: to.index, within })
+      } catch {
+        // an entry that leads nowhere gets no number
+      }
+    }
+    return places
+  }
+
+  const tocPages = $derived.by(() => {
+    const pages = new Map<string, number>()
+    const p = page
+    const v = view
+    if (!tocPlaces || !p || !v || p.total <= 0) return pages
+    const fractions = !v.isFixedLayout && v.renderer.scrolled ? v.getSectionFractions() : null
+    for (const [href, { index, within }] of tocPlaces) {
+      let at: number | null
+      if (v.isFixedLayout) at = index
+      else if (fractions) {
+        const from = fractions[index] ?? 0
+        at = Math.floor((from + within * ((fractions[index + 1] ?? 1) - from)) * p.total)
+      } else {
+        const start = screens?.startOf(index) ?? null
+        const count = screens?.countOf(index) ?? 0
+        at = start === null ? null : start + Math.min(count - 1, Math.floor(within * count))
+      }
+      if (at !== null) pages.set(href, Math.min(p.total, Math.max(1, at + 1)))
+    }
+    return pages
+  })
+
+  /** The title bar is up with the controls and panels, and while a search has not yet taken you to the page. */
+  const titleUp = $derived(controlsVisible || tocOpen || !!drawer || (searchOpen && (listOpen || searchAt < 0)))
 
   /** The page the line points at while dragging, in the same shape as `page`. */
   const previewPage = $derived.by((): PageInfo | null => {
@@ -1129,8 +1286,9 @@
 
   let textSteps = 0 // fractions of a step not yet applied to the font size
 
-  function zoomSteps(steps: number, at?: ZoomPoint) {
-    if (view?.isFixedLayout) return zoomPageSmoothly(steps, at ?? centre())
+  function zoomSteps(steps: number, at?: ZoomPoint, pinch?: number) {
+    // A pinch makes the page follow the fingers exactly, as in a browser.
+    if (view?.isFixedLayout) return zoomPage(pinch ? Math.log(pinch) / Math.log(ZOOM_STEP) : steps, at ?? centre(), !pinch)
     // Font sizes are whole pixels: gather fractions (a trackpad pinch) until they make one.
     textSteps += steps
     const whole = Math.trunc(textSteps)
@@ -1160,9 +1318,7 @@
         if (v.isFixedLayout) {
           cancelAnimationFrame(gliding)
           gliding = 0
-          preview = null
-          v.style.transform = ''
-          host.style.overflow = ''
+          zoomTo = null
           fitPage(v)
         } else {
           await zoomText(v, DEFAULT_FONT_SIZE - settings.fontSize, centre())
@@ -1211,17 +1367,9 @@
   }
 
 
-  // Fixed pages zoom in two phases. While the gesture goes on, the page is only
-  // scaled as a picture (a CSS transform around the pointer, which the GPU does
-  // without any layout) and glides towards the target, each frame covering part
-  // of the distance. Once the gesture has stopped and the glide has settled, the
-  // page is resized for real in one go (and pdf.js redraws it sharp), in the same
-  // frame the transform is removed, so nothing visibly jumps.
-  let preview: { base: number; k: number; target: number; at: ZoomPoint; idleAt: number; fit: number } | null = null
-  let gliding = 0
-  const GLIDE = 0.3 // share of the remaining distance covered per frame (~150 ms to settle)
-  const SETTLE_MS = 140 // quiet time after the last gesture event before the real resize
-
+  // Fixed pages zoom as in a browser: every frame of the gesture resizes the page for real, at once. pdf.js stretches
+  // what it has drawn (in CSS, so the GPU does it) and draws it sharp once the zooming pauses. Zooming out so shows the
+  // whole page straight away, never a shrunken picture of what was on screen with nothing around it.
   /** The scale the page is shown at (pdf.js records it on the page). */
   function shownZoom(v: FoliateView): number {
     if (pageZoom != null) return pageZoom
@@ -1245,43 +1393,35 @@
     return w && h ? shownZoom(v) * Math.min(area.width / w, area.height / h) : 0
   }
 
-  function zoomPageSmoothly(steps: number, at: ZoomPoint) {
+  // A pinch follows the fingers frame by frame; a wheel notch or a key (a big step at once) glides there in a few frames.
+  let zoomTo: { zoom: number; at: ZoomPoint; fit: number; glide: boolean } | null = null
+  let gliding = 0
+  const GLIDE = 0.4 // share of the remaining way covered per frame (~100 ms for a wheel notch)
+
+  function zoomPage(steps: number, at: ZoomPoint, smooth: boolean) {
     const v = view
     if (!v) return
-    // The point stays where the gesture started, so the picture and the real resize agree.
-    preview ??= { base: shownZoom(v), k: 1, target: 1, at, idleAt: 0, fit: fitZoom(v) }
-    const p = preview
-    // Smaller than fitting the page shows nothing more: a pinch may go a little past it, and springs back.
-    const least = p.fit ? p.fit * 0.75 : 0.3
-    p.target = Math.min(6, Math.max(least, p.base * p.target * ZOOM_STEP ** steps)) / p.base
-    p.idleAt = performance.now() + SETTLE_MS
+    const fit = zoomTo?.fit ?? fitZoom(v)
+    // Smaller than fitting the page shows nothing more.
+    const zoom = Math.min(6, Math.max(fit || 0.3, (zoomTo?.zoom ?? shownZoom(v)) * ZOOM_STEP ** steps))
+    zoomTo = { zoom, at, fit, glide: settings.animations && smooth }
     gliding ||= requestAnimationFrame(glide)
   }
 
   function glide() {
     gliding = 0
     const v = view
-    const p = preview
-    if (!v?.isFixedLayout || !p) return
-    const ratio = p.target / p.k
-    p.k = !settings.animations || Math.abs(ratio - 1) < 0.002 ? p.target : p.k * ratio ** GLIDE
-    const settled = p.k === p.target && performance.now() >= p.idleAt
-    if (settled && p.base * p.k < p.fit * 0.999) {
-      p.target = p.fit / p.base // zoomed out past the fit: glide back to it
-    } else if (settled) {
-      preview = null
-      host.style.overflow = ''
-      v.style.transform = ''
-      // Back at (or within a hair of) the fit: no zoom at all, so the page fits again when the window changes.
-      if (p.base * p.k <= p.fit * 1.02) fitPage(v)
-      else setPageZoom(v, p.base * p.k, p.at)
-      return
-    }
-    const box = host.getBoundingClientRect()
-    host.style.overflow = 'hidden' // the enlarged picture must not cover the controls
-    v.style.transformOrigin = `${p.at.x - box.left}px ${p.at.y - box.top}px`
-    v.style.transform = `scale(${p.k})`
-    gliding = requestAnimationFrame(glide)
+    const z = zoomTo
+    if (!v?.isFixedLayout || !z) return
+    const now = shownZoom(v)
+    const ratio = z.zoom / now
+    const zoom = !z.glide || Math.abs(ratio - 1) < 0.004 ? z.zoom : now * ratio ** GLIDE
+    // Back at the fit: no zoom at all, so the page fits again when the window changes.
+    if (z.fit && zoom <= z.fit * 1.001) {
+      if (pageZoom != null) fitPage(v)
+    } else setPageZoom(v, zoom, z.at)
+    if (zoom === z.zoom) zoomTo = null
+    else gliding = requestAnimationFrame(glide)
   }
 
   /** On-screen box of the page being shown. */
@@ -1365,14 +1505,16 @@
     v.addEventListener('create-overlay', (e) => {
       const { index } = (e as CustomEvent<{ index: number }>).detail
       for (const h of highlights) if (h.section === index) draw(h).catch(console.error)
+      if (marked) drawMark(marked)?.catch(console.error)
     })
     v.addEventListener('draw-annotation', (e) => {
       const { draw: paint, annotation } = (
         e as CustomEvent<{
           draw: (shape: unknown, options: object) => void
-          annotation: { color: string; style: HighlightStyle }
+          annotation: { color: string; style: HighlightStyle; current?: boolean }
         }>
       ).detail
+      if (annotation.current) return paint(Overlayer.highlight, { color: '#ffb020' })
       const color = colorValue(annotation.color)
       if (annotation.style === 'underline') paint(Overlayer.underline, { color, width: 2 })
       else paint(Overlayer.highlight, { color })
@@ -1427,12 +1569,13 @@
       doc.addEventListener('dragend', endDrag)
       doc.addEventListener('blur', endDrag)
       // A phone: no Copy/Share menu from Android over a selection, as the highlight bar (which has Copy) stands in for it.
-      // Fixed pages (PDF) have no bar, so they keep it.
+      // Fixed pages without text (comics) have no bar, so they keep it.
       doc.addEventListener('contextmenu', (ev) => {
-        if (!isMobile || v.isFixedLayout) return
+        if (!isMobile || (v.isFixedLayout && !hasTextLayer(doc))) return
         ev.preventDefault()
-        // In scroll layout the reader doesn't take the selection over (see onTouchSelection), so offer the bar here.
-        if (settings.layout === 'scroll') setTimeout(() => offerHighlight(doc, index), 0)
+        // In scroll layout and on PDF pages the reader doesn't take the selection over (see onTouchSelection), so
+        // offer the bar here.
+        if (settings.layout === 'scroll' || v.isFixedLayout) setTimeout(() => offerHighlight(doc, index), 0)
       })
       // Offer to highlight when a selection is finished with the mouse or the keyboard.
       doc.addEventListener('mouseup', (ev) => {
@@ -1444,9 +1587,14 @@
       doc.addEventListener('keyup', (ev) => {
         if (ev.shiftKey || ev.key.startsWith('Arrow')) offerHighlight(doc, index)
       })
+      let settled: ReturnType<typeof setTimeout> | undefined
       doc.addEventListener('selectionchange', () => {
         if (toolbar?.mode === 'new' && doc.getSelection()?.isCollapsed) closeToolbar()
         onTouchSelection(doc, index)
+        // A PDF page on a phone is selected with Android's own handles: offer the bar once they come to rest.
+        if (!isMobile || !v.isFixedLayout) return
+        clearTimeout(settled)
+        settled = setTimeout(() => offerHighlight(doc, index), 400)
       })
       // A tap (or click) that clears a selection only clears it: by the time of its click the selection is gone already.
       let selectedAtPress = false
@@ -1521,7 +1669,7 @@
     }
     if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'f') {
       e.preventDefault()
-      drawer = 'search'
+      openSearch()
       return
     }
     if ((e.ctrlKey || e.metaKey) && !e.altKey) {
@@ -1544,7 +1692,8 @@
       else if (toolbar) closeToolbar()
       else if (tocOpen) tocOpen = false
       else if (drawer) drawer = null
-      else if (searchQuery) clearSearch()
+      else if (listOpen) listOpen = false
+      else if (searchOpen) closeSearch()
       else if (fullscreen.on) exitFullscreen()
       else if (note) closeNote()
       else if (settingsOpen) closeSettings()
@@ -1584,7 +1733,8 @@
   }}
 />
 
-<TitleBar title={book.author ? `${book.author} - ${book.title}` : book.title} reveal={controlsVisible || tocOpen || !!drawer} overlay fullscreenButton={false} onleave={armHide}>
+<!-- The book's name is in the bar at the bottom. -->
+<TitleBar brand={false} reveal={titleUp} overlay fullscreenButton={false} onleave={armHide}>
   {#snippet leading()}
     <button class="ghost" onclick={onBack} title="Back to library (Esc)">
       <Icon name="back" />
@@ -1602,19 +1752,11 @@
     </button>
   {/snippet}
   {#snippet actions()}
-    {#if canGoBack || canGoForward}
-      <button class="ghost nav" disabled={!canGoBack} onclick={() => view?.history.back()} title="Go back (Alt+Left)" aria-label="Go back">
-        <Icon name="undo" />
-      </button>
-      <button class="ghost nav" disabled={!canGoForward} onclick={() => view?.history.forward()} title="Go forward (Alt+Right)" aria-label="Go forward">
-        <Icon name="redo" />
-      </button>
-    {/if}
     <button
       class="ghost nav"
-      class:on={drawer === 'search'}
-      aria-pressed={drawer === 'search'}
-      onclick={openSearch}
+      class:on={searchOpen}
+      aria-pressed={searchOpen}
+      onclick={() => (searchOpen ? closeSearch() : openSearch())}
       title="Search in book (Ctrl+F)"
       aria-label="Search"
     >
@@ -1691,6 +1833,7 @@
     <TocPanel
       {toc}
       current={tocHref}
+      pages={tocPages}
       onGo={(href) => {
         tocOpen = false
         view?.goTo(href) // recorded in the history, so Back returns here
@@ -1705,12 +1848,8 @@
       bookmarks={sortedBookmarks}
       highlights={sortedHighlights}
       {bookmarked}
-      query={searchQuery}
-      {searching}
-      {results}
       {renameCfi}
       {pageOf}
-      onQuery={onQuery}
       onRename={rename}
       onRenameShown={() => (renameCfi = null)}
       onTab={(t) => (drawer = t)}
@@ -1719,6 +1858,21 @@
       onJump={jumpTo}
       onDeleteBookmark={removeBookmark}
       onDeleteHighlight={removeHighlightAt}
+    />
+  {/if}
+  {#if searchOpen}
+    <SearchBar
+      query={searchQuery}
+      {results}
+      {searching}
+      at={searchAt}
+      {listOpen}
+      under={titleUp}
+      onSubmit={submitSearch}
+      onStep={stepMatch}
+      onPick={goToMatch}
+      onToggleList={() => (listOpen = !listOpen)}
+      onClose={closeSearch}
     />
   {/if}
   <div class="note" class:open={!!note} class:raised={controlsVisible} aria-hidden={!note} role="region" aria-label="Note">
@@ -1760,6 +1914,10 @@
           <Icon name="redo" size={16} />
         </button>
       </div>
+      <div class="about" title={book.author ? `${book.author} - ${book.title}` : book.title}>
+        <span class="book-title">{book.title}</span>
+        {#if book.author}<span class="book-author">{book.author}</span>{/if}
+      </div>
       </div>
       <div class="track-slot">
         <ProgressBar
@@ -1770,8 +1928,10 @@
         />
       </div>
       <div class="side right">
-      <span class="num">{formatPage(previewPage ?? page)}</span>
-      <span class="num pct">{formatPercent(previewPage ?? page)}</span>
+      {#if hoverShown || scrub !== null}
+        <span class="num">{formatPage(previewPage ?? page)}</span>
+        <span class="num pct">{formatPercent(previewPage ?? page)}</span>
+      {/if}
       <button
         class="aa"
         class:active={settingsOpen}
@@ -1906,6 +2066,10 @@
   .hist button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
   .hist button:disabled { opacity: 0.3; cursor: default; }
   .track-slot { min-width: 0; }
+  .about { flex: 1; display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+  .about span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .book-title { color: var(--fg); font-size: 0.82rem; }
+  .book-author { font-size: 0.72rem; }
   .labels .num { white-space: nowrap; font-variant-numeric: tabular-nums; }
   .aa {
     display: grid; place-items: center; width: 36px; height: 30px; padding: 0; margin-right: -6px;
@@ -1929,7 +2093,12 @@
   :global(html.mobile) .labels { display: flex; flex-wrap: wrap; height: auto; gap: 0 0.6rem; padding: 0.1rem 0 0.3rem; font-size: 0.95rem; }
   :global(html.mobile) .side { display: contents; }
   :global(html.mobile) .track-slot { order: -1; flex: 1 1 100%; }
-  :global(html.mobile) .hist { gap: 0.25rem; margin-right: auto; }
+  :global(html.mobile) .hist { gap: 0.25rem; margin-right: 0; }
+  /* Between the history buttons and the settings one. */
+  :global(html.mobile) .about { align-items: center; }
+  :global(html.mobile) .about span { max-width: 100%; }
+  :global(html.mobile) .book-title { font-size: 0.95rem; }
+  :global(html.mobile) .book-author { font-size: 0.8rem; }
   :global(html.mobile) .hist button, :global(html.mobile) .aa { width: 46px; height: 46px; margin: 0; }
   :global(html.mobile) .note.raised { bottom: 120px; }
 </style>

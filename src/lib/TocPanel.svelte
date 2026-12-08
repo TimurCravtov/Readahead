@@ -6,12 +6,15 @@
   let {
     toc,
     current,
+    pages,
     onGo,
     onClose,
   }: {
     toc: TocItem[] | null | undefined
     /** href of the chapter on screen. */
     current: string
+    /** The page each chapter starts on, by href. */
+    pages: Map<string, number>
     onGo: (href: string) => void
     onClose: () => void
   } = $props()
@@ -69,7 +72,8 @@
               style="padding-left: {0.7 + r.depth * 0.9}rem"
               onclick={() => onGo(r.href)}
             >
-              {r.label || 'Untitled'}
+              <span class="label">{r.label || 'Untitled'}</span>
+              {#if pages.has(r.href)}<span class="page">{pages.get(r.href)}</span>{/if}
             </button>
           </li>
         {/each}
@@ -107,14 +111,18 @@
 
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
   .item {
-    display: block; width: 100%; padding: 0.45rem 0.7rem; border: none; border-radius: 8px; text-align: left;
+    display: flex; align-items: baseline; gap: 0.75rem; width: 100%; padding: 0.45rem 0.7rem; border: none; border-radius: 8px; text-align: left;
     font-size: 0.85rem; line-height: 1.3; color: var(--fg);
   }
   .item:hover { background: color-mix(in srgb, var(--fg) 7%, transparent); color: var(--fg); }
   .item.current { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-weight: 600; }
+  .label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .page { flex-shrink: 0; color: var(--muted); font-size: 0.8em; font-weight: 400; font-variant-numeric: tabular-nums; }
+  .item.current .page { color: inherit; }
   .empty { margin: 2rem 1rem; text-align: center; color: var(--muted); font-size: 0.85rem; line-height: 1.5; }
 
-  :global(html.mobile) .panel { width: min(92%, 440px); top: 52px; }
+  /* Two thirds of a phone, as the notes panel: the page left beside it is where a tap closes it. */
+  :global(html.mobile) .panel { width: min(max(67%, 260px), 440px); top: 52px; }
   :global(html.mobile) .title { font-size: 1.05rem; }
   :global(html.mobile) .close { width: 44px; height: 44px; }
   :global(html.mobile) .field { height: 46px; }

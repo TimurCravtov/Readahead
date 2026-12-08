@@ -33,3 +33,6 @@ src-tauri/gen/schemas
 
 # Built installers and APKs
 /release/
+
+# Notes for Claude Code about this machine
+CLAUDE.local.md

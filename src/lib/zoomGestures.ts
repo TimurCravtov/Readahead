@@ -5,6 +5,9 @@
  * fractions of a step), so a page can follow the gesture exactly; the caller
  * decides what a step means and rounds where it has to (font sizes are whole).
  * Whatever arrives within one frame is reported together.
+ *
+ * A pinch (on a trackpad or a touch screen) also reports how much the fingers spread, so a page can follow them
+ * exactly, as browsers do.
  */
 
 const WHEEL_STEP = 30 // wheel delta per step (a mouse notch is 100, so about 3 steps)
@@ -22,21 +25,30 @@ export interface ZoomPoint {
  */
 export function attachZoom(
   target: Window | Document,
-  onSteps: (steps: number, at: ZoomPoint) => void,
+  onSteps: (steps: number, at: ZoomPoint, pinch?: number) => void,
   toWindow: (x: number, y: number) => ZoomPoint = (x, y) => ({ x, y }),
   /** For a page whose CSS already turns off the browser's pinch (`touch-action`): touch moves never wait on this. */
   { passive = false } = {},
 ): () => void {
   let pending = 0
+  let spread = 1 // how much the fingers spread since the last report (1: no pinch)
+  let pinched = false
   let at: ZoomPoint = { x: 0, y: 0 }
   let frame = 0
-  const push = (n: number) => {
+  const push = (n: number, pinch?: number) => {
     pending += n
+    if (pinch) {
+      spread *= pinch
+      pinched = true
+    }
     frame ||= requestAnimationFrame(() => {
       const n = pending
+      const pinch = pinched ? spread : undefined
       pending = 0
+      spread = 1
+      pinched = false
       frame = 0
-      if (n) onSteps(n, at)
+      if (n) onSteps(n, at, pinch)
     })
   }
 
@@ -46,22 +58,25 @@ export function attachZoom(
     w.preventDefault() // otherwise the webview zooms the whole page
     at = toWindow(w.clientX, w.clientY)
     const px = w.deltaMode === 1 ? w.deltaY * 33 : w.deltaMode === 2 ? w.deltaY * 400 : w.deltaY
-    push(-px / WHEEL_STEP) // wheel up zooms in
+    // A trackpad pinch comes as Ctrl + wheel in fractions (a wheel notch is whole): browsers turn the fingers' spread s
+    // into deltaY = -100·ln(s).
+    const pinch = w.deltaMode === 0 && !Number.isInteger(w.deltaY) ? Math.exp(-w.deltaY / 100) : undefined
+    push(-px / WHEEL_STEP, pinch) // wheel up zooms in
   }
 
   let last = 0 // finger distance at the last move; 0 when not pinching
-  const spread = (t: TouchList) => Math.hypot(t[0]!.clientX - t[1]!.clientX, t[0]!.clientY - t[1]!.clientY)
+  const distance = (t: TouchList) => Math.hypot(t[0]!.clientX - t[1]!.clientX, t[0]!.clientY - t[1]!.clientY)
   const touchStart = (e: Event) => {
     const t = (e as TouchEvent).touches
-    last = t.length === 2 ? spread(t) : 0
+    last = t.length === 2 ? distance(t) : 0
   }
   const touchMove = (e: Event) => {
     const t = (e as TouchEvent).touches
     if (t.length !== 2 || !last) return
     if (!passive) e.preventDefault() // no native pinch-zoom of the page
     at = toWindow((t[0]!.clientX + t[1]!.clientX) / 2, (t[0]!.clientY + t[1]!.clientY) / 2)
-    const d = spread(t)
-    if (d > 0) push(Math.log(d / last) / Math.log(PINCH_STEP))
+    const d = distance(t)
+    if (d > 0) push(Math.log(d / last) / Math.log(PINCH_STEP), d / last)
     last = d
   }
   const touchEnd = () => (last = 0)

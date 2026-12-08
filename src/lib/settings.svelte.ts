@@ -64,6 +64,7 @@ export const HIGHLIGHT_PALETTES: { name: string; colors: string[] }[] = [
   { name: 'Vivid', colors: ['#ffd400', '#00c853', '#0091ff', '#ff2d75', '#9c3dff'] },
   { name: 'Earth', colors: ['#d9a441', '#8a9a5b', '#5f8a8b', '#c1666b', '#8d6a9f'] },
   { name: 'Ocean', colors: ['#7fd1c1', '#3fb0ac', '#4a95ee', '#5b6ee1', '#8f7ee7'] },
+  { name: 'Sunset', colors: ['#ffc94d', '#ff9457', '#f2646b', '#d9569c', '#8e6cd0'] },
 ]
 
 export const DEFAULT_FONT_SIZE = 18
@@ -203,14 +204,16 @@ export const FONTS: { id: FontName; label: string; stack: string | null; bundled
 
 export const LAYOUTS: { id: LayoutName; label: string }[] = [
   { id: 'scroll', label: 'Scroll' },
-  { id: 'single', label: '1 column' },
-  { id: 'double', label: '2 columns' },
+  // A phone has no room for two columns, so there is only one kind of page there.
+  ...(isMobile
+    ? [{ id: 'single' as const, label: 'Pages' }]
+    : [{ id: 'single' as const, label: '1 column' }, { id: 'double' as const, label: '2 columns' }]),
 ]
 
 const KEY = 'readahead.settings'
 const MAX_CSS = 50_000
 
-const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].colors], theme: 'system', lightTheme: 'light', darkTheme: 'dark', customTheme: null, bookCss: '', appCss: '', font: 'book', fontSize: DEFAULT_FONT_SIZE, layout: 'double',
+const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].colors], theme: 'system', lightTheme: 'light', darkTheme: 'dark', customTheme: null, bookCss: '', appCss: '', font: 'book', fontSize: DEFAULT_FONT_SIZE, layout: isMobile ? 'single' : 'double',
   margins: isMobile ? MARGIN_MIN : MARGIN_DEFAULT,
   marginsChosen: false,
   lineHeight: null,

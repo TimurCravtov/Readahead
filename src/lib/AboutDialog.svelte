@@ -40,12 +40,12 @@
 <div class="backdrop" use:toBody onclick={onClose}>
   <div class="dialog" role="dialog" tabindex="-1" aria-modal="true" aria-label="About Readahead" onclick={(e) => e.stopPropagation()}>
     {#if showLog}
-      <h2 class="log-title">What's new</h2>
+      <header>
+        <button class="icon" onclick={() => (showLog = false)} aria-label="Back" title="Back"><Icon name="back" /></button>
+        <h2>What's new</h2>
+        <button class="icon" bind:this={closeButton} onclick={onClose} aria-label="Close" title="Close (Esc)"><Icon name="close" size={18} /></button>
+      </header>
       <div class="log"><ReleaseNotesList releases={changelog} /></div>
-      <div class="buttons">
-        <button onclick={() => (showLog = false)}>Back</button>
-        <button bind:this={closeButton} onclick={onClose}>Close</button>
-      </div>
     {:else}
       <img src={logo} alt="" />
       <h2>Readahead</h2>
@@ -94,7 +94,14 @@
   .repo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .links { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; max-width: 100%; }
   button.repo { background: none; }
-  .log-title { margin: 0 0 0.8rem; align-self: flex-start; }
+  /* What's new: back and close at opposite corners, the name between them. */
+  header { display: flex; align-items: center; align-self: stretch; gap: 0.5rem; margin: -0.6rem -0.5rem 0.6rem; }
+  header h2 { flex: 1; margin: 0; font-size: 1.1rem; }
+  .icon, :global(html.mobile) .icon {
+    display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; min-height: 0; padding: 0;
+    border: none; border-radius: 50%; background: transparent; color: var(--fg);
+  }
+  .icon:hover { background: color-mix(in srgb, var(--fg) 9%, transparent); color: var(--fg); }
   .log { align-self: stretch; min-height: 0; overflow-y: auto; margin-right: -0.6rem; padding-right: 0.6rem; }
   .repo:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
   .buttons { display: flex; justify-content: center; margin-top: 1.1rem; }

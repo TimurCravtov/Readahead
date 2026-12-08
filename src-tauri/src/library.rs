@@ -523,6 +523,19 @@ fn body_bytes(body: &InvokeBody) -> Result<Cow<'_, [u8]>, String> {
     }
 }
 
+impl Library {
+    /// Keep a picture as a book's cover; returns where it is.
+    pub fn set_cover(&self, id: &str, ext: &str, bytes: &[u8]) -> Result<String, String> {
+        let name = format!("{id}.{ext}");
+        let path = self.root.join("covers").join(&name);
+        fs::write(&path, bytes).map_err(err)?;
+        let db = self.db.lock().map_err(err)?;
+        db.execute("UPDATE books SET cover = ?2 WHERE id = ?1", params![id, name])
+            .map_err(err)?;
+        Ok(path.to_string_lossy().into_owned())
+    }
+}
+
 #[tauri::command]
 pub async fn save_cover(lib: State<'_, Library>, request: Request<'_>) -> Result<String, String> {
     let bytes = body_bytes(request.body())?;
@@ -541,13 +554,7 @@ pub async fn save_cover(lib: State<'_, Library>, request: Request<'_>) -> Result
         Some("image/svg+xml") => "svg",
         _ => "jpg",
     };
-    let name = format!("{id}.{ext}");
-    let path = lib.root.join("covers").join(&name);
-    fs::write(&path, bytes).map_err(err)?;
-    let db = lib.db.lock().map_err(err)?;
-    db.execute("UPDATE books SET cover = ?2 WHERE id = ?1", params![id, name])
-        .map_err(err)?;
-    Ok(path.to_string_lossy().into_owned())
+    lib.set_cover(&id, ext, &bytes)
 }
 
 #[tauri::command]

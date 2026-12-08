@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Readahead Dev",
+  "identifier": "dev.readahead.app.dev",
+  "app": {
+    "windows": [
+      { "title": "Readahead Dev", "width": 1000, "height": 750, "minWidth": 480, "minHeight": 400, "decorations": false, "shadow": true, "zoomHotkeysEnabled": true }
+    ]
+  },
+  "bundle": {
+    "icon": ["icons/dev/32x32.png", "icons/dev/128x128.png", "icons/dev/128x128@2x.png", "icons/dev/icon.png", "icons/dev/icon.ico"]
+  }
+}

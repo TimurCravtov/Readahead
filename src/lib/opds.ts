@@ -15,6 +15,8 @@ export interface CatalogBook {
   author: string
   summary: string
   image: string
+  /** The same picture at full size, where the catalog has one: kept as the cover of a book whose file has none. */
+  cover: string
   /** The best file this app can read, or null when there is none to be had. */
   file: { url: string; format: string } | null
 }
@@ -86,6 +88,7 @@ function toBook(p: Raw, base: string): CatalogBook {
     author: list(p.metadata?.author).map((a) => oneLine(typeof a === 'string' ? a : a?.name)).filter(Boolean).join(', '),
     summary: plainText(content?.value ?? text(p.metadata?.description)),
     image: resolve(image?.href, base),
+    cover: resolve((images.find((l) => !rels(l).some((r) => r.includes('thumbnail'))) ?? image)?.href, base),
     file: files[0] ?? null,
   }
 }
@@ -208,6 +211,15 @@ export async function prepareSearch(search: NonNullable<Feed['search']>): Promis
       return resolve(filled, search.base)
     },
   }
+}
+
+/** Save the catalog's picture of a book as its cover. */
+export async function saveCatalogCover(id: string, url: string): Promise<void> {
+  if (!url) return
+  if (!url.startsWith('data:')) return invoke('opds_cover', { id, url })
+  // Some catalogs put the picture in the feed itself.
+  const picture = await (await fetch(url)).blob()
+  await invoke('save_cover', await picture.arrayBuffer(), { headers: { 'x-book-id': id, 'content-type': picture.type } })
 }
 
 export const downloadBook = (file: NonNullable<CatalogBook['file']>, title: string) =>

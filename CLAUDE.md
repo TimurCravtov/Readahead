@@ -12,3 +12,11 @@ Do not commit unless asked. When asked, use conventional commits and do not appe
 3. On a CI failure, fix it on the release branch, commit, and run `npm run release` again from that branch. On a Release workflow failure, fix it, re-run it, and finish with `npm run release -- --check vX.Y.Z`.
 
 Setup, secrets and details are in `docs/updates.md`. Report the release link, and say plainly what was not verified.
+
+
+## Running the app
+
+How to run the dev and release versions on this machine, and which must not be touched, is in `CLAUDE.local.md`
+(git-ignored, one per machine):
+
+@CLAUDE.local.md
