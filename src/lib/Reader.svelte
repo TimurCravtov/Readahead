@@ -541,7 +541,7 @@
   // The reading controls are an overlay that appears on a click in the middle
   // of the page or when the pointer nears the top or bottom edge, and hides
   // itself after a few idle seconds. The one a click brings up leaves out the
-  // page number (until the progress line is dragged).
+  // page number and percent (until the progress line is dragged).
   const HIDE_AFTER_MS = isMobile ? 6000 : 3000 // touching takes longer than pointing
   /** As tall as the bar itself (38px row + border), so it only appears when the pointer is on the spot it will occupy. */
   const EDGE_BOTTOM = 40
@@ -1754,8 +1754,10 @@
         />
       </div>
       <div class="side right">
-      {#if hoverShown || scrub !== null}<span class="num">{formatPage(previewPage ?? page)}</span>{/if}
-      <span class="num pct">{formatPercent(previewPage ?? page)}</span>
+      {#if hoverShown || scrub !== null}
+        <span class="num">{formatPage(previewPage ?? page)}</span>
+        <span class="num pct">{formatPercent(previewPage ?? page)}</span>
+      {/if}
       <button
         class="aa"
         class:active={settingsOpen}
