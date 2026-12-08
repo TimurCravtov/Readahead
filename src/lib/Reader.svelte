@@ -538,16 +538,17 @@
   let hovering = false
   let hideTimer: ReturnType<typeof setTimeout> | undefined
 
-  // The progress line lives in an overlay that appears on a click in the middle
+  // The reading controls are an overlay that appears on a click in the middle
   // of the page or when the pointer nears the top or bottom edge, and hides
-  // itself after a few idle seconds.
+  // itself after a few idle seconds. The progress line is only in the one the
+  // pointer brings up: a click in the middle leaves it out.
   const HIDE_AFTER_MS = isMobile ? 6000 : 3000 // touching takes longer than pointing
   /** As tall as the bar itself (38px row + border), so it only appears when the pointer is on the spot it will occupy. */
   const EDGE_BOTTOM = 40
   const EDGE_TOP = 46
 
   /** The bar came up because the pointer touched the edge (it goes as soon as the pointer leaves), not from a click (it idles away). */
-  let hoverShown = false
+  let hoverShown = $state(false)
   const HOVER_HIDE_MS = 150
 
   function armHide() {
@@ -1745,12 +1746,14 @@
       </div>
       </div>
       <div class="track-slot">
-        <ProgressBar
-          value={position}
-          {ticks}
-          onScrub={(v) => (scrub = v)}
-          onSeek={seek}
-        />
+        {#if hoverShown}
+          <ProgressBar
+            value={position}
+            {ticks}
+            onScrub={(v) => (scrub = v)}
+            onSeek={seek}
+          />
+        {/if}
       </div>
       <div class="side right">
       <span class="num">{formatPage(previewPage ?? page)}</span>
@@ -1914,5 +1917,5 @@
   :global(html.mobile) .track-slot { order: -1; flex: 1 1 100%; }
   :global(html.mobile) .hist { gap: 0.25rem; margin-right: auto; }
   :global(html.mobile) .hist button, :global(html.mobile) .aa { width: 46px; height: 46px; margin: 0; }
-  :global(html.mobile) .note.raised { bottom: 120px; }
+  :global(html.mobile) .note.raised { bottom: 60px; }
 </style>
