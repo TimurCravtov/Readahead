@@ -29,9 +29,10 @@
     actions?: Snippet
     /** Fills the space between `leading` and `actions` instead of the title (phones and native title bars). */
     middle?: Snippet
-    /** In full screen: show the bar now (the reader's controls are up), whether or not the pointer is at the top. */
+    /** With `overlay`: show the bar now (the reader's controls are up). */
     reveal?: boolean
-    /** Keep the bar off the page until `reveal` (a phone's reader: the bar comes up with the other controls on a tap in the middle). */
+    /** Keep the bar off the page until `reveal` (the reader: it comes up with the other controls). The library's bar
+     *  always shows, in full screen too. */
     overlay?: boolean
     /** The pointer left the bar. */
     onleave?: () => void
@@ -54,10 +55,8 @@
   })
 </script>
 
-<!-- Full screen hides the bar; it slides back in when the pointer touches the top edge, or when `reveal` is set. -->
-{#if fullscreen.on && !overlay}<div class="edge"></div>{/if}
 <!-- svelte-ignore a11y_no_static_element_interactions (the handler only reports the pointer leaving) -->
-<div class="shell" class:fs={fullscreen.on && !overlay} class:overlay class:reveal onpointerleave={onleave}>
+<div class="shell" class:overlay class:reveal onpointerleave={onleave}>
 {#if custom}
   <div class="titlebar" class:maximized class:divider data-tauri-drag-region>
     {#if leading}<div class="leading">{@render leading()}</div>{/if}
@@ -105,10 +104,6 @@
 
 <style>
   .shell { flex-shrink: 0; }
-  .shell.fs {
-    position: fixed; top: 0; left: 0; right: 0; z-index: 60; background: var(--bg);
-    transform: translateY(-100%); transition: transform 160ms ease;
-  }
   /* On a phone the bar is only up while `reveal` is set: no hover or focus rules, since a touch leaves both stuck. */
   .shell.overlay {
     position: fixed; top: 0; left: 0; right: 0; z-index: 60; background: var(--bg);
@@ -118,8 +113,6 @@
   .shell.overlay.reveal { transform: none; box-shadow: 0 6px 20px rgb(0 0 0 / 0.12); }
   /* With a mouse, resting on the bar keeps it up. */
   @media (hover: hover) { .shell.overlay:hover { transform: none; box-shadow: 0 6px 20px rgb(0 0 0 / 0.12); } }
-  .edge { position: fixed; top: 0; left: 0; right: 0; height: 6px; z-index: 61; }
-  .edge:hover + .shell.fs, .shell.fs:hover, .shell.fs:focus-within, .shell.fs.reveal { transform: none; }
   :global(.ghost.nav) { width: 36px; padding: 0; justify-content: center; }
   .titlebar,
   .toolbar {

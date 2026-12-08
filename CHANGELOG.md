@@ -14,6 +14,10 @@ each with a list.
 - Write your own notes on highlights: select text (or tap a highlight) and press the pencil. They show in your notes,
   can be searched, and sync with your highlights.
 
+### Fixed
+
+- The library keeps its title bar in full screen.
+
 ## 0.6.0 — 2026-12-08
 
 ### New
