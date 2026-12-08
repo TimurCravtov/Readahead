@@ -1656,14 +1656,6 @@
     </button>
   {/snippet}
   {#snippet actions()}
-    {#if canGoBack || canGoForward}
-      <button class="ghost nav" disabled={!canGoBack} onclick={() => view?.history.back()} title="Go back (Alt+Left)" aria-label="Go back">
-        <Icon name="undo" />
-      </button>
-      <button class="ghost nav" disabled={!canGoForward} onclick={() => view?.history.forward()} title="Go forward (Alt+Right)" aria-label="Go forward">
-        <Icon name="redo" />
-      </button>
-    {/if}
     <button
       class="ghost nav"
       class:on={drawer === 'search'}
