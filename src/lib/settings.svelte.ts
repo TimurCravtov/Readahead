@@ -203,14 +203,16 @@ export const FONTS: { id: FontName; label: string; stack: string | null; bundled
 
 export const LAYOUTS: { id: LayoutName; label: string }[] = [
   { id: 'scroll', label: 'Scroll' },
-  { id: 'single', label: '1 column' },
-  { id: 'double', label: '2 columns' },
+  // A phone has no room for two columns, so there is only one kind of page there.
+  ...(isMobile
+    ? [{ id: 'single' as const, label: 'Pages' }]
+    : [{ id: 'single' as const, label: '1 column' }, { id: 'double' as const, label: '2 columns' }]),
 ]
 
 const KEY = 'readahead.settings'
 const MAX_CSS = 50_000
 
-const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].colors], theme: 'system', lightTheme: 'light', darkTheme: 'dark', customTheme: null, bookCss: '', appCss: '', font: 'book', fontSize: DEFAULT_FONT_SIZE, layout: 'double',
+const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].colors], theme: 'system', lightTheme: 'light', darkTheme: 'dark', customTheme: null, bookCss: '', appCss: '', font: 'book', fontSize: DEFAULT_FONT_SIZE, layout: isMobile ? 'single' : 'double',
   margins: isMobile ? MARGIN_MIN : MARGIN_DEFAULT,
   marginsChosen: false,
   lineHeight: null,

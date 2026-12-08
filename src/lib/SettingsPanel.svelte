@@ -548,7 +548,7 @@
   .align:hover { color: var(--accent); }
   .align.active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 
-  .layouts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; }
+  .layouts { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.4rem; }
   .layout {
     display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.55rem 0.2rem;
     border-radius: 10px; font-size: 0.75rem; background: color-mix(in srgb, var(--fg) 5%, transparent);
