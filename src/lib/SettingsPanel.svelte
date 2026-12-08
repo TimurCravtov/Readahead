@@ -316,6 +316,21 @@
       </div>
     </section>
 
+    {#if isMobile}
+      <section>
+        <h3>Buttons</h3>
+        <label class="switch">
+          <span>Turn pages with the volume buttons</span>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={settings.volumeKeys}
+            onchange={(e) => updateSettings({ volumeKeys: e.currentTarget.checked })}
+          />
+        </label>
+      </section>
+    {/if}
+
     <section>
       <h3>Page turn animation</h3>
       {#if !settings.animations}<p class="note">All animations are off, under More.</p>{/if}

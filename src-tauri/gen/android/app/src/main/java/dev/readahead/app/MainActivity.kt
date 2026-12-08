@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
+import android.view.KeyEvent
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
@@ -16,6 +17,9 @@ import org.json.JSONArray
 
 class MainActivity : TauriActivity() {
   private var page: WebView? = null
+
+  /** The reader wants the volume buttons for turning pages (set by the page, see `Keys`). */
+  @Volatile var volumeTurnsPages = false
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
@@ -35,12 +39,36 @@ class MainActivity : TauriActivity() {
     webView.addJavascriptInterface(Files(this), "ReadaheadFiles")
     webView.addJavascriptInterface(Share(this), "ReadaheadShare")
     webView.addJavascriptInterface(Reminders(this), "ReadaheadReminder")
+    webView.addJavascriptInterface(Keys(this), "ReadaheadKeys")
+  }
+
+  /** Volume down is the next page, volume up the one before. Both halves of the press are taken, so no volume bar. */
+  override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    val step = when (event.keyCode) {
+      KeyEvent.KEYCODE_VOLUME_DOWN -> 1
+      KeyEvent.KEYCODE_VOLUME_UP -> -1
+      else -> 0
+    }
+    if (step == 0 || !volumeTurnsPages) return super.dispatchKeyEvent(event)
+    // One page a press: holding the button does not run through the book.
+    if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+      page?.evaluateJavascript("window.dispatchEvent(new CustomEvent('readahead-volume', { detail: $step }))", null)
+    }
+    return true
   }
 
   override fun onResume() {
     super.onResume()
     // Back in front (Google's page sends the browser here when it is done): the sign-in service is not needed now.
     SignInService.stop(this)
+  }
+}
+
+/** Hardware buttons the page may borrow. */
+class Keys(private val activity: MainActivity) {
+  @JavascriptInterface
+  fun volumeTurnsPages(on: Boolean) {
+    activity.volumeTurnsPages = on
   }
 }
 

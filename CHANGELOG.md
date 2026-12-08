@@ -13,6 +13,7 @@ each with a list.
 
 - Write your own notes on highlights: select text (or tap a highlight) and press the pencil. They show in your notes,
   can be searched, and sync with your highlights.
+- On phones, the volume buttons can turn pages (switch it on under Settings, Layout).
 
 ### Improved
 

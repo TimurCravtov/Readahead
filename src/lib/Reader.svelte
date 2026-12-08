@@ -1269,7 +1269,7 @@
   }
 
   /** Push the theme, font and layout settings into the open book. */
-  function applySettings(s: Omit<ReaderSettings, 'lightTheme' | 'darkTheme' | 'highlightStyle' | 'fullscreenInfo' | 'showContinue' | 'marginsChosen' | 'customTheme' | 'appCss' | 'highlightColors'>) {
+  function applySettings(s: Omit<ReaderSettings, 'lightTheme' | 'darkTheme' | 'highlightStyle' | 'fullscreenInfo' | 'showContinue' | 'marginsChosen' | 'customTheme' | 'appCss' | 'highlightColors' | 'volumeKeys'>) {
     const r = view?.renderer
     if (!view || !r) return
     r.setStyles?.(bookCSS(s))
@@ -1711,6 +1711,18 @@
     }
     highlights = [...highlights]
   }
+
+  // The phone's volume buttons, when wanted, turn pages; with a panel or the search open they set the volume again.
+  const volumeKeys = (window as unknown as { ReadaheadKeys?: { volumeTurnsPages(on: boolean): void } }).ReadaheadKeys
+  $effect(() => {
+    volumeKeys?.volumeTurnsPages(settings.volumeKeys && !settingsOpen && !tocOpen && !drawer && !searchOpen && !noting)
+    return () => volumeKeys?.volumeTurnsPages(false)
+  })
+  const onVolume = (e: Event) => void ((e as CustomEvent<number>).detail > 0 ? view?.next() : view?.prev())
+  onMount(() => {
+    window.addEventListener('readahead-volume', onVolume)
+    return () => window.removeEventListener('readahead-volume', onVolume)
+  })
 
   function onKey(e: KeyboardEvent) {
     // Alt+Left / Alt+Right: back and forward through where you have jumped from.

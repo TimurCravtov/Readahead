@@ -54,6 +54,8 @@ export interface ReaderSettings {
   pageTurn: PageTurnName
   /** Off: nothing in the app moves or fades (page turns included). */
   animations: boolean
+  /** Phones: the volume buttons turn pages while reading. */
+  volumeKeys: boolean
 }
 
 export const FONT_SIZE_MIN = 12
@@ -224,6 +226,7 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   fullscreenInfo: true,
   showContinue: true,
   pageTurn: 'normal',
+  volumeKeys: false,
   // A system set to reduce motion starts with them off.
   animations: !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
 }
@@ -252,6 +255,7 @@ function load(): ReaderSettings {
     if (typeof saved.fullscreenInfo === 'boolean') s.fullscreenInfo = saved.fullscreenInfo
     if (typeof saved.showContinue === 'boolean') s.showContinue = saved.showContinue
     if (typeof saved.animations === 'boolean') s.animations = saved.animations
+    if (typeof saved.volumeKeys === 'boolean') s.volumeKeys = saved.volumeKeys
     if (PAGE_TURNS.some((p) => p.id === saved.pageTurn)) s.pageTurn = saved.pageTurn!
     s.lineHeight = clampOrNull(saved.lineHeight, LINE_HEIGHT)
     s.paragraphSpacing = clampOrNull(saved.paragraphSpacing, PARAGRAPH_SPACING)
