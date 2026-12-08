@@ -201,9 +201,11 @@ export class FixedLayout extends HTMLElement {
         this.scrollTo(0, 0)
         return true
     }
-    // Pages that draw themselves (PDF) are empty when loaded: wait for their first picture, but not forever.
+    // Pages that draw themselves (PDF) are empty when loaded: wait for their first picture, but not forever. Only for
+    // the pages that will be seen: a phone held upright shows one page of the spread, and the other must not hold it up.
     async #drawn(turn) {
-        const frames = [this.#left, this.#center, this.#right].filter(frame => frame?.onZoom)
+        const frames = [this.#left, this.#center, this.#right]
+            .filter(frame => frame?.onZoom && frame.element.style.display !== 'none')
         const until = performance.now() + 2000
         while (turn === this.#turn && performance.now() < until
             && !frames.every(frame => frame.iframe.contentDocument?.querySelector('#canvas canvas')))
