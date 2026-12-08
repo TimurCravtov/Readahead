@@ -111,12 +111,14 @@
     return { left: at.x, right: at.x, top: line.top + dy, bottom: line.bottom + dy }
   }
 
+  const hasTextLayer = (doc: Document) => !!doc.querySelector('.textLayer')
+
   /** Called after a mouse or keyboard selection finishes. */
   function offerHighlight(doc: Document, index: number, at?: { x: number; y: number }) {
     const v = view
     const sel = doc.getSelection()
-    // Fixed pages (PDF, comics) have no flowing text to anchor a highlight to.
-    if (!v || v.isFixedLayout || !sel || sel.isCollapsed || sel.rangeCount === 0) return
+    // Of the fixed pages only PDF's have a text layer to anchor a highlight to.
+    if (!v || (v.isFixedLayout && !hasTextLayer(doc)) || !sel || sel.isCollapsed || sel.rangeCount === 0) return
     const text = sel.toString().trim()
     const range = sel.getRangeAt(0)
     const anchor = anchorOf(doc, range, at)
@@ -1537,12 +1539,13 @@
       doc.addEventListener('dragend', endDrag)
       doc.addEventListener('blur', endDrag)
       // A phone: no Copy/Share menu from Android over a selection, as the highlight bar (which has Copy) stands in for it.
-      // Fixed pages (PDF) have no bar, so they keep it.
+      // Fixed pages without text (comics) have no bar, so they keep it.
       doc.addEventListener('contextmenu', (ev) => {
-        if (!isMobile || v.isFixedLayout) return
+        if (!isMobile || (v.isFixedLayout && !hasTextLayer(doc))) return
         ev.preventDefault()
-        // In scroll layout the reader doesn't take the selection over (see onTouchSelection), so offer the bar here.
-        if (settings.layout === 'scroll') setTimeout(() => offerHighlight(doc, index), 0)
+        // In scroll layout and on PDF pages the reader doesn't take the selection over (see onTouchSelection), so
+        // offer the bar here.
+        if (settings.layout === 'scroll' || v.isFixedLayout) setTimeout(() => offerHighlight(doc, index), 0)
       })
       // Offer to highlight when a selection is finished with the mouse or the keyboard.
       doc.addEventListener('mouseup', (ev) => {
@@ -1554,9 +1557,14 @@
       doc.addEventListener('keyup', (ev) => {
         if (ev.shiftKey || ev.key.startsWith('Arrow')) offerHighlight(doc, index)
       })
+      let settled: ReturnType<typeof setTimeout> | undefined
       doc.addEventListener('selectionchange', () => {
         if (toolbar?.mode === 'new' && doc.getSelection()?.isCollapsed) closeToolbar()
         onTouchSelection(doc, index)
+        // A PDF page on a phone is selected with Android's own handles: offer the bar once they come to rest.
+        if (!isMobile || !v.isFixedLayout) return
+        clearTimeout(settled)
+        settled = setTimeout(() => offerHighlight(doc, index), 400)
       })
       // A tap (or click) that clears a selection only clears it: by the time of its click the selection is gone already.
       let selectedAtPress = false

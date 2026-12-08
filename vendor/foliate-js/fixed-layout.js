@@ -98,6 +98,17 @@ export class FixedLayout extends HTMLElement {
             iframe.addEventListener('load', () => {
                 const doc = iframe.contentDocument
                 this.dispatchEvent(new CustomEvent('load', { detail: { doc, index } }))
+                // Readahead patch: a page with a text layer (PDF) takes highlights. It says when the text is in
+                // place, and again after each zoom, when what is drawn over it has to be measured anew.
+                element.sectionIndex = index
+                doc.addEventListener('readahead:text', () => {
+                    if (element.overlayer) return element.overlayer.redraw()
+                    const attach = overlayer => {
+                        doc.body.append(overlayer.element)
+                        element.overlayer = overlayer
+                    }
+                    this.dispatchEvent(new CustomEvent('create-overlayer', { detail: { doc, index, attach } }))
+                })
                 const { width, height } = getViewport(doc, this.defaultViewport)
                 resolve({
                     element, iframe,
@@ -340,7 +351,8 @@ export class FixedLayout extends HTMLElement {
         // Readahead patch: not the pages being replaced
         return Array.from(this.#root.children).filter(element => !('leaving' in element.dataset)).map(element => ({
             doc: element.querySelector('iframe').contentDocument,
-            // TODO: index, overlayer
+            index: element.sectionIndex,
+            overlayer: element.overlayer,
         }))
     }
     destroy() {

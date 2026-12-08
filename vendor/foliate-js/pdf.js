@@ -143,6 +143,7 @@ const render = (page, doc, zoom, pictures) => {
     root.style.transform = `scale(${1 / devicePixelRatio})`
     root.style.transformOrigin = 'top left'
     root.style.setProperty('--scale-factor', zoom * devicePixelRatio)
+    root.style.setProperty('--dpr', devicePixelRatio)
     // While zooming, the text and links are left out: laying them out again on every frame is what slowed it down.
     if (!first) root.classList.add('zooming')
 
@@ -177,7 +178,10 @@ const draw = async (page, doc, zoom, state, token, pictures) => {
         state.layers = true
         // The layers size themselves from --scale-factor in CSS, so later zooms need no rebuild.
         await renderLayers(page, doc, page.getViewport({ scale: zoom * devicePixelRatio }))
+        state.textReady = true
     }
+    // Readahead patch: for the highlights drawn over the text (see fixed-layout.js).
+    if (state.textReady) doc.dispatchEvent(new Event('readahead:text'))
     if (first && sharp && token === state.token) await drawDetail(page, doc, zoom, state, token, pictures)
 }
 
@@ -368,8 +372,14 @@ const renderPage = async (page, getImageBlob, pictures) => {
         html {
             touch-action: pan-x pan-y;
         }
-        .zooming .textLayer, .zooming .annotationLayer {
+        .zooming .textLayer, .zooming .annotationLayer, .zooming body > svg {
             display: none;
+        }
+        /* Readahead patch: highlights are drawn from what is measured on screen, so undo the page's scaling. */
+        body > svg {
+            transform: scale(var(--dpr, 1));
+            transform-origin: top left;
+            overflow: visible;
         }
         #canvas {
             position: relative;

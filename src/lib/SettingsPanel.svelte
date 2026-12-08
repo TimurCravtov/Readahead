@@ -204,7 +204,6 @@
     </details>
   </section>
 
-  {#if !fixedLayout}
     <section>
       <h3>Highlight colours</h3>
       <div class="palettes">
@@ -228,7 +227,6 @@
         {/each}
       </div>
     </section>
-  {/if}
   {/if}
 
   {#if !fixedLayout}
