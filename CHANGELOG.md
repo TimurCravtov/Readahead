@@ -22,7 +22,7 @@ each with a list.
 ### Fixed
 
 - The library keeps its title bar in full screen.
-- On computers, searching a book now happens in the title bar itself, so nothing jumps around.
+- Searching a book now happens in the title bar itself, so nothing jumps around and it takes less room on phones.
 - Search matches are tinted softly on the page instead of boxed in red.
 
 ## 0.6.0 — 2026-12-08

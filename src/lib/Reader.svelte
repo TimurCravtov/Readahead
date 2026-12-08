@@ -1162,9 +1162,8 @@
     return pages
   })
 
-  /** The title bar is up with the controls and panels, and while searching. With a mouse the search is part of it, so it
-   *  stays for the whole search; a phone puts it away once a match takes you to the page. */
-  const titleUp = $derived(controlsVisible || tocOpen || !!drawer || (searchOpen && (!isMobile || listOpen || searchAt < 0)))
+  /** The title bar is up with the controls and panels, and while searching, since the search is in it. */
+  const titleUp = $derived(controlsVisible || tocOpen || !!drawer || searchOpen)
 
   /** The page the line points at while dragging, in the same shape as `page`. */
   const previewPage = $derived.by((): PageInfo | null => {
@@ -1793,15 +1792,13 @@
 />
 
 <!-- The book's name is in the bar at the bottom. -->
-{#snippet searchLine(inline: boolean)}
+{#snippet searchLine()}
   <SearchBar
     query={searchQuery}
     {results}
     {searching}
     at={searchAt}
     {listOpen}
-    {inline}
-    under={!inline && titleUp}
     onSubmit={submitSearch}
     onStep={stepMatch}
     onPick={goToMatch}
@@ -1810,8 +1807,10 @@
   />
 {/snippet}
 
-<TitleBar brand={false} reveal={titleUp} overlay fullscreenButton={false} onleave={armHide}>
+<!-- Searching on a phone takes the whole bar. -->
+<TitleBar brand={false} reveal={titleUp} overlay fullscreenButton={false} onleave={armHide} middle={isMobile && searchOpen ? searchLine : undefined}>
   {#snippet leading()}
+    {#if !(isMobile && searchOpen)}
     <button class="ghost" onclick={onBack} title="Back to library (Esc)">
       <Icon name="back" />
       <span>Library</span>
@@ -1826,10 +1825,12 @@
     >
       <Icon name="toc" />
     </button>
+    {/if}
   {/snippet}
   {#snippet actions()}
+    {#if !(isMobile && searchOpen)}
     {#if searchOpen && !isMobile}
-      {@render searchLine(true)}
+      {@render searchLine()}
     {:else}
       <button
         class="ghost nav"
@@ -1862,6 +1863,7 @@
     >
       <Icon name="bookmark" filled={bookmarked} />
     </button>
+    {/if}
   {/snippet}
 </TitleBar>
 <div
@@ -1941,7 +1943,6 @@
       onEditNote={(cfi) => (noting = highlights.find((h) => h.cfi === cfi) ?? null)}
     />
   {/if}
-  {#if searchOpen && isMobile}{@render searchLine(false)}{/if}
   <div class="note" class:open={!!note} class:raised={controlsVisible} aria-hidden={!note} role="region" aria-label="Note">
     <div class="note-head">
       <span class="note-label">{note?.label ?? ''}</span>
