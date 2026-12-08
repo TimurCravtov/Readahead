@@ -19,6 +19,7 @@ each with a list.
 
 - The Notes page searches and sorts like the library, and a book's notes slide open.
 - Sorting and grouping open the app's own list instead of the system's.
+- On phones, the progress bar makes way while a book's settings are open.
 
 ### Fixed
 

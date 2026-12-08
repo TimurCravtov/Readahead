@@ -1975,6 +1975,7 @@
   <div
     class="controls"
     class:visible={controlsVisible}
+    class:settings={settingsOpen}
     role="toolbar"
     tabindex="-1"
     aria-label="Reading controls"
@@ -2180,6 +2181,8 @@
 
   /* Phones: full-width bar in two rows (the progress line on its own row, then history, page, text settings) with big buttons. */
   :global(html.mobile) .controls { padding: 0 0.6rem; }
+  /* A phone's settings take the room: the progress bar steps aside. */
+  :global(html.mobile) .controls.settings .track-slot { display: none; }
   :global(html.mobile) .labels { display: flex; flex-wrap: wrap; height: auto; gap: 0 0.6rem; padding: 0.1rem 0 0.3rem; font-size: 0.95rem; }
   :global(html.mobile) .side { display: contents; }
   :global(html.mobile) .track-slot { order: -1; flex: 1 1 100%; }
