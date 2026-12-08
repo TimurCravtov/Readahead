@@ -600,6 +600,8 @@
   }
   .panel.page .fs { margin: 0 0 0.6rem; padding: 0.7rem 0.85rem; border: none; border-radius: 12px; font-size: 0.95rem; background: color-mix(in srgb, var(--fg) 7%, transparent); }
   .panel.page .fs:last-child { margin-bottom: 0; }
+  /* A phone has little width to spare: the cards reach closer to the edges than the rest of the page. */
+  :global(html.mobile) .panel.page { margin: 0 -1.25rem; }
 
   /* Sliders: a thin rounded track with a round handle, the same over a book and on the page. */
   .panel input[type='range'] { appearance: none; -webkit-appearance: none; height: 28px; margin: 0; background: transparent; cursor: pointer; }
