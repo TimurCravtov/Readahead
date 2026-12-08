@@ -446,7 +446,13 @@
   let searchToken = 0
   const matches = $derived(results.flatMap((g) => g.items))
 
-  // Every match is outlined in the text; the one gone to is filled as well, to tell it from the others on the page.
+  // Every match is tinted faintly in the text; the one gone to is tinted again, to tell it from the others on the page.
+  const MATCH_COLOR = '#ffb020'
+  const faintMark = (rects: DOMRect[], options: { color: string }) => {
+    const mark = (Overlayer.highlight as (r: DOMRect[], o: { color: string }) => SVGElement)(rects, options)
+    mark.style.opacity = '0.16'
+    return mark
+  }
   let marked: string | null = null
   const drawMark = (cfi: string) => view?.addAnnotation({ value: cfi, current: true } as never)
   function markMatch(cfi: string | null) {
@@ -472,7 +478,7 @@
     }
     searching = true
     try {
-      for await (const r of v.search({ query: q })) {
+      for await (const r of v.search({ query: q, draw: faintMark, drawOptions: { color: MATCH_COLOR } } as { query: string })) {
         if (token !== searchToken) return // a newer search took over
         const item = r as { label?: string; subitems?: SearchGroup['items'] }
         if (!item.subitems) continue
@@ -1565,7 +1571,7 @@
           annotation: { color: string; style: HighlightStyle; current?: boolean; noted?: boolean }
         }>
       ).detail
-      if (annotation.current) return paint(Overlayer.highlight, { color: '#ffb020' })
+      if (annotation.current) return paint(Overlayer.highlight, { color: MATCH_COLOR })
       const color = colorValue(annotation.color)
       const underline = annotation.style === 'underline'
       const shape = underline ? Overlayer.underline : Overlayer.highlight
