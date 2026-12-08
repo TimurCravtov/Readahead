@@ -1,9 +1,5 @@
 <script lang="ts" module>
-  export type PanelTab = 'bookmarks' | 'notes' | 'search'
-  export interface SearchGroup {
-    label: string
-    items: { cfi: string; excerpt: { pre: string; match: string; post: string } }[]
-  }
+  export type PanelTab = 'bookmarks' | 'notes'
 </script>
 
 <script lang="ts">
@@ -16,9 +12,6 @@
     bookmarks,
     highlights,
     bookmarked,
-    query,
-    searching,
-    results,
     renameCfi,
     pageOf,
     onTab,
@@ -29,7 +22,6 @@
     onRename,
     onRenameShown,
     onDeleteHighlight,
-    onQuery,
   }: {
     tab: PanelTab
     /** Both lists arrive in book order. */
@@ -37,10 +29,6 @@
     highlights: Highlight[]
     /** Whether the page on screen is bookmarked. */
     bookmarked: boolean
-    /** The book search: what was typed, whether it is still running, what it found. */
-    query: string
-    searching: boolean
-    results: SearchGroup[]
     /** A bookmark that was just made, to be named straight away. */
     renameCfi: string | null
     /** "p. 12" for a 0..1 position in the book, or '' if unknown. */
@@ -53,10 +41,9 @@
     onRename: (cfi: string, name: string) => void
     onRenameShown: () => void
     onDeleteHighlight: (cfi: string) => void
-    onQuery: (q: string) => void
   } = $props()
 
-  // Bookmarks and notes are filtered here; the Search tab searches the whole book.
+  // Bookmarks and notes are filtered here.
   let filter = $state({ bookmarks: '', notes: '' })
   let editing = $state<string | null>(null)
   let draft = $state('')
@@ -69,7 +56,6 @@
     bookmarks.filter((b) => matches(filter.bookmarks, b.name, b.label, b.excerpt)),
   )
   const shownHighlights = $derived(highlights.filter((h) => matches(filter.notes, h.text)))
-  const found = $derived(results.reduce((n, g) => n + g.items.length, 0))
 
   const pos = (progress: number | null) => {
     if (progress == null) return ''
@@ -102,16 +88,14 @@
     el.focus()
     el.select()
   }
-  const focus = (el: HTMLInputElement) => el.focus()
-  // In the order of their buttons in the title bar.
+  // In the order of their buttons in the title bar. (Searching has a line of its own, SearchBar.)
   const TABS: { id: PanelTab; label: string }[] = [
-    { id: 'search', label: 'Search' },
     { id: 'notes', label: 'Notes' },
     { id: 'bookmarks', label: 'Bookmarks' },
   ]
 </script>
 
-<aside class="panel" aria-label="Bookmarks, notes and search">
+<aside class="panel" aria-label="Notes and bookmarks">
   <header>
     <div class="tabs" role="tablist">
       {#each TABS as t}
@@ -126,38 +110,7 @@
   </header>
 
   <div class="body">
-    {#if tab === 'search'}
-      <label class="field">
-        <Icon name="search" size={15} />
-        <input
-          type="search"
-          placeholder="Search in this book"
-          value={query}
-          oninput={(e) => onQuery(e.currentTarget.value)}
-          use:focus
-        />
-      </label>
-      {#if query.trim().length < 2}
-        <p class="empty">Type at least two letters to search the whole book.</p>
-      {:else}
-        <p class="status">
-          {found} {found === 1 ? 'result' : 'results'}{searching ? ' · searching…' : ''}
-        </p>
-        {#each results as g (g.label + g.items[0]?.cfi)}
-          <h3>{g.label || 'Untitled section'}</h3>
-          <ul>
-            {#each g.items as r (r.cfi)}
-              <li>
-                <button class="item" onclick={() => onJump(r.cfi)}>
-                  <span class="text snippet">{r.excerpt.pre}<mark>{r.excerpt.match}</mark>{r.excerpt.post}</span>
-                </button>
-              </li>
-            {/each}
-          </ul>
-        {/each}
-        {#if !found && !searching}<p class="empty">Nothing found.</p>{/if}
-      {/if}
-    {:else if tab === 'bookmarks'}
+    {#if tab === 'bookmarks'}
       <button class="add" class:on={bookmarked} onclick={onToggleBookmark}>
         <Icon name="bookmark" size={16} filled={bookmarked} />
         {bookmarked ? 'Remove bookmark from this page' : 'Bookmark this page'}
@@ -330,15 +283,11 @@
   }
   .chapter { font-size: 0.75rem; color: var(--muted); }
   .where { align-self: flex-start; }
-  .status { margin: 0 0.2rem 0.4rem; font-size: 0.78rem; color: var(--muted); }
-  h3 { margin: 0.8rem 0.2rem 0.25rem; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
-  .snippet { color: var(--fg); }
-  .snippet mark { background: color-mix(in srgb, var(--accent) 30%, transparent); color: inherit; border-radius: 2px; padding: 0 1px; }
   .empty { margin: 2rem 1rem; text-align: center; color: var(--muted); font-size: 0.85rem; line-height: 1.5; }
 
   /* Phones: nothing hides until hover, and everything is finger-sized. */
   :global(html.mobile) .panel { width: min(max(67%, 260px), 440px); top: 52px; }
-  /* The three tabs and the close button share the narrower width. */
+  /* The tabs and the close button share the narrower width. */
   :global(html.mobile) header { gap: 0; padding: 0.35rem 0.25rem; }
   :global(html.mobile) .tabs { gap: 0; }
   :global(html.mobile) .tabs button { flex: 1 1 auto; padding: 0.6rem 0.15rem; font-size: 0.88rem; white-space: nowrap; }

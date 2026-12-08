@@ -20,7 +20,8 @@
   import StatusClock from './StatusClock.svelte'
   import { attachZoom, type ZoomPoint } from './zoomGestures'
   import TocPanel from './TocPanel.svelte'
-  import AnnotationsPanel, { type PanelTab, type SearchGroup } from './AnnotationsPanel.svelte'
+  import AnnotationsPanel, { type PanelTab } from './AnnotationsPanel.svelte'
+  import SearchBar, { type SearchGroup } from './SearchBar.svelte'
   import { deleteBookmark, listBookmarks, renameBookmark, saveBookmark, type Bookmark } from './bookmarks'
   import BookmarkCorner from './BookmarkCorner.svelte'
   import {
@@ -382,23 +383,36 @@
     return `p. ${page.estimated ? '~' : ''}${n}`
   }
 
-  // Search the whole book. Results are marked in the text until the search is cleared.
+  // Search the whole book. The line stays up, and the matches marked in the text, until it is closed.
+  let searchOpen = $state(false)
+  let listOpen = $state(false)
   let searchQuery = $state('')
   let searching = $state(false)
   let results = $state<SearchGroup[]>([])
+  /** The match gone to, counted through all the results; -1 before the first. */
+  let searchAt = $state(-1)
   let searchToken = 0
-  let searchTimer: ReturnType<typeof setTimeout> | undefined
+  const matches = $derived(results.flatMap((g) => g.items))
 
-  function onQuery(q: string) {
-    searchQuery = q
-    clearTimeout(searchTimer)
-    searchTimer = setTimeout(() => runSearch(q.trim()), 300)
+  // Every match is outlined in the text; the one gone to is filled as well, to tell it from the others on the page.
+  let marked: string | null = null
+  const drawMark = (cfi: string) => view?.addAnnotation({ value: cfi, current: true } as never)
+  function markMatch(cfi: string | null) {
+    const old = marked
+    marked = cfi
+    if (old && old !== cfi) {
+      const own = highlights.find((h) => h.cfi === old) // a highlight made on the same words stays
+      view?.deleteAnnotation({ value: old }).then(() => own && draw(own))
+    }
+    if (cfi) drawMark(cfi)
   }
 
   async function runSearch(q: string) {
     const v = view
     const token = ++searchToken
     results = []
+    searchAt = -1
+    markMatch(null)
     v?.clearSearch()
     if (!v || q.length < 2) {
       searching = false
@@ -417,18 +431,51 @@
     if (token === searchToken) searching = false
   }
 
-  function clearSearch() {
-    searchToken++
-    clearTimeout(searchTimer)
-    searchQuery = ''
-    results = []
-    searching = false
-    view?.clearSearch()
+  function submitSearch(q: string) {
+    listOpen = true
+    // The same words again only bring the list back.
+    if (q === searchQuery && matches.length) return
+    searchQuery = q
+    runSearch(q)
+  }
+
+  async function goToMatch(i: number) {
+    const v = view
+    const match = matches[i]
+    if (!v || !match) return
+    const first = searchAt < 0
+    searchAt = i
+    if (isMobile) listOpen = false // the list covers the page
+    // Only the first jump goes into the history, so Back returns to where you were reading, not match by match.
+    if (first) await v.goTo(match.cfi)
+    else await v.renderer.goTo(v.resolveNavigation(match.cfi) as { index: number })
+    markMatch(match.cfi)
+  }
+
+  function stepMatch(by: 1 | -1) {
+    const n = matches.length
+    if (n) goToMatch(searchAt < 0 ? (by > 0 ? 0 : n - 1) : (searchAt + by + n) % n)
   }
 
   function openSearch() {
-    if (drawer === 'search') drawer = null
-    else drawer = 'search'
+    drawer = null
+    tocOpen = false
+    closeSettings()
+    hideControls()
+    searchOpen = true
+    tick().then(() => stage.querySelector<HTMLInputElement>('[role="search"] input')?.focus())
+  }
+
+  function closeSearch() {
+    searchToken++
+    searchOpen = false
+    listOpen = false
+    searching = false
+    searchQuery = ''
+    searchAt = -1
+    results = []
+    markMatch(null)
+    view?.clearSearch()
   }
 
   async function removeBookmark(cfi: string) {
@@ -909,6 +956,11 @@
 
   /** Left quarter: previous page. Right quarter: next page. Middle: show or hide controls. */
   function onZoneClick(x: number) {
+    // The list of matches closes like the panels; the search line itself stays.
+    if (listOpen) {
+      listOpen = false
+      return
+    }
     // A click on the page just closes an open note, toolbar or the settings panel.
     if (note || settingsOpen || toolbar || drawer || tocOpen) {
       tocOpen = false
@@ -1021,6 +1073,9 @@
     }
     return pages
   })
+
+  /** The title bar is up with the controls and panels, and while a search has not yet taken you to the page. */
+  const titleUp = $derived(controlsVisible || tocOpen || !!drawer || (searchOpen && (listOpen || searchAt < 0)))
 
   /** The page the line points at while dragging, in the same shape as `page`. */
   const previewPage = $derived.by((): PageInfo | null => {
@@ -1418,14 +1473,16 @@
     v.addEventListener('create-overlay', (e) => {
       const { index } = (e as CustomEvent<{ index: number }>).detail
       for (const h of highlights) if (h.section === index) draw(h).catch(console.error)
+      if (marked) drawMark(marked)?.catch(console.error)
     })
     v.addEventListener('draw-annotation', (e) => {
       const { draw: paint, annotation } = (
         e as CustomEvent<{
           draw: (shape: unknown, options: object) => void
-          annotation: { color: string; style: HighlightStyle }
+          annotation: { color: string; style: HighlightStyle; current?: boolean }
         }>
       ).detail
+      if (annotation.current) return paint(Overlayer.highlight, { color: '#ffb020' })
       const color = colorValue(annotation.color)
       if (annotation.style === 'underline') paint(Overlayer.underline, { color, width: 2 })
       else paint(Overlayer.highlight, { color })
@@ -1574,7 +1631,7 @@
     }
     if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'f') {
       e.preventDefault()
-      drawer = 'search'
+      openSearch()
       return
     }
     if ((e.ctrlKey || e.metaKey) && !e.altKey) {
@@ -1597,7 +1654,8 @@
       else if (toolbar) closeToolbar()
       else if (tocOpen) tocOpen = false
       else if (drawer) drawer = null
-      else if (searchQuery) clearSearch()
+      else if (listOpen) listOpen = false
+      else if (searchOpen) closeSearch()
       else if (fullscreen.on) exitFullscreen()
       else if (note) closeNote()
       else if (settingsOpen) closeSettings()
@@ -1638,7 +1696,7 @@
 />
 
 <!-- The book's name is in the bar at the bottom. -->
-<TitleBar brand={false} reveal={controlsVisible || tocOpen || !!drawer} overlay fullscreenButton={false} onleave={armHide}>
+<TitleBar brand={false} reveal={titleUp} overlay fullscreenButton={false} onleave={armHide}>
   {#snippet leading()}
     <button class="ghost" onclick={onBack} title="Back to library (Esc)">
       <Icon name="back" />
@@ -1658,9 +1716,9 @@
   {#snippet actions()}
     <button
       class="ghost nav"
-      class:on={drawer === 'search'}
-      aria-pressed={drawer === 'search'}
-      onclick={openSearch}
+      class:on={searchOpen}
+      aria-pressed={searchOpen}
+      onclick={() => (searchOpen ? closeSearch() : openSearch())}
       title="Search in book (Ctrl+F)"
       aria-label="Search"
     >
@@ -1752,12 +1810,8 @@
       bookmarks={sortedBookmarks}
       highlights={sortedHighlights}
       {bookmarked}
-      query={searchQuery}
-      {searching}
-      {results}
       {renameCfi}
       {pageOf}
-      onQuery={onQuery}
       onRename={rename}
       onRenameShown={() => (renameCfi = null)}
       onTab={(t) => (drawer = t)}
@@ -1766,6 +1820,21 @@
       onJump={jumpTo}
       onDeleteBookmark={removeBookmark}
       onDeleteHighlight={removeHighlightAt}
+    />
+  {/if}
+  {#if searchOpen}
+    <SearchBar
+      query={searchQuery}
+      {results}
+      {searching}
+      at={searchAt}
+      {listOpen}
+      under={titleUp}
+      onSubmit={submitSearch}
+      onStep={stepMatch}
+      onPick={goToMatch}
+      onToggleList={() => (listOpen = !listOpen)}
+      onClose={closeSearch}
     />
   {/if}
   <div class="note" class:open={!!note} class:raised={controlsVisible} aria-hidden={!note} role="region" aria-label="Note">
