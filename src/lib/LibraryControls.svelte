@@ -21,9 +21,13 @@
 <div class="controls">
   <!-- A phone has its search in the title bar (Home). -->
   {#if !isMobile}<div class="find"><SearchBox bind:query /></div>{/if}
-  <select bind:value={sort} aria-label="Sort by">
-    {#each SORTS as s}<option value={s.id}>{s.label}</option>{/each}
-  </select>
+  <!-- With an arrow of our own: the system's sits hard against the edge of the box. -->
+  <span class="sort">
+    <select bind:value={sort} aria-label="Sort by">
+      {#each SORTS as s}<option value={s.id}>{s.label}</option>{/each}
+    </select>
+    <Icon name="chevron" size={14} />
+  </span>
   {#if onNewFolder}
     <button class="new" onclick={onNewFolder} title="New folder" aria-label="New folder">
       <Icon name="folderPlus" size={18} />
@@ -42,8 +46,13 @@
 <style>
   .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-bottom: 1.25rem; }
   .find { display: flex; flex: 1 1 0; min-width: 0; margin-right: auto; }
+  .sort { position: relative; display: flex; }
+  .sort :global(svg) {
+    position: absolute; right: 0.6rem; top: 50%; translate: 0 -50%; rotate: 90deg; color: var(--muted); pointer-events: none;
+  }
   select {
-    height: 30px; padding: 0 0.5rem; border: none; border-radius: 8px; font: inherit; font-size: 0.85rem;
+    appearance: none; -webkit-appearance: none; cursor: pointer;
+    height: 30px; padding: 0 2rem 0 0.75rem; border: none; border-radius: 8px; font: inherit; font-size: 0.85rem;
     color: var(--fg); background: color-mix(in srgb, var(--fg) 6%, transparent);
   }
   select option { background: var(--bg); color: var(--fg); }
