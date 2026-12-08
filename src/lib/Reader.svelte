@@ -1156,8 +1156,9 @@
     return pages
   })
 
-  /** The title bar is up with the controls and panels, and while a search has not yet taken you to the page. */
-  const titleUp = $derived(controlsVisible || tocOpen || !!drawer || (searchOpen && (listOpen || searchAt < 0)))
+  /** The title bar is up with the controls and panels, and while searching. With a mouse it stays for the whole search,
+   *  so the search box under it never moves; a phone puts it away once a match takes you to the page. */
+  const titleUp = $derived(controlsVisible || tocOpen || !!drawer || (searchOpen && (!isMobile || listOpen || searchAt < 0)))
 
   /** The page the line points at while dragging, in the same shape as `page`. */
   const previewPage = $derived.by((): PageInfo | null => {

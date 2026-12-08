@@ -22,6 +22,7 @@ each with a list.
 ### Fixed
 
 - The library keeps its title bar in full screen.
+- On computers, the search box in a book no longer jumps up and down as the title bar comes and goes.
 
 ## 0.6.0 — 2026-12-08
 
