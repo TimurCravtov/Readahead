@@ -114,7 +114,8 @@
   .item.current { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-weight: 600; }
   .empty { margin: 2rem 1rem; text-align: center; color: var(--muted); font-size: 0.85rem; line-height: 1.5; }
 
-  :global(html.mobile) .panel { width: min(92%, 440px); top: 52px; }
+  /* Two thirds of a phone, as the notes panel: the page left beside it is where a tap closes it. */
+  :global(html.mobile) .panel { width: min(max(67%, 260px), 440px); top: 52px; }
   :global(html.mobile) .title { font-size: 1.05rem; }
   :global(html.mobile) .close { width: 44px; height: 44px; }
   :global(html.mobile) .field { height: 46px; }
