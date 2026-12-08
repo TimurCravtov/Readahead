@@ -540,8 +540,8 @@
 
   // The reading controls are an overlay that appears on a click in the middle
   // of the page or when the pointer nears the top or bottom edge, and hides
-  // itself after a few idle seconds. The progress line is only in the one the
-  // pointer brings up: a click in the middle leaves it out.
+  // itself after a few idle seconds. The one a click brings up leaves out the
+  // page number (until the progress line is dragged).
   const HIDE_AFTER_MS = isMobile ? 6000 : 3000 // touching takes longer than pointing
   /** As tall as the bar itself (38px row + border), so it only appears when the pointer is on the spot it will occupy. */
   const EDGE_BOTTOM = 40
@@ -1746,17 +1746,15 @@
       </div>
       </div>
       <div class="track-slot">
-        {#if hoverShown}
-          <ProgressBar
-            value={position}
-            {ticks}
-            onScrub={(v) => (scrub = v)}
-            onSeek={seek}
-          />
-        {/if}
+        <ProgressBar
+          value={position}
+          {ticks}
+          onScrub={(v) => (scrub = v)}
+          onSeek={seek}
+        />
       </div>
       <div class="side right">
-      <span class="num">{formatPage(previewPage ?? page)}</span>
+      {#if hoverShown || scrub !== null}<span class="num">{formatPage(previewPage ?? page)}</span>{/if}
       <span class="num pct">{formatPercent(previewPage ?? page)}</span>
       <button
         class="aa"
@@ -1917,5 +1915,5 @@
   :global(html.mobile) .track-slot { order: -1; flex: 1 1 100%; }
   :global(html.mobile) .hist { gap: 0.25rem; margin-right: auto; }
   :global(html.mobile) .hist button, :global(html.mobile) .aa { width: 46px; height: 46px; margin: 0; }
-  :global(html.mobile) .note.raised { bottom: 60px; }
+  :global(html.mobile) .note.raised { bottom: 120px; }
 </style>
