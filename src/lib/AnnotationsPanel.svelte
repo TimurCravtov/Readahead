@@ -103,10 +103,11 @@
     el.select()
   }
   const focus = (el: HTMLInputElement) => el.focus()
+  // In the order of their buttons in the title bar.
   const TABS: { id: PanelTab; label: string }[] = [
-    { id: 'bookmarks', label: 'Bookmarks' },
-    { id: 'notes', label: 'Notes' },
     { id: 'search', label: 'Search' },
+    { id: 'notes', label: 'Notes' },
+    { id: 'bookmarks', label: 'Bookmarks' },
   ]
 </script>
 
