@@ -145,6 +145,7 @@
         <button
           class="theme"
           class:active={settings.theme === t.id}
+          class:paired={settings.theme !== t.id && (settings.lightTheme === t.id || settings.darkTheme === t.id)}
           onclick={() => pickTheme(t.id)}
           aria-pressed={settings.theme === t.id}
         >
@@ -507,13 +508,15 @@
     font: 0.78rem/1.4 'Cascadia Mono', Consolas, Menlo, monospace;
   }
   .css textarea:focus { outline: none; border-color: var(--accent); }
-  .theme { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.3rem 0; border-radius: 10px; background: transparent; font-size: 0.72rem; }
+  .theme { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.35rem; border-radius: 12px; background: transparent; font-size: 0.72rem; }
   .swatch {
     display: grid; place-items: center; width: 100%; height: 38px; border-radius: 8px; font-family: Georgia, serif; font-size: 1rem;
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--muted) 35%, transparent);
   }
   /* The chosen theme: a ring around its colour, clear of it, and its name in the accent. */
   .theme.active { color: var(--accent); }
+  /* The other of your light and dark themes, which the page's corner switches to: a faint tint. */
+  .theme.paired { background: color-mix(in srgb, var(--accent) 14%, transparent); }
   .theme.active .swatch { outline: 2px solid var(--accent); outline-offset: 2px; }
   .theme:hover { color: var(--accent); }
 
