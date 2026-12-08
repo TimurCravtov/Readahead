@@ -40,7 +40,9 @@ const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
 const FILES_URL: &str = "https://www.googleapis.com/drive/v3/files";
 const UPLOAD_URL: &str = "https://www.googleapis.com/upload/drive/v3/files";
 const SCOPE: &str = "https://www.googleapis.com/auth/drive.file";
-const FOLDER_NAME: &str = "Readahead";
+// A test build syncs through a folder of its own, so nothing tried in it (a deleted book above all) reaches the real
+// library.
+const FOLDER_NAME: &str = if cfg!(debug_assertions) { "Readahead Dev" } else { "Readahead" };
 const FOLDER_MIME: &str = "application/vnd.google-apps.folder";
 /// How long a sign-in may wait for the person: Google's page and, on a phone, coming back to the app. When Google
 /// refuses the sign-in on its own page (an app in testing, say) it never comes back here, so the wait must end. The
