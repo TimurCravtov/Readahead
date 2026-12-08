@@ -953,6 +953,75 @@
     return [...found].sort((a, b) => a - b)
   })
 
+  // The page each chapter in the contents starts on. Where a chapter begins (which section, and how far into its text) is
+  // worked out once, when the contents are first opened; the page number follows from the current page count.
+  let tocPlaces = $state.raw<Map<string, { index: number; within: number }> | null>(null)
+
+  $effect(() => {
+    const v = view
+    if (tocOpen && toc && v && !untrack(() => tocPlaces)) placeToc(v).then((places) => (tocPlaces = places))
+  })
+
+  async function placeToc(v: FoliateView) {
+    const places = new Map<string, { index: number; within: number }>()
+    /** Per section: the share of its text before each element. */
+    const sections = new Map<number, { doc: Document; before: Map<Node, number> }>()
+    for (const href of flattenToc(v.book.toc)) {
+      try {
+        const to = (await v.resolveNavigation(href)) as { index?: number; anchor?: unknown } | undefined
+        if (typeof to?.index !== 'number') continue
+        let within = 0
+        const section = v.book.sections[to.index] as { createDocument?: () => Document | Promise<Document> }
+        if (!v.isFixedLayout && typeof to.anchor === 'function' && section.createDocument) {
+          let read = sections.get(to.index)
+          if (!read) {
+            const doc = await section.createDocument()
+            const before = new Map<Node, number>()
+            const walker = doc.createTreeWalker(doc.body ?? doc.documentElement, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT)
+            let length = 0
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+              if (node.nodeType === Node.TEXT_NODE) length += node.textContent!.length
+              else before.set(node, length)
+            }
+            for (const [node, at] of before) before.set(node, length ? at / length : 0)
+            sections.set(to.index, (read = { doc, before }))
+          }
+          const target = to.anchor(read.doc) as Node | Range | number | null
+          if (target && typeof target === 'object') {
+            const node = 'startContainer' in target ? target.startContainer : target
+            within = read.before.get(node) ?? read.before.get(node.parentNode!) ?? 0
+          }
+        }
+        places.set(href, { index: to.index, within })
+      } catch {
+        // an entry that leads nowhere gets no number
+      }
+    }
+    return places
+  }
+
+  const tocPages = $derived.by(() => {
+    const pages = new Map<string, number>()
+    const p = page
+    const v = view
+    if (!tocPlaces || !p || !v || p.total <= 0) return pages
+    const fractions = !v.isFixedLayout && v.renderer.scrolled ? v.getSectionFractions() : null
+    for (const [href, { index, within }] of tocPlaces) {
+      let at: number | null
+      if (v.isFixedLayout) at = index
+      else if (fractions) {
+        const from = fractions[index] ?? 0
+        at = Math.floor((from + within * ((fractions[index + 1] ?? 1) - from)) * p.total)
+      } else {
+        const start = screens?.startOf(index) ?? null
+        const count = screens?.countOf(index) ?? 0
+        at = start === null ? null : start + Math.min(count - 1, Math.floor(within * count))
+      }
+      if (at !== null) pages.set(href, Math.min(p.total, Math.max(1, at + 1)))
+    }
+    return pages
+  })
+
   /** The page the line points at while dragging, in the same shape as `page`. */
   const previewPage = $derived.by((): PageInfo | null => {
     if (scrub === null || !page) return null
@@ -1676,6 +1745,7 @@
     <TocPanel
       {toc}
       current={tocHref}
+      pages={tocPages}
       onGo={(href) => {
         tocOpen = false
         view?.goTo(href) // recorded in the history, so Back returns here

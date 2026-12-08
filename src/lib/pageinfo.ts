@@ -94,6 +94,11 @@ export class ScreenPages {
     return (counts[index] ?? 0) > 0 ? starts[index]! : null
   }
 
+  /** How many pages chapter `index` takes. */
+  countOf(index: number): number {
+    return this.#map().counts[index] ?? 0
+  }
+
   /** The chapter and position inside it (0..1) where book page `page` (zero-based) lies. */
   locate(page: number): { index: number; fraction: number } | null {
     const { counts, starts, total } = this.#map()
