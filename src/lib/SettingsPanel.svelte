@@ -512,7 +512,9 @@
     display: grid; place-items: center; width: 100%; height: 38px; border-radius: 8px; font-family: Georgia, serif; font-size: 1rem;
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--muted) 35%, transparent);
   }
-  .theme.active { border-color: var(--accent); color: var(--accent); }
+  /* The chosen theme: a ring around its colour, clear of it, and its name in the accent. */
+  .theme.active { color: var(--accent); }
+  .theme.active .swatch { outline: 2px solid var(--accent); outline-offset: 2px; }
   .theme:hover { color: var(--accent); }
 
   .fonts { display: flex; flex-direction: column; gap: 0.1rem; margin-bottom: 0.7rem; }
