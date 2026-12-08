@@ -27,7 +27,7 @@
     fullscreenButton?: boolean
     leading?: Snippet
     actions?: Snippet
-    /** Fills the space between `leading` and `actions` instead of the title (phones and native title bars). */
+    /** Fills the space between `leading` and `actions` instead of the title. */
     middle?: Snippet
     /** With `overlay`: show the bar now (the reader's controls are up). */
     reveal?: boolean
@@ -65,7 +65,11 @@
       <!-- The app name shows only where there is no book title to show instead. -->
       {#if !title}<span class="app" data-tauri-drag-region>Readahead</span>{/if}
     {/if}
-    <span class="title" data-tauri-drag-region>{title}</span>
+    {#if middle}
+      <div class="middle">{@render middle()}</div>
+    {:else}
+      <span class="title" data-tauri-drag-region>{title}</span>
+    {/if}
     <div class="actions">{@render actions?.()}</div>
     {#if fullscreenButton}
       <button class="ghost nav" onclick={toggleFullscreen} title={fullscreen.on ? 'Exit full screen (F11)' : 'Full screen (F11)'} aria-label="Full screen">

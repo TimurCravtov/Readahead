@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte'
+  import { MediaQuery } from 'svelte/reactivity'
   import { isMobile } from './platform'
   import '../../vendor/foliate-js/view.js'
   import { FootnoteHandler } from '../../vendor/foliate-js/footnotes.js'
@@ -1162,6 +1163,9 @@
     return pages
   })
 
+  // On a phone, or in a narrow window, there is no room for anything beside the search.
+  const narrow = new MediaQuery('max-width: 720px')
+  const searchFillsBar = $derived(searchOpen && (isMobile || narrow.current))
   /** The title bar is up with the controls and panels, and while searching, since the search is in it. */
   const titleUp = $derived(controlsVisible || tocOpen || !!drawer || searchOpen)
 
@@ -1807,11 +1811,11 @@
   />
 {/snippet}
 
-<!-- Searching on a phone takes the whole bar. -->
-<TitleBar brand={false} reveal={titleUp} overlay fullscreenButton={false} onleave={armHide} middle={isMobile && searchOpen ? searchLine : undefined}>
+<!-- Searching on a phone or in a narrow window takes the whole bar. -->
+<TitleBar brand={false} reveal={titleUp} overlay fullscreenButton={false} onleave={armHide} middle={searchFillsBar ? searchLine : undefined}>
   {#snippet leading()}
-    {#if !(isMobile && searchOpen)}
-    <button class="ghost" onclick={onBack} title="Back to library (Esc)">
+    {#if !searchFillsBar}
+    <button class="ghost to-library" onclick={onBack} title="Back to library (Esc)" aria-label="Library">
       <Icon name="back" />
       <span>Library</span>
     </button>
@@ -1828,8 +1832,8 @@
     {/if}
   {/snippet}
   {#snippet actions()}
-    {#if !(isMobile && searchOpen)}
-    {#if searchOpen && !isMobile}
+    {#if !searchFillsBar}
+    {#if searchOpen}
       {@render searchLine()}
     {:else}
       <button
@@ -2175,4 +2179,8 @@
   :global(html.mobile) .book-author { font-size: 0.8rem; }
   :global(html.mobile) .hist button, :global(html.mobile) .aa { width: 46px; height: 46px; margin: 0; }
   :global(html.mobile) .note.raised { bottom: 120px; }
+  /* A narrow window: the arrow alone. */
+  @media (max-width: 800px) {
+    :global(html:not(.mobile)) .to-library span { display: none; }
+  }
 </style>

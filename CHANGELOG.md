@@ -24,6 +24,7 @@ each with a list.
 - The library keeps its title bar in full screen.
 - Searching a book now happens in the title bar itself, so nothing jumps around and it takes less room on phones.
 - Search matches are tinted softly on the page instead of boxed in red.
+- In a narrow window on a computer, the back button in a book is just the arrow, and searching has the title bar to itself.
 
 ## 0.6.0 — 2026-12-08
 

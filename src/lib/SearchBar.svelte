@@ -160,6 +160,12 @@
   mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: inherit; border-radius: 2px; padding: 0 1px; }
   .empty { margin: 1.2rem; text-align: center; color: var(--muted); font-size: 0.85rem; }
 
+  /* A narrow window: the line has the bar to itself. */
+  @media (max-width: 720px) {
+    .search { width: 100%; }
+    .list { min-width: 0; }
+  }
+
   /* A phone: the line is the whole bar, and the list covers the page below it. */
   :global(html.mobile) .search { width: 100%; }
   :global(html.mobile) .field { height: 38px; gap: 0.4rem; padding: 0 0.7rem; }
