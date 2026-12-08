@@ -143,7 +143,7 @@
   const narrowed = $derived(!!query.trim() || pickedTags.length > 0)
   const current = $derived(currentBook(books))
   // A phone's search is in the title bar.
-  const barSearch = $derived(isMobile && page === 'library' && (books.length > 0 || folders.length > 0))
+  const barBrand = $derived(isMobile && page === 'library' && (books.length > 0 || folders.length > 0))
   const shown = $derived(
     visibleBooks(
       narrowed ? tagged : books.filter((b) => b.folderId === libraryNav.folder),
@@ -397,8 +397,8 @@
   })
 </script>
 
-{#snippet search()}
-  <SearchBox bind:query />
+{#snippet brand()}
+  <PageHeader bar />
 {/snippet}
 
 {#snippet back()}
@@ -418,7 +418,7 @@
   </h1>
 {/snippet}
 
-<TitleBar brand={false} divider={false} leading={page === 'library' ? undefined : back} middle={barSearch ? search : undefined}>
+<TitleBar brand={false} divider={false} leading={page === 'library' ? undefined : back} middle={barBrand ? brand : undefined}>
   {#snippet actions()}
     <button
       class="ghost nav"
@@ -483,7 +483,8 @@
       {:else if loaded && books.length === 0 && folders.length === 0}
         <EmptyLibrary onAdd={addBooks} />
       {:else if loaded}
-        <PageHeader />
+        <!-- A phone has the logo and name in the title bar, and the search here in their place. -->
+        {#if isMobile}<div class="find"><SearchBox bind:query /></div>{:else}<PageHeader />{/if}
         {#if current && settings.showContinue && !narrowed}
           <div class="continue"><ContinueChip book={current} {onOpen} onHide={hideContinue} /></div>
         {/if}
@@ -647,6 +648,7 @@
   @keyframes from-left { from { opacity: 0; transform: translateX(-48px); } }
 
   :global(.ghost.nav.on) { color: var(--accent); }
+  .find { display: flex; margin-bottom: 1rem; }
   .continue { display: flex; margin-bottom: 1.1rem; }
 
   /* An outlined + : fills with the accent on hover. */

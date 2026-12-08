@@ -1,7 +1,7 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
 
-  // The library's search field: among the library's controls on desktop, in the title bar on a phone.
+  // The library's search field: among the library's controls on desktop, at the top of the page on a phone.
   let { query = $bindable() }: { query: string } = $props()
 </script>
 
@@ -12,14 +12,16 @@
 
 <style>
   .search {
-    display: flex; align-items: center; gap: 0.4rem; height: 30px; padding: 0 0.6rem; border-radius: 8px;
+    display: flex; align-items: center; gap: 0.5rem; height: 36px; padding: 0 0.9rem; border-radius: 999px;
     flex: 1 1 0; min-width: 0; max-width: 320px;
-    color: var(--muted); background: color-mix(in srgb, var(--fg) 6%, transparent);
+    color: var(--muted); background: color-mix(in srgb, var(--fg) 7%, transparent);
+    border: 1px solid transparent; transition: border-color 120ms ease, background-color 120ms ease;
   }
+  .search:focus-within { border-color: color-mix(in srgb, var(--fg) 22%, transparent); background: transparent; }
   input {
     width: 100%; min-width: 0; border: none; outline: none; background: transparent; color: var(--fg); font: inherit;
     font-size: 0.85rem;
   }
-  :global(html.mobile) .search { height: 40px; max-width: none; border-radius: 10px; }
+  :global(html.mobile) .search { height: 46px; max-width: none; gap: 0.65rem; padding: 0 1.1rem; }
   :global(html.mobile) input { font-size: 1rem; }
 </style>
