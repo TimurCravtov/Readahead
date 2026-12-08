@@ -9,15 +9,16 @@
   import { tick, untrack } from 'svelte'
   import Icon from './Icon.svelte'
 
-  // Searching a book: a line under the title bar that stays up while you go through what it found, with the list of
-  // matches under it when wanted.
+  // Searching a book: a line that stays up while you go through what it found, with the list of matches under it when
+  // wanted. With a mouse it is part of the title bar, where the search button was; on a phone it lies under the bar.
   let {
     query,
     results,
     searching,
     at,
     listOpen,
-    under,
+    under = false,
+    inline = false,
     onSubmit,
     onStep,
     onPick,
@@ -32,7 +33,9 @@
     at: number
     listOpen: boolean
     /** The title bar is up, so the line goes under it. */
-    under: boolean
+    under?: boolean
+    /** The line is in the title bar itself. */
+    inline?: boolean
     onSubmit: (text: string) => void
     onStep: (by: 1 | -1) => void
     onPick: (index: number) => void
@@ -79,7 +82,7 @@
   }
 </script>
 
-<div class="search" class:under class:listing={listOpen && !!query} role="search">
+<div class="search" class:under class:inline class:listing={listOpen && !!query} role="search">
   <div class="line">
     <label class="field">
       <Icon name="search" size={15} />
@@ -164,6 +167,20 @@
   .match.current { background: color-mix(in srgb, var(--accent) 13%, transparent); }
   mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: inherit; border-radius: 2px; padding: 0 1px; }
   .empty { margin: 1.2rem; text-align: center; color: var(--muted); font-size: 0.85rem; }
+
+  /* In the title bar: the field grows out to the left of where the button was, and the list hangs under it. */
+  .search.inline {
+    position: relative; top: auto; right: auto; width: min(440px, 46vw); max-height: none; overflow: visible; border: none;
+    border-radius: 0; background: transparent; box-shadow: none; animation: widen 180ms ease-out;
+  }
+  @keyframes widen { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
+  .inline .line { padding: 0; }
+  .inline .field { height: 32px; }
+  .inline .list {
+    position: absolute; top: calc(100% + 8px); right: 0; width: 100%; min-width: 340px; max-height: min(70vh, 560px);
+    padding-top: 0; border: 1px solid color-mix(in srgb, var(--muted) 30%, transparent); border-radius: 14px;
+    background: var(--bg); box-shadow: 0 12px 34px rgb(0 0 0 / 0.22); user-select: none;
+  }
 
   /* A phone: the line across the screen, and the list over the whole page. */
   :global(html.mobile) .search {

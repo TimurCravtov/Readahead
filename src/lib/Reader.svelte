@@ -545,7 +545,7 @@
     closeSettings()
     hideControls()
     searchOpen = true
-    tick().then(() => stage.querySelector<HTMLInputElement>('[role="search"] input')?.focus())
+    tick().then(() => document.querySelector<HTMLInputElement>('[role="search"] input')?.focus())
   }
 
   function closeSearch() {
@@ -1156,8 +1156,8 @@
     return pages
   })
 
-  /** The title bar is up with the controls and panels, and while searching. With a mouse it stays for the whole search,
-   *  so the search box under it never moves; a phone puts it away once a match takes you to the page. */
+  /** The title bar is up with the controls and panels, and while searching. With a mouse the search is part of it, so it
+   *  stays for the whole search; a phone puts it away once a match takes you to the page. */
   const titleUp = $derived(controlsVisible || tocOpen || !!drawer || (searchOpen && (!isMobile || listOpen || searchAt < 0)))
 
   /** The page the line points at while dragging, in the same shape as `page`. */
@@ -1787,6 +1787,23 @@
 />
 
 <!-- The book's name is in the bar at the bottom. -->
+{#snippet searchLine(inline: boolean)}
+  <SearchBar
+    query={searchQuery}
+    {results}
+    {searching}
+    at={searchAt}
+    {listOpen}
+    {inline}
+    under={!inline && titleUp}
+    onSubmit={submitSearch}
+    onStep={stepMatch}
+    onPick={goToMatch}
+    onToggleList={() => (listOpen = !listOpen)}
+    onClose={closeSearch}
+  />
+{/snippet}
+
 <TitleBar brand={false} reveal={titleUp} overlay fullscreenButton={false} onleave={armHide}>
   {#snippet leading()}
     <button class="ghost" onclick={onBack} title="Back to library (Esc)">
@@ -1805,16 +1822,20 @@
     </button>
   {/snippet}
   {#snippet actions()}
-    <button
-      class="ghost nav"
-      class:on={searchOpen}
-      aria-pressed={searchOpen}
-      onclick={() => (searchOpen ? closeSearch() : openSearch())}
-      title="Search in book (Ctrl+F)"
-      aria-label="Search"
-    >
-      <Icon name="search" />
-    </button>
+    {#if searchOpen && !isMobile}
+      {@render searchLine(true)}
+    {:else}
+      <button
+        class="ghost nav"
+        class:on={searchOpen}
+        aria-pressed={searchOpen}
+        onclick={() => (searchOpen ? closeSearch() : openSearch())}
+        title="Search in book (Ctrl+F)"
+        aria-label="Search"
+      >
+        <Icon name="search" />
+      </button>
+    {/if}
     <button
       class="ghost nav"
       class:on={drawer === 'notes'}
@@ -1914,21 +1935,7 @@
       onEditNote={(cfi) => (noting = highlights.find((h) => h.cfi === cfi) ?? null)}
     />
   {/if}
-  {#if searchOpen}
-    <SearchBar
-      query={searchQuery}
-      {results}
-      {searching}
-      at={searchAt}
-      {listOpen}
-      under={titleUp}
-      onSubmit={submitSearch}
-      onStep={stepMatch}
-      onPick={goToMatch}
-      onToggleList={() => (listOpen = !listOpen)}
-      onClose={closeSearch}
-    />
-  {/if}
+  {#if searchOpen && isMobile}{@render searchLine(false)}{/if}
   <div class="note" class:open={!!note} class:raised={controlsVisible} aria-hidden={!note} role="region" aria-label="Note">
     <div class="note-head">
       <span class="note-label">{note?.label ?? ''}</span>
