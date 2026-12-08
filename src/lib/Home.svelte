@@ -111,7 +111,7 @@
   /** Esc leaves the notes or settings page, unless it is for a dialog or a text field there. */
   function onEscape(e: KeyboardEvent) {
     if (e.key !== 'Escape' || page === 'library') return
-    if (bookMenu.id || document.querySelector('[aria-modal="true"]') || (e.target as Element).closest?.('input, textarea, select')) return
+    if (bookMenu.id || document.querySelector('[aria-modal="true"], [role="listbox"]') || (e.target as Element).closest?.('input, textarea')) return
     goUp()
   }
   /** Up from the page that is open; inside a catalog, one catalog page at a time. */

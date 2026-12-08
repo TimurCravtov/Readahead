@@ -50,7 +50,7 @@
       browser ? browser.open(e.payload) : window.open(e.payload)
     })
     const listener = onBackButtonPress(() => {
-      if (reading || bookMenu.id || document.querySelector('[aria-modal="true"]')) {
+      if (reading || bookMenu.id || document.querySelector('[aria-modal="true"], [role="listbox"]')) {
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
       } else if (libraryPage === 'catalogs' && catalogBack()) return
       else if (libraryPage !== 'library') libraryPage = 'library'

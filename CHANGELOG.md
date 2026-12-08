@@ -17,6 +17,7 @@ each with a list.
 ### Improved
 
 - The Notes page searches and sorts like the library, and a book's notes slide open.
+- Sorting and grouping open the app's own list instead of the system's.
 
 ### Fixed
 
