@@ -1568,7 +1568,8 @@
   }}
 />
 
-<TitleBar title={book.author ? `${book.author} - ${book.title}` : book.title} reveal={controlsVisible || tocOpen || !!drawer} overlay fullscreenButton={false} onleave={armHide}>
+<!-- The book's name is in the bar at the bottom. -->
+<TitleBar brand={false} reveal={controlsVisible || tocOpen || !!drawer} overlay fullscreenButton={false} onleave={armHide}>
   {#snippet leading()}
     <button class="ghost" onclick={onBack} title="Back to library (Esc)">
       <Icon name="back" />
@@ -1744,6 +1745,10 @@
           <Icon name="redo" size={16} />
         </button>
       </div>
+      <div class="about" title={book.author ? `${book.author} - ${book.title}` : book.title}>
+        <span class="book-title">{book.title}</span>
+        {#if book.author}<span class="book-author">{book.author}</span>{/if}
+      </div>
       </div>
       <div class="track-slot">
         <ProgressBar
@@ -1892,6 +1897,10 @@
   .hist button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
   .hist button:disabled { opacity: 0.3; cursor: default; }
   .track-slot { min-width: 0; }
+  .about { flex: 1; display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+  .about span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .book-title { color: var(--fg); font-size: 0.82rem; }
+  .book-author { font-size: 0.72rem; }
   .labels .num { white-space: nowrap; font-variant-numeric: tabular-nums; }
   .aa {
     display: grid; place-items: center; width: 36px; height: 30px; padding: 0; margin-right: -6px;
@@ -1915,7 +1924,12 @@
   :global(html.mobile) .labels { display: flex; flex-wrap: wrap; height: auto; gap: 0 0.6rem; padding: 0.1rem 0 0.3rem; font-size: 0.95rem; }
   :global(html.mobile) .side { display: contents; }
   :global(html.mobile) .track-slot { order: -1; flex: 1 1 100%; }
-  :global(html.mobile) .hist { gap: 0.25rem; margin-right: auto; }
+  :global(html.mobile) .hist { gap: 0.25rem; margin-right: 0; }
+  /* Between the history buttons and the settings one. */
+  :global(html.mobile) .about { align-items: center; }
+  :global(html.mobile) .about span { max-width: 100%; }
+  :global(html.mobile) .book-title { font-size: 0.95rem; }
+  :global(html.mobile) .book-author { font-size: 0.8rem; }
   :global(html.mobile) .hist button, :global(html.mobile) .aa { width: 46px; height: 46px; margin: 0; }
   :global(html.mobile) .note.raised { bottom: 120px; }
 </style>
