@@ -346,6 +346,22 @@ const renderLayers = async (page, doc, viewport) => {
         .render({ annotations: await page.getAnnotations() })
 }
 
+// Readahead patch: a page's text for the search, laid out in the same elements as the page on screen (renderPage), so
+// that the address of a match found here points at the same words there.
+const textDocument = async page => {
+    const doc = document.implementation.createHTMLDocument('')
+    doc.body.innerHTML = '<div id="canvas"></div><div class="textLayer"></div><div class="annotationLayer"></div>'
+    const container = doc.querySelector('.textLayer')
+    await new pdfjsLib.TextLayer({
+        textContentSource: await page.streamTextContent(),
+        container, viewport: page.getViewport({ scale: 1 }),
+    }).render()
+    // A space where a line ends, so words on two lines are not run together. (Text between elements, so it moves no
+    // element's address.)
+    for (const br of container.querySelectorAll('br')) br.after(' ')
+    return doc
+}
+
 const renderPage = async (page, getImageBlob, pictures) => {
     const viewport = page.getViewport({ scale: 1 })
     if (getImageBlob) {
@@ -455,6 +471,7 @@ export const makePDF = async file => {
             cache.set(i, url)
             return url
         },
+        createDocument: async () => textDocument(await pdf.getPage(i + 1)),
         size: 1000,
     }))
     book.isExternal = uri => /^\w+:/i.test(uri)

@@ -425,7 +425,14 @@
       for await (const r of v.search({ query: q })) {
         if (token !== searchToken) return // a newer search took over
         const item = r as { label?: string; subitems?: SearchGroup['items'] }
-        if (item.subitems) results = [...results, { label: item.label ?? '', items: item.subitems }]
+        if (!item.subitems) continue
+        let label = item.label ?? ''
+        // A PDF's matches go by page: it may have no chapters at all.
+        if (v.isFixedLayout) {
+          const to = v.resolveNavigation(item.subitems[0]!.cfi) as { index: number }
+          label = `Page ${to.index + 1}${label ? ` · ${label}` : ''}`
+        }
+        results = [...results, { label, items: item.subitems }]
       }
     } catch (err) {
       console.warn('Search failed', err)
@@ -452,6 +459,29 @@
     if (first) await v.goTo(match.cfi)
     else await v.renderer.goTo(v.resolveNavigation(match.cfi) as { index: number })
     markMatch(match.cfi)
+    await showOnPage(match.cfi)
+  }
+
+  /** A zoomed-in PDF page does not move by itself: bring the match into view. */
+  async function showOnPage(cfi: string) {
+    const v = view
+    if (!v?.isFixedLayout) return
+    const { index, anchor } = v.resolveNavigation(cfi) as unknown as { index: number; anchor: (doc: Document) => Range }
+    // The page's text arrives a moment after its picture.
+    for (let i = 0; i < 20; i++) {
+      const doc = v.renderer.getContents?.().find((c) => c.index === index)?.doc
+      const frame = doc?.defaultView?.frameElement?.getBoundingClientRect()
+      if (doc && frame && doc.querySelector('.textLayer span')) {
+        const r = anchor(doc).getBoundingClientRect()
+        const box = v.renderer.getBoundingClientRect()
+        const x = frame.left + r.left + r.width / 2
+        const y = frame.top + r.top + r.height / 2
+        if (x < box.left || x > box.right || y < box.top || y > box.bottom)
+          v.renderer.scrollBy({ left: x - box.left - box.width / 2, top: y - box.top - box.height / 2 })
+        return
+      }
+      await new Promise((done) => setTimeout(done, 100))
+    }
   }
 
   function stepMatch(by: 1 | -1) {
