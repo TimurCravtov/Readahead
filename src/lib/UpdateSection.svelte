@@ -72,15 +72,10 @@
   }
   .actions { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.5rem; }
   button, .btn-link {
-    padding: 0.4rem 0.75rem; border-radius: 8px; font-size: 0.8rem;
-    border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
-    text-decoration: none; color: inherit;
+    padding: 0.55rem 1.1rem; border: none; border-radius: 999px; font-size: 0.9rem; font-weight: 550;
+    background: color-mix(in srgb, var(--fg) 8%, transparent); text-decoration: none; color: inherit;
   }
-  button.primary {
-    background: var(--accent, currentColor);
-    color: var(--bg, #fff);
-    border-color: transparent;
-  }
+  button.primary { background: var(--accent, currentColor); color: #fff; }
   button:disabled { opacity: 0.55; cursor: default; }
   .error { color: #c44; font-size: 0.78rem; }
 </style>

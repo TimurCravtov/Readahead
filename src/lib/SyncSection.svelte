@@ -12,6 +12,7 @@
     ago,
   } from './sync.svelte'
   import { onMount } from 'svelte'
+  import Icon from './Icon.svelte'
 
   let choosing = $state<'own' | null>(null)
   let clientId = $state('')
@@ -56,14 +57,19 @@
 </script>
 
 <section>
-  <h3>Sync</h3>
   {#if st?.provider}
-    <p class="line"><strong>{label}</strong>{#if st.provider === 'folder'}<span class="path" title={st.folder}> · {st.folder}</span>{/if}</p>
+    <div class="account">
+      <span class="badge"><Icon name={st.provider === 'folder' ? 'folder' : 'cloud'} size={22} /></span>
+      <span class="who">
+        <strong>{label}</strong>
+        <span class="sub">{st.lastSync ? `Synced ${ago(st.lastSync)}` : 'Not synced yet'}{sync.summary ? ` · ${sync.summary}` : ''}</span>
+        {#if st.provider === 'folder'}<span class="sub path" title={st.folder}>{st.folder}</span>{/if}
+      </span>
+    </div>
     <p class="note">
-      {st.lastSync ? `Synced ${ago(st.lastSync)}` : 'Not synced yet'}{sync.summary ? ` · ${sync.summary}` : ''}. Your books,
-      reading position, highlights and bookmarks follow you between devices; a book removed here is removed everywhere.
+      Your books, reading position, highlights and bookmarks follow you between devices; a book removed here is removed
+      everywhere. A book’s ⋯ menu can keep it on this device only.
     </p>
-    <p class="note">Right-click a book to sync it or keep it on this device only.</p>
     {#if st.excluded}
       <p class="note">
         {st.excluded} {st.excluded === 1 ? 'book was' : 'books were'} removed from this device only.
@@ -94,20 +100,26 @@
     </div>
   {:else}
     <p class="note">Keep your books, reading position, highlights and bookmarks in step across your devices.</p>
-    <div class="actions">
-      {#if st?.gdriveBuiltin}
-        <button onclick={() => connectDrive(false)} disabled={sync.busy}>
-          {signingIn ? `Waiting for the browser… ${timeLeft}` : 'Google Drive'}
-        </button>
-      {:else}
-        <button onclick={() => (choosing = 'own')}>Google Drive</button>
-      {/if}
-      {#if signingIn}
-        <button onclick={cancelSignIn}>Cancel</button>
-      {:else}
-        <button onclick={pickFolder} disabled={sync.busy}>Folder…</button>
-      {/if}
-    </div>
+    <button class="choice" onclick={() => (st?.gdriveBuiltin ? connectDrive(false) : (choosing = 'own'))} disabled={sync.busy}>
+      <span class="badge"><Icon name="cloud" size={22} /></span>
+      <span class="who">
+        <strong>Google Drive</strong>
+        <span class="sub">{signingIn ? `Waiting for the browser… ${timeLeft}` : 'In a folder of your own Drive'}</span>
+      </span>
+      <Icon name="chevron" size={16} />
+    </button>
+    {#if signingIn}
+      <div class="actions"><button onclick={cancelSignIn}>Cancel</button></div>
+    {:else}
+      <button class="choice" onclick={pickFolder} disabled={sync.busy}>
+        <span class="badge"><Icon name="folder" size={22} /></span>
+        <span class="who">
+          <strong>A folder</strong>
+          <span class="sub">One that Dropbox, OneDrive or Syncthing keeps in step</span>
+        </span>
+        <Icon name="chevron" size={16} />
+      </button>
+    {/if}
     {#if signingIn}
       <p class="note wait">
         Finish signing in in your browser within {timeLeft}. If Google shows an error there instead, cancel here.
@@ -121,26 +133,35 @@
 </section>
 
 <style>
-  p { margin: 0 0 0.5rem; }
-  .line { display: flex; min-width: 0; }
-  .path { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
-  .note { color: var(--muted); font-size: 0.78rem; line-height: 1.4; }
-  .actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
-  button {
-    padding: 0.4rem 0.75rem; border-radius: 8px; font-size: 0.8rem;
-    border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
+  p { margin: 0 0 0.8rem; }
+  .note { color: var(--muted); font-size: 0.82rem; line-height: 1.5; }
+  .account { display: flex; align-items: center; gap: 0.85rem; margin-bottom: 0.9rem; }
+  .badge {
+    flex-shrink: 0; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+    color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, transparent);
   }
-  button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; text-align: left; }
+  .who strong { font-size: 1rem; font-weight: 600; }
+  .sub { color: var(--muted); font-size: 0.8rem; line-height: 1.35; }
+  .path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+  .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+  .actions button { flex: 1; }
+  button {
+    padding: 0.55rem 1rem; border: none; border-radius: 999px; font-size: 0.9rem; font-weight: 550;
+    background: color-mix(in srgb, var(--fg) 8%, transparent);
+  }
+  button:hover:not(:disabled) { color: var(--fg); background: color-mix(in srgb, var(--fg) 13%, transparent); }
   button:disabled { opacity: 0.5; cursor: default; }
-  button.primary { border-color: var(--accent); color: var(--accent); }
-  button.link.inline { padding: 0; font-size: inherit; }
-  button.link { border: none; padding: 0.5rem 0 0; color: var(--muted); font-size: 0.74rem; text-decoration: underline; }
-  button.link:hover:not(:disabled) { color: var(--accent); }
+  button.primary, button.primary:hover:not(:disabled) { color: #fff; background: var(--accent); }
+  .choice { display: flex; align-items: center; gap: 0.85rem; width: 100%; margin-bottom: 0.6rem; padding: 0.7rem 0.85rem; border-radius: 14px; }
+  .link { padding: 0.5rem 0 0; color: var(--muted); font-size: 0.78rem; font-weight: 400; text-decoration: underline; background: none; }
+  .link:hover:not(:disabled) { color: var(--accent); background: none; }
+  .link.inline { padding: 0; font-size: inherit; }
   input {
-    width: 100%; box-sizing: border-box; margin-bottom: 0.4rem; padding: 0.4rem 0.55rem; border-radius: 8px;
-    border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent); background: transparent; color: var(--fg); font: inherit; font-size: 0.8rem;
+    width: 100%; box-sizing: border-box; margin-bottom: 0.5rem; padding: 0.65rem 0.85rem; border-radius: 12px;
+    border: 1px solid color-mix(in srgb, var(--muted) 35%, transparent); background: transparent; color: var(--fg); font: inherit; font-size: 0.85rem;
   }
   input:focus { outline: none; border-color: var(--accent); }
-  .wait { margin: 0.5rem 0 0; }
-  .error { color: var(--accent); font-size: 0.78rem; margin: 0.5rem 0 0; }
+  .wait { margin: 0.6rem 0 0; }
+  .error { color: var(--accent); font-size: 0.82rem; margin: 0.6rem 0 0; }
 </style>

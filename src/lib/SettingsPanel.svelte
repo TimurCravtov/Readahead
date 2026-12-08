@@ -132,6 +132,8 @@
     {#each tabs as t}
       <button role="tab" aria-selected={active === t.id} class:active={active === t.id} onclick={() => (tab = t.id)}>{t.label}</button>
     {/each}
+    <!-- The marker under the chosen tab; the tabs are all one width, so it moves by whole tabs. -->
+    <i class="marker" style="width: {100 / tabs.length}%; translate: {tabs.findIndex((t) => t.id === active) * 100}% 0"></i>
   </div>
   <div class="body">
   {#if show('theme')}
@@ -449,20 +451,23 @@
   .panel { overflow: hidden; padding: 0; gap: 0; height: min(58dvh, 440px); max-height: none; }
   .panel .body { flex: 1; min-height: 0; overflow-y: auto; padding: 0.8rem 0.9rem 1rem; }
   .tabs {
-    display: flex; flex-shrink: 0; gap: 0.1rem; padding: 0.3rem 0.5rem 0; /* the tabs share the width: no sideways scrolling */
-    border-bottom: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
+    position: relative; display: flex; flex-shrink: 0; /* the tabs share the width: no sideways scrolling */
+    margin: 0.3rem 0.5rem 0; border-bottom: 1px solid color-mix(in srgb, var(--muted) 20%, transparent);
   }
   .tabs button {
-    position: relative; flex: 1 1 0; min-width: 0; padding: 0.5rem 0; border: none; border-bottom: 2px solid transparent;
-    border-radius: 8px 8px 0 0; background: transparent; color: var(--muted); font-size: 0.85rem; font-weight: 600;
+    flex: 1 1 0; min-width: 0; padding: 0.55rem 0 0.65rem; border: none; border-radius: 10px; background: transparent;
+    color: var(--muted); font-size: 0.85rem; font-weight: 600; transition: color 200ms ease;
   }
   .tabs button:hover { color: var(--fg); }
-  .tabs button.active { color: var(--accent); }
-  /* The line under the chosen tab grows out from its middle. */
-  .tabs button::after {
-    content: ''; position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; background: var(--accent); transform: scaleX(0);
+  .tabs button.active { color: var(--fg); }
+  .marker {
+    position: absolute; left: 0; bottom: -2px; display: flex; justify-content: center; pointer-events: none;
+    transition: translate 300ms cubic-bezier(0.3, 0.9, 0.2, 1);
   }
-  .tabs button.active::after { transform: scaleX(1); transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .marker::after { content: ''; width: 26px; height: 3px; border-radius: 3px; background: var(--accent); }
+  /* A tab's settings ease in as it is chosen. */
+  .body > :global(*) { animation: tab-in 200ms ease-out; }
+  @keyframes tab-in { from { opacity: 0; translate: 0 6px; } }
   /* Fonts as wrapping chips and smaller swatches, so a tab shows more at once. */
   .panel .fonts { flex-direction: row; flex-wrap: wrap; gap: 0.35rem; }
   .panel .font, :global(html.mobile) .panel .font {
@@ -479,7 +484,10 @@
   .fs:hover { background: color-mix(in srgb, var(--fg) 11%, transparent); color: var(--fg); }
   .fs kbd { margin-left: auto; font: inherit; font-size: 0.72rem; color: var(--muted); }
   .note { margin: 0; color: var(--muted); font-size: 0.78rem; }
-  h3 { margin: 0 0 0.5rem; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  /* One style for every group's heading, the ones drawn by other components (updates, reminder) included. */
+  .panel .body :global(section h3) {
+    margin: 0 0 0.75rem; font-size: 0.85rem; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted);
+  }
   button { border: 1px solid transparent; }
 
   .themes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem; }
@@ -553,7 +561,7 @@
     left: 0; right: 0; width: auto; bottom: 100%; gap: 1.3rem; padding: 1rem 1rem 1.2rem;
     max-height: 68dvh; border-radius: 18px 18px 0 0; border-width: 1px 0 0; font-size: 1.05rem;
   }
-  :global(html.mobile) h3 { font-size: 0.8rem; margin-bottom: 0.7rem; }
+  :global(html.mobile) .panel .body :global(section h3) { font-size: 0.95rem; }
   :global(html.mobile) .note { font-size: 0.9rem; }
   :global(html.mobile) .themes { gap: 0.6rem; }
   :global(html.mobile) .theme { font-size: 0.9rem; gap: 0.4rem; }
@@ -580,6 +588,24 @@
     position: static; width: auto; height: auto; max-height: none; overflow: visible;
     border: none; border-radius: 0; box-shadow: none; background: transparent;
   }
-  .panel.page .tabs { padding: 0; }
-  .panel.page .body, :global(html.mobile) .panel.page .body { overflow: visible; padding: 1.1rem 0 0; }
+  /* As a page, every group of settings is a card. */
+  .panel.page .tabs { margin: 0; }
+  .panel.page .body, :global(html.mobile) .panel.page .body { gap: 0.8rem; overflow: visible; padding: 1rem 0 0; }
+  .panel.page .body > .note { padding: 0 0.3rem; }
+  .panel.page .body :global(section) { padding: 1.1rem; border-radius: 18px; background: color-mix(in srgb, var(--fg) 4.5%, transparent); }
+  /* On a card the chips and choices need a touch more colour to stand out from it. */
+  .panel.page .font:not(.active), :global(html.mobile) .panel.page .font:not(.active),
+  .panel.page .align:not(.active), .panel.page .layout:not(.active), .panel.page .palette:not(.active) {
+    background: color-mix(in srgb, var(--fg) 7%, transparent);
+  }
+  .panel.page .fs { margin: 0 0 0.6rem; padding: 0.7rem 0.85rem; border: none; border-radius: 12px; font-size: 0.95rem; background: color-mix(in srgb, var(--fg) 7%, transparent); }
+  .panel.page .fs:last-child { margin-bottom: 0; }
+
+  /* Sliders: a thin rounded track with a round handle, the same over a book and on the page. */
+  .panel input[type='range'] { appearance: none; -webkit-appearance: none; height: 28px; margin: 0; background: transparent; cursor: pointer; }
+  .panel input[type='range']::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--fg) 14%, transparent); }
+  .panel input[type='range']::-webkit-slider-thumb {
+    appearance: none; -webkit-appearance: none; width: 19px; height: 19px; margin-top: -7px; border-radius: 50%;
+    background: var(--accent); box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+  }
 </style>
