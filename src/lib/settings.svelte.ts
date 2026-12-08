@@ -64,6 +64,7 @@ export const HIGHLIGHT_PALETTES: { name: string; colors: string[] }[] = [
   { name: 'Vivid', colors: ['#ffd400', '#00c853', '#0091ff', '#ff2d75', '#9c3dff'] },
   { name: 'Earth', colors: ['#d9a441', '#8a9a5b', '#5f8a8b', '#c1666b', '#8d6a9f'] },
   { name: 'Ocean', colors: ['#7fd1c1', '#3fb0ac', '#4a95ee', '#5b6ee1', '#8f7ee7'] },
+  { name: 'Sunset', colors: ['#ffc94d', '#ff9457', '#f2646b', '#d9569c', '#8e6cd0'] },
 ]
 
 export const DEFAULT_FONT_SIZE = 18

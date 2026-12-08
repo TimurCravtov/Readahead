@@ -442,6 +442,7 @@
     font-size: 0.75rem; background: color-mix(in srgb, var(--fg) 5%, transparent);
   }
   .palette.active { border-color: var(--accent); color: var(--accent); }
+  .palettes + .note { margin-top: 0.9rem; }
   .dots { display: flex; gap: 3px; }
   .dots i { width: 13px; height: 13px; border-radius: 50%; }
   .shades { display: flex; justify-content: space-between; gap: 0.4rem; }
