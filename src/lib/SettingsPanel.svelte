@@ -38,7 +38,7 @@
 
   /** Fixed-layout books (comics) have no text to reflow, so only the theme applies. */
   // "above": a panel over the book, above the reader's controls. "page": the library's settings, on a page of their own.
-  let { fixedLayout = false, placement = 'above' }: { fixedLayout?: boolean; placement?: 'above' | 'page' } = $props()
+  let { fixedLayout = false, pdf = false, placement = 'above' }: { fixedLayout?: boolean; pdf?: boolean; placement?: 'above' | 'page' } = $props()
 
   // The settings are in tabs. Over a book they are in a panel of one fixed height, so the page behind it stays in view
   // while a setting changes.
@@ -136,8 +136,23 @@
     <i class="marker" style="width: {100 / tabs.length}%; translate: {tabs.findIndex((t) => t.id === active) * 100}% 0"></i>
   </div>
   <div class="body">
+  {#snippet pdfPages()}
+    <section>
+      <h3>PDF</h3>
+      <label class="switch">
+        <span>Dark pages (invert colours)</span>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={settings.pdfInvert}
+          onchange={(e) => updateSettings({ pdfInvert: e.currentTarget.checked })}
+        />
+      </label>
+    </section>
+  {/snippet}
   {#if show('theme')}
   {#if placement === 'page'}<p class="note">These apply to every book you read.</p>{/if}
+  {#if pdf}{@render pdfPages()}{/if}
   <section>
     <h3>Theme</h3>
     <div class="themes">
@@ -228,6 +243,9 @@
       </div>
     </section>
   {/if}
+
+  <!-- Under the themes on the settings page; a PDF being read has it first. -->
+  {#if placement === 'page' && show('theme')}{@render pdfPages()}{/if}
 
   {#if !fixedLayout}
     {#if show('text')}

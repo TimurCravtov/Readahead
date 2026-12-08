@@ -1269,7 +1269,7 @@
   }
 
   /** Push the theme, font and layout settings into the open book. */
-  function applySettings(s: Omit<ReaderSettings, 'lightTheme' | 'darkTheme' | 'highlightStyle' | 'fullscreenInfo' | 'showContinue' | 'marginsChosen' | 'customTheme' | 'appCss' | 'highlightColors' | 'volumeKeys'>) {
+  function applySettings(s: Omit<ReaderSettings, 'lightTheme' | 'darkTheme' | 'highlightStyle' | 'fullscreenInfo' | 'showContinue' | 'marginsChosen' | 'customTheme' | 'appCss' | 'highlightColors' | 'volumeKeys' | 'pdfInvert'>) {
     const r = view?.renderer
     if (!view || !r) return
     r.setStyles?.(bookCSS(s))
@@ -1323,6 +1323,15 @@
       applySettings(s)
       relayout()
     })
+  })
+
+  /** A PDF page in dark colours, when wanted (the style is in vendor/foliate-js/pdf.js). */
+  const darkenPage = (doc: Document, on: boolean) => {
+    if (book.format === 'pdf') doc.documentElement.classList.toggle('readahead-invert', on)
+  }
+  $effect(() => {
+    const on = settings.pdfInvert
+    untrack(() => view?.renderer.getContents?.().forEach((c) => c.doc && darkenPage(c.doc, on)))
   })
 
   // The custom theme's colors change the look of the pages, not their layout: restyle without re-paginating.
@@ -1610,6 +1619,7 @@
     v.addEventListener('load', (e) => {
       const { doc, index } = (e as CustomEvent<{ doc: Document; index: number }>).detail
       doc.addEventListener('keydown', onKey)
+      darkenPage(doc, settings.pdfInvert)
       // Events inside the book's frame don't reach the window; its coordinates are the frame's own. A fixed page
       // (PDF) turns off the browser's own pinch in its CSS, so its listeners need not hold up scrolling.
       attachZoom(
@@ -2032,7 +2042,7 @@
       </button>
       </div>
     </div>
-    {#if settingsOpen}<SettingsPanel {fixedLayout} />{/if}
+    {#if settingsOpen}<SettingsPanel {fixedLayout} pdf={book.format === 'pdf'} />{/if}
   </div>
 </div>
 
