@@ -70,6 +70,7 @@ pub fn run() {
             opds::remove_catalog,
             opds::opds_fetch,
             opds::opds_download,
+            opds::opds_cover,
             library::import_book_uri,
             library::list_books,
             library::read_library_book,

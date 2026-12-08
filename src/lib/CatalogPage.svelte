@@ -5,7 +5,7 @@
   import Menu from './Menu.svelte'
   import { bookMenu, menuAction, openMenuAtPointer } from './bookMenu.svelte'
   import { BUILTIN, catalogs, loadCatalogs, removeCatalog, type Catalog } from './catalogs.svelte'
-  import { downloadBook, loadFeed, prepareSearch, type CatalogBook, type Feed, type Field, type Searcher } from './opds'
+  import { downloadBook, loadFeed, prepareSearch, saveCatalogCover, type CatalogBook, type Feed, type Field, type Searcher } from './opds'
   import { readMetadata, type Book } from './library'
   import { setBookFolder } from './folders'
   import { libraryNav } from './libraryNav.svelte'
@@ -128,6 +128,8 @@
       const { book, isNew } = await downloadBook(file, b.title)
       got[file.url] = book
       if (isNew && into) await setBookFolder(book.id, into)
+      // Before the library hears of the book: reading its file next puts the file's own cover over this one.
+      if (isNew) await saveCatalogCover(book.id, b.cover).catch((e) => console.warn('No catalog cover', e))
       await onAdded()
       if (isNew) readMetadata(book).then(onAdded, console.error)
       say(isNew ? `Added “${b.title}”` : `“${b.title}” is already in your library`)
