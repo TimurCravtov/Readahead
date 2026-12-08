@@ -9,6 +9,34 @@ each with a list.
 
 ## Unreleased
 
+## 0.6.0 — 2026-12-08
+
+### New
+
+- PDFs: highlight and underline text, and search inside them. (Scanned pages are pictures, with no text to find.)
+- Searching a book now has its own line under the top bar: press Enter for a list of matches with the words around
+  them, tap one to go there, step through them with the arrows, and close it when you are done.
+- The contents show the page each chapter starts on.
+- On Windows, pinch on a trackpad to zoom.
+- A sixth set of highlight colours, Sunset.
+
+### Improved
+
+- PDF pages turn and zoom much faster, and pages are drawn ahead of you.
+- A new **Continue reading** card with the cover and how far you are.
+- Settings are tidier, with sliding tabs, wider cards on phones and clearer sync choices. Your other light or dark theme
+  (the one the page's corner switches to) is lightly tinted.
+- Lighter search and sorting in the library; on phones the app's name is in the title bar.
+- While reading, the book's title and author sit in the bottom bar, and a tap in the middle no longer shows the page
+  number or percent.
+- On phones, the contents and side panels leave room to tap outside and close them.
+- Smaller messages at the bottom of the library.
+
+### Fixed
+
+- Books downloaded from online catalogs keep the cover you saw there when their file has none.
+- Phones no longer offer a two-column layout.
+
 ## 0.5.0 — 2026-12-07
 
 ### New
