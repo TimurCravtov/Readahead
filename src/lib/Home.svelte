@@ -636,7 +636,7 @@
 
 {#if importing || toast}
   <div class="toast" class:done={toastDone && !importing} role="status">
-    {#if toastDone && !importing}<span class="tick"><Icon name="check" size={15} /></span>{/if}
+    {#if toastDone && !importing}<span class="tick"><Icon name="check" size={14} /></span>{/if}
     {importing ? `Importing… ${importing} left` : toast}
   </div>
 {/if}
@@ -680,13 +680,13 @@
      half the screen wide, and wrapped short messages.) */
   .toast {
     position: fixed; left: 1rem; right: 1rem; bottom: 1.5rem; z-index: 60; margin: 0 auto; width: fit-content; max-width: 28rem;
-    display: flex; align-items: center; gap: 0.6rem; padding: 0.65rem 1.15rem; border-radius: 22px; font-size: 0.88rem; line-height: 1.35;
+    display: flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.85rem; border-radius: 18px; font-size: 0.8rem; line-height: 1.35;
     background: color-mix(in srgb, var(--fg) 11%, var(--bg)); color: var(--fg);
-    box-shadow: 0 10px 30px rgb(0 0 0 / 0.28), 0 0 0 1px color-mix(in srgb, var(--fg) 8%, transparent);
+    box-shadow: 0 6px 18px rgb(0 0 0 / 0.2), 0 0 0 1px color-mix(in srgb, var(--fg) 8%, transparent);
     animation: toast-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .toast.done { padding-left: 0.7rem; }
-  .tick { display: grid; place-items: center; flex-shrink: 0; width: 24px; height: 24px; border-radius: 50%; background: #2f9e66; color: #fff; }
+  .tick { display: grid; flex-shrink: 0; color: var(--muted); }
   @keyframes toast-up { from { opacity: 0; translate: 0 12px; } }
-  :global(html.mobile) .toast { bottom: calc(1.5rem + env(safe-area-inset-bottom)); font-size: 1rem; }
+  :global(html.mobile) .toast { bottom: calc(1.25rem + env(safe-area-inset-bottom)); font-size: 0.85rem; }
 </style>
