@@ -110,6 +110,9 @@ pub struct HighlightState {
     pub progress: Option<f64>,
     pub created_at: i64,
     pub updated_at: i64,
+    /// The reader's own words on it: None if never written on, "" if taken off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -233,7 +236,15 @@ pub fn merge_book(a: &BookState, b: &BookState, now: i64) -> BookState {
         tombs.get(&(kind.to_string(), cfi.to_string())).is_some_and(|&at| at >= stamp)
     };
 
-    let highlights: Vec<_> = newest(&a.highlights, &b.highlights)
+    // Versions of the app from before written notes save highlights without them: give such a copy back the note of
+    // the same highlight. (A note taken off is "", not missing.)
+    let mut marked = newest(&a.highlights, &b.highlights);
+    let mut noted: Vec<&HighlightState> = a.highlights.iter().chain(&b.highlights).filter(|h| h.note.is_some()).collect();
+    noted.sort_by_key(|h| std::cmp::Reverse(h.stamp()));
+    for h in marked.values_mut().filter(|h| h.note.is_none()) {
+        h.note = noted.iter().find(|n| n.cfi == h.cfi && n.created_at == h.created_at).and_then(|n| n.note.clone());
+    }
+    let highlights: Vec<_> = marked
         .into_values()
         .filter(|h| !deleted("highlight", &h.cfi, h.stamp()))
         .collect();
@@ -326,7 +337,22 @@ mod tests {
             progress: None,
             created_at: at,
             updated_at: at,
+            note: None,
         }
+    }
+
+    #[test]
+    fn a_note_survives_a_copy_that_does_not_know_notes() {
+        let written = HighlightState { note: Some("mine".into()), ..hl("x", "yellow", 1) };
+        // An older app changed the colour later, and saved no note.
+        let recoloured = HighlightState { color: "blue".into(), updated_at: 5, ..hl("x", "blue", 1) };
+        let both = merge_book(&book(vec![written.clone()], vec![]), &book(vec![recoloured], vec![]), 10);
+        assert_eq!(both.highlights[0].color, "blue");
+        assert_eq!(both.highlights[0].note.as_deref(), Some("mine"));
+        // A note taken off stays off.
+        let cleared = HighlightState { note: Some(String::new()), updated_at: 7, ..written.clone() };
+        let both = merge_book(&book(vec![written], vec![]), &book(vec![cleared], vec![]), 10);
+        assert_eq!(both.highlights[0].note.as_deref(), Some(""));
     }
 
     fn book(highlights: Vec<HighlightState>, tombstones: Vec<Tombstone>) -> BookState {

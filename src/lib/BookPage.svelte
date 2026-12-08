@@ -172,6 +172,7 @@
         <li>
           <button onclick={() => onRead(book, h.cfi)}>
             <span class="quote" class:underline={h.style === 'underline'} style="--c: {colorValue(h.color)}">{h.text}</span>
+            {#if h.note}<span class="written">{h.note}</span>{/if}
             <span class="when">{[percent(h.progress), day(h.createdAt)].filter(Boolean).join(' · ')}</span>
           </button>
         </li>
@@ -231,6 +232,7 @@
   .excerpt { color: var(--muted); font-size: 0.85rem; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .when { color: var(--muted); font-size: 0.75rem; }
   .quote { background: color-mix(in srgb, var(--c) 35%, transparent); border-radius: 3px; line-height: 1.55; }
+  .written { display: block; white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 0.35rem; padding-left: 0.6rem; border-left: 2px solid var(--accent); }
   .quote.underline { background: none; text-decoration: underline 2px var(--c); text-underline-offset: 3px; }
 
   /* Narrow: a smaller cover beside the title, and Read across the whole width under them. */

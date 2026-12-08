@@ -148,6 +148,8 @@ pub struct Highlight {
     /// 0..1 through the book where the passage starts; None until it has been worked out.
     progress: Option<f64>,
     created_at: i64,
+    /// What the reader wrote about it: None if never written on, "" if taken off.
+    note: Option<String>,
 }
 
 /// A highlight together with the book it belongs to, for the page of all notes.
@@ -236,6 +238,7 @@ impl Library {
         add_column(&db, "bookmarks", "name", "TEXT NOT NULL DEFAULT ''");
         // When an annotation last changed, so a sync can tell which copy is newer.
         add_column(&db, "highlights", "updated_at", "INTEGER NOT NULL DEFAULT 0");
+        add_column(&db, "highlights", "note", "TEXT");
         // Per book: whether this device syncs it, when it was last confirmed in step with the
         // store (null: not yet), and when syncing was last switched on (it counts as re-added).
         add_column(&db, "books", "sync_enabled", "INTEGER NOT NULL DEFAULT 1");
@@ -581,7 +584,7 @@ pub async fn list_highlights(lib: State<'_, Library>, book_id: String) -> Result
     let db = lib.db.lock().map_err(err)?;
     let mut stmt = db
         .prepare(
-            "SELECT cfi, section, color, style, text, progress, created_at FROM highlights
+            "SELECT cfi, section, color, style, text, progress, created_at, note FROM highlights
              WHERE book_id = ?1 ORDER BY created_at",
         )
         .map_err(err)?;
@@ -595,6 +598,7 @@ pub async fn list_highlights(lib: State<'_, Library>, book_id: String) -> Result
                 text: r.get(4)?,
                 progress: r.get(5)?,
                 created_at: r.get(6)?,
+                note: r.get(7)?,
             })
         })
         .map_err(err)?
@@ -609,7 +613,7 @@ pub async fn list_all_highlights(lib: State<'_, Library>) -> Result<Vec<NoteEntr
     let db = lib.db.lock().map_err(err)?;
     let mut stmt = db
         .prepare(
-            "SELECT book_id, cfi, section, color, style, text, progress, created_at FROM highlights
+            "SELECT book_id, cfi, section, color, style, text, progress, created_at, note FROM highlights
              ORDER BY created_at DESC",
         )
         .map_err(err)?;
@@ -625,6 +629,7 @@ pub async fn list_all_highlights(lib: State<'_, Library>) -> Result<Vec<NoteEntr
                     text: r.get(5)?,
                     progress: r.get(6)?,
                     created_at: r.get(7)?,
+                    note: r.get(8)?,
                 },
             })
         })
@@ -634,7 +639,8 @@ pub async fn list_all_highlights(lib: State<'_, Library>) -> Result<Vec<NoteEntr
     Ok(rows)
 }
 
-/// Add a highlight, or change the colour and style of the one on the same passage.
+/// Add a highlight, or change the colour, style and note of the one on the same passage. Without a `note`, the one it
+/// has stays.
 #[tauri::command]
 pub async fn save_highlight(
     lib: State<'_, Library>,
@@ -645,14 +651,16 @@ pub async fn save_highlight(
     style: String,
     text: String,
     progress: Option<f64>,
+    note: Option<String>,
 ) -> Result<(), String> {
     let db = lib.db.lock().map_err(err)?;
     db.execute(
-        "INSERT INTO highlights (book_id, cfi, section, color, style, text, progress, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)
+        "INSERT INTO highlights (book_id, cfi, section, color, style, text, progress, created_at, updated_at, note)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8, ?9)
          ON CONFLICT(book_id, cfi) DO UPDATE SET
-             color = excluded.color, style = excluded.style, updated_at = excluded.updated_at",
-        params![book_id, cfi, section, color, style, text, progress.map(|p| p.clamp(0.0, 1.0)), now()],
+             color = excluded.color, style = excluded.style, updated_at = excluded.updated_at,
+             note = COALESCE(excluded.note, note)",
+        params![book_id, cfi, section, color, style, text, progress.map(|p| p.clamp(0.0, 1.0)), now(), note],
     )
     .map_err(err)?;
     db.execute(

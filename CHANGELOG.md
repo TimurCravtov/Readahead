@@ -9,6 +9,11 @@ each with a list.
 
 ## Unreleased
 
+### New
+
+- Write your own notes on highlights: select text (or tap a highlight) and press the pencil. They show in your notes,
+  can be searched, and sync with your highlights.
+
 ## 0.6.0 — 2026-12-08
 
 ### New

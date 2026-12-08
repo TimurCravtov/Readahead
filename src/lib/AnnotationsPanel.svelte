@@ -22,6 +22,7 @@
     onRename,
     onRenameShown,
     onDeleteHighlight,
+    onEditNote,
   }: {
     tab: PanelTab
     /** Both lists arrive in book order. */
@@ -41,6 +42,7 @@
     onRename: (cfi: string, name: string) => void
     onRenameShown: () => void
     onDeleteHighlight: (cfi: string) => void
+    onEditNote: (cfi: string) => void
   } = $props()
 
   // Bookmarks and notes are filtered here.
@@ -55,7 +57,7 @@
   const shownBookmarks = $derived(
     bookmarks.filter((b) => matches(filter.bookmarks, b.name, b.label, b.excerpt)),
   )
-  const shownHighlights = $derived(highlights.filter((h) => matches(filter.notes, h.text)))
+  const shownHighlights = $derived(highlights.filter((h) => matches(filter.notes, h.text, h.note ?? '')))
 
   const pos = (progress: number | null) => {
     if (progress == null) return ''
@@ -180,7 +182,7 @@
         </label>
       {/if}
       {#if shownHighlights.length}
-        <ul>
+        <ul class="highlights">
           {#each shownHighlights as h (h.cfi)}
             <li>
               <button class="item" onclick={() => onJump(h.cfi)}>
@@ -189,9 +191,13 @@
                   class:underline={h.style === 'underline'}
                   style="--c: {colorValue(h.color)}"
                 >{h.text}</span>
+                {#if h.note}<span class="written">{h.note}</span>{/if}
                 {#if pos(h.progress)}<span class="pct where">{pos(h.progress)}</span>{/if}
               </button>
               <span class="row-actions">
+                <button class="del" aria-label={h.note ? 'Edit note' : 'Add a note'} title={h.note ? 'Edit note' : 'Add a note'} onclick={() => onEditNote(h.cfi)}>
+                  <Icon name="pencil" size={15} />
+                </button>
                 <button class="del" aria-label="Remove highlight" title="Remove" onclick={() => onDeleteHighlight(h.cfi)}>
                   <Icon name="trash" size={15} />
                 </button>
@@ -282,6 +288,7 @@
     color: var(--fg); background: transparent; border: 1px solid var(--accent); outline: none;
   }
   .chapter { font-size: 0.75rem; color: var(--muted); }
+  .written { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.4; padding-left: 0.5rem; border-left: 2px solid var(--accent); }
   .where { align-self: flex-start; }
   .empty { margin: 2rem 1rem; text-align: center; color: var(--muted); font-size: 0.85rem; line-height: 1.5; }
 
@@ -305,5 +312,8 @@
   :global(html.mobile) .text { font-size: 0.9rem; }
   :global(html.mobile) .row-actions { opacity: 1; top: 0.5rem; right: 0.3rem; gap: 0; }
   :global(html.mobile) .del { width: 44px; height: 44px; }
+  :global(html.mobile) .highlights .item { padding-right: 5rem; }
+  :global(html.mobile) .written { font-size: 0.9rem; }
+  :global(html.mobile) .highlights .del { width: 36px; height: 40px; }
   :global(html.mobile) .marks .del { width: 38px; height: 38px; }
 </style>

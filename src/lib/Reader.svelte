@@ -22,11 +22,13 @@
   import TocPanel from './TocPanel.svelte'
   import AnnotationsPanel, { type PanelTab } from './AnnotationsPanel.svelte'
   import SearchBar, { type SearchGroup } from './SearchBar.svelte'
+  import NoteDialog from './NoteDialog.svelte'
   import { deleteBookmark, listBookmarks, renameBookmark, saveBookmark, type Bookmark } from './bookmarks'
   import BookmarkCorner from './BookmarkCorner.svelte'
   import {
     colorValue,
     deleteHighlight,
+    HIGHLIGHT_COLORS,
     listHighlights,
     saveHighlight,
     setHighlightProgress,
@@ -113,6 +115,22 @@
 
   const hasTextLayer = (doc: Document) => !!doc.querySelector('.textLayer')
 
+  /** A highlight with a written note: a dot at the end of its last line. */
+  const withDot =
+    (shape: (rects: DOMRect[], options: never) => Element) => (rects: DOMRect[], options: { color: string }) => {
+      const svg = (name: string) => document.createElementNS('http://www.w3.org/2000/svg', name)
+      const group = svg('g')
+      group.append(shape(rects, options as never))
+      const last = Array.from(rects).at(-1)
+      if (last) {
+        const dot = svg('circle')
+        for (const [name, value] of Object.entries({ cx: last.right, cy: last.top, r: 4, fill: options.color }))
+          dot.setAttribute(name, String(value))
+        group.append(dot)
+      }
+      return group
+    }
+
   /** Called after a mouse or keyboard selection finishes. */
   function offerHighlight(doc: Document, index: number, at?: { x: number; y: number }) {
     const v = view
@@ -137,7 +155,38 @@
   }
 
   async function draw(h: Highlight) {
-    await view?.addAnnotation({ value: h.cfi, color: h.color, style: h.style })
+    await view?.addAnnotation({ value: h.cfi, color: h.color, style: h.style, noted: !!h.note } as never)
+  }
+
+  /** The highlight a note is being written on; one not yet saved when the note started from a selection. */
+  let noting = $state.raw<Highlight | null>(null)
+
+  function writeNote() {
+    const t = toolbar
+    if (!t) return
+    noting = highlights.find((h) => h.cfi === t.cfi) ?? {
+      cfi: t.cfi,
+      section: t.index ?? 0,
+      color: t.color ?? HIGHLIGHT_COLORS[0].id,
+      style: t.style,
+      text: t.text ?? '',
+      progress: lastDetail?.fraction ?? null,
+      createdAt: Date.now(),
+    }
+    t.doc.getSelection()?.removeAllRanges()
+    closeToolbar()
+  }
+
+  async function saveNote(text: string) {
+    const h = noting
+    noting = null
+    const note = text.trim()
+    // Nothing written on a passage that was not highlighted: leave it alone.
+    if (!h || (!note && !highlights.some((x) => x.cfi === h.cfi))) return
+    const next = { ...h, note }
+    highlights = [...highlights.filter((x) => x.cfi !== h.cfi), next]
+    await saveHighlight(book.id, next)
+    await draw(next)
   }
 
   async function chooseColor(color: HighlightColor) {
@@ -153,6 +202,7 @@
         text: t.text ?? '',
         progress: lastDetail?.fraction ?? null,
         createdAt: Date.now(),
+        note: highlights.find((x) => x.cfi === t.cfi)?.note, // the same words highlighted again keep their note
       }
       highlights = [...highlights.filter((x) => x.cfi !== h.cfi), h]
       t.doc.getSelection()?.removeAllRanges()
@@ -1511,13 +1561,14 @@
       const { draw: paint, annotation } = (
         e as CustomEvent<{
           draw: (shape: unknown, options: object) => void
-          annotation: { color: string; style: HighlightStyle; current?: boolean }
+          annotation: { color: string; style: HighlightStyle; current?: boolean; noted?: boolean }
         }>
       ).detail
       if (annotation.current) return paint(Overlayer.highlight, { color: '#ffb020' })
       const color = colorValue(annotation.color)
-      if (annotation.style === 'underline') paint(Overlayer.underline, { color, width: 2 })
-      else paint(Overlayer.highlight, { color })
+      const underline = annotation.style === 'underline'
+      const shape = underline ? Overlayer.underline : Overlayer.highlight
+      paint(annotation.noted ? withDot(shape) : shape, underline ? { color, width: 2 } : { color })
     })
     v.addEventListener('show-annotation', (e) => {
       highlightHitAt = Date.now()
@@ -1688,7 +1739,8 @@
     if (target?.closest?.('input, select, textarea')) return
     if (e.key === ' ' && target?.closest?.('button')) return
     if (e.key === 'Escape') {
-      if (cornerOpen) cornerOpen = false
+      if (noting) noting = null
+      else if (cornerOpen) cornerOpen = false
       else if (toolbar) closeToolbar()
       else if (tocOpen) tocOpen = false
       else if (drawer) drawer = null
@@ -1858,6 +1910,7 @@
       onJump={jumpTo}
       onDeleteBookmark={removeBookmark}
       onDeleteHighlight={removeHighlightAt}
+      onEditNote={(cfi) => (noting = highlights.find((h) => h.cfi === cfi) ?? null)}
     />
   {/if}
   {#if searchOpen}
@@ -1978,9 +2031,15 @@
     color={toolbar.color}
     onStyle={chooseStyle}
     onColor={chooseColor}
+    note={toolbar.mode === 'edit' ? (highlights.find((h) => h.cfi === toolbar?.cfi)?.note ?? '') : ''}
+    onNote={writeNote}
     onCopy={copySelection}
     onDelete={removeHighlight}
   />
+{/if}
+
+{#if noting}
+  <NoteDialog quote={noting.text} initial={noting.note ?? ''} onSave={saveNote} onCancel={() => (noting = null)} />
 {/if}
 
 <style>

@@ -57,7 +57,7 @@
     return notes.filter((n) => {
       const b = byId.get(n.bookId)
       if (!b) return false
-      return !q || `${n.text} ${b.title} ${b.author}`.toLowerCase().includes(q)
+      return !q || `${n.text} ${n.note ?? ''} ${b.title} ${b.author}`.toLowerCase().includes(q)
     })
   })
 
@@ -85,6 +85,7 @@
   <li>
     <button class="note" onclick={() => onOpen(b, n.cfi)}>
       <span class="quote" class:underline={n.style === 'underline'} style="--c: {colorValue(n.color)}">{n.text}</span>
+      {#if n.note}<span class="written">{n.note}</span>{/if}
       <span class="meta">
         {#if showBook}<span class="where">{b.title}</span>{/if}
         {#if percent(n)}<span>{percent(n)}</span>{/if}
@@ -215,6 +216,7 @@
   }
   .note:hover { background: color-mix(in srgb, var(--fg) 7%, transparent); color: var(--fg); }
   /* The passage is marked the way it is in the book. */
+  .written { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; padding-left: 0.6rem; border-left: 2px solid var(--accent); }
   .quote { line-height: 1.45; padding: 0.05rem 0.25rem; border-radius: 3px; width: fit-content; max-width: 100%; }
   .quote:not(.underline) { background: color-mix(in srgb, var(--c) 32%, transparent); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
   .quote.underline { text-decoration: underline; text-decoration-color: var(--c); text-decoration-thickness: 2px; text-underline-offset: 3px; padding-left: 0; }

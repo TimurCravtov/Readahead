@@ -29,6 +29,8 @@ export interface Highlight {
   /** 0..1 through the book where the passage starts; null until worked out. */
   progress: number | null
   createdAt: number
+  /** The reader's own words on it; '' or missing if none. */
+  note?: string | null
 }
 
 export const listHighlights = (bookId: string) =>
