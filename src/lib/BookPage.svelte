@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, tick } from 'svelte'
   import Icon from './Icon.svelte'
   import TagMenu from './TagMenu.svelte'
   import { bookMenu, openMenuAtPointer } from './bookMenu.svelte'
@@ -8,6 +8,7 @@
   import { listBookmarks, type Bookmark } from './bookmarks'
   import { colorValue, listHighlights, type Highlight } from './highlights'
   import { ago } from './sync.svelte'
+  import { settings } from './settings.svelte'
 
   // A book's own page: Read at the top, then what the file says about it, and the places marked in it.
   let {
@@ -37,7 +38,39 @@
   let unreadable = $state(false)
   let bookmarks = $state<Bookmark[]>([])
   let highlights = $state<Highlight[]>([])
+  /** The reader's choice (what the button says), and whether the text is really free of its 6-line cut: it stays cut
+   *  until the shrinking has finished. */
   let wholeSummary = $state(false)
+  let uncut = $state(false)
+  let summaryEl = $state<HTMLElement>()
+
+  /** Show more or less of a long description, the box growing or shrinking to fit. */
+  async function toggleSummary() {
+    const el = summaryEl
+    wholeSummary = !wholeSummary
+    if (!el || !settings.animations) return void (uncut = wholeSummary)
+    const from = el.offsetHeight // as it is now, even in the middle of an earlier glide
+    for (const a of el.getAnimations()) a.cancel()
+    let to: number
+    if (wholeSummary) {
+      uncut = true
+      await tick()
+      to = el.offsetHeight
+    } else to = parseFloat(getComputedStyle(el).lineHeight) * 6
+    const glide = el.animate([{ height: `${from}px` }, { height: `${to}px` }], {
+      duration: 280,
+      easing: 'cubic-bezier(0.3, 0.9, 0.2, 1)',
+      fill: 'forwards',
+    })
+    try {
+      await glide.finished
+    } catch {
+      return // another click took over
+    }
+    uncut = wholeSummary
+    await tick()
+    glide.cancel()
+  }
 
   onMount(() => {
     listBookmarks(book.id).then((x) => (bookmarks = [...x].sort((a, b) => a.progress - b.progress)))
@@ -112,8 +145,8 @@
 
   <h3>Description</h3>
   {#if details?.description}
-    <p class="summary" class:cut={long && !wholeSummary}>{details.description}</p>
-    {#if long}<button class="link" onclick={() => (wholeSummary = !wholeSummary)}>{wholeSummary ? 'Show less' : 'Show more'}</button>{/if}
+    <p class="summary" class:long class:cut={long && !uncut} bind:this={summaryEl}>{details.description}</p>
+    {#if long}<button class="link" onclick={toggleSummary}>{wholeSummary ? 'Show less' : 'Show more'}</button>{/if}
   {:else}
     <p class="none">{details ? 'This file has no description.' : unreadable ? 'The file could not be read.' : 'Reading the file…'}</p>
   {/if}
@@ -213,6 +246,7 @@
   .link { padding: 0; border: none; font-size: 0.85rem; font-weight: 400; color: var(--accent); }
   :global(html.mobile) .link { min-height: 0; }
   .summary { margin: 0 0 0.4rem; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
+  .summary.long { overflow: hidden; }
   .summary.cut { display: -webkit-box; -webkit-line-clamp: 6; line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
   .none { margin: 0; color: var(--muted); font-size: 0.9rem; }
   .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
