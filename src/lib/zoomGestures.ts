@@ -10,7 +10,8 @@
  * exactly, as browsers do.
  */
 
-const WHEEL_STEP = 30 // wheel delta per step (a mouse notch is 100, so about 3 steps)
+const WHEEL_STEP = 30 // wheel delta per step of a trackpad pinch (which comes in fractions)
+const NOTCH_STEP = 60 // wheel delta per step of a mouse wheel (a notch is 100: under 2 steps, about a tenth of the size)
 const PINCH_STEP = 1.12 // finger spread ratio per step
 
 export interface ZoomPoint {
@@ -61,7 +62,7 @@ export function attachZoom(
     // A trackpad pinch comes as Ctrl + wheel in fractions (a wheel notch is whole): browsers turn the fingers' spread s
     // into deltaY = -100·ln(s).
     const pinch = w.deltaMode === 0 && !Number.isInteger(w.deltaY) ? Math.exp(-w.deltaY / 100) : undefined
-    push(-px / WHEEL_STEP, pinch) // wheel up zooms in
+    push(-px / (pinch ? WHEEL_STEP : NOTCH_STEP), pinch) // wheel up zooms in
   }
 
   let last = 0 // finger distance at the last move; 0 when not pinching
