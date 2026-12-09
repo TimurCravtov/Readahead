@@ -30,6 +30,7 @@ each with a list.
 
 ### Fixed
 
+- On a book's page, the reading progress stays in the same place however long the title and author are.
 - A short book description no longer has a "Show more" button that shows nothing more.
 - The library keeps its title bar in full screen.
 - Searching a book now happens in the title bar itself, so nothing jumps around and it takes less room on phones.

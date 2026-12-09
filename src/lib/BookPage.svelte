@@ -143,9 +143,12 @@
     <div class="head">
       <h2>{book.title}</h2>
       <p class="author">{book.author || 'Unknown author'}</p>
+      <!-- At the foot of the head, level with the cover's, wherever the title and author end. -->
       {#if book.progress > 0}
-        <div class="progress" aria-label="{pct}% read"><div style="width: {Math.max(2, pct)}%"></div></div>
-        <p class="at">{book.progress >= 0.995 ? 'Finished' : `${pct}% read`}</p>
+        <div class="bottom">
+          <div class="progress" aria-label="{pct}% read"><div style="width: {Math.max(2, pct)}%"></div></div>
+          <p class="at">{book.progress >= 0.995 ? 'Finished' : `${pct}% read`}</p>
+        </div>
       {/if}
     </div>
     <button class="read" onclick={() => onRead(book)}>
@@ -237,10 +240,11 @@
     overflow: hidden; color: #fff; font-family: Georgia, serif;
     background: linear-gradient(160deg, hsl(var(--h) 45% 46%), hsl(calc(var(--h) + 40) 50% 30%));
   }
-  .head { min-width: 0; }
+  .head { min-width: 0; display: flex; flex-direction: column; }
+  .bottom { margin-top: auto; padding-top: 0.9rem; }
   h2 { margin: 0; font-size: 1.5rem; line-height: 1.25; overflow-wrap: anywhere; }
   .author { margin: 0.35rem 0 0; color: var(--muted); }
-  .progress { height: 5px; margin-top: 0.9rem; border-radius: 3px; background: color-mix(in srgb, var(--fg) 10%, transparent); }
+  .progress { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--fg) 10%, transparent); }
   .progress div { height: 100%; border-radius: 3px; background: var(--accent); }
   .at { margin: 0.3rem 0 0; font-size: 0.8rem; color: var(--muted); }
   .read {
