@@ -12,6 +12,7 @@
   import { readBookFile, saveProgress, type Book } from './library'
   import { openLink } from './links'
   import { remindAbout } from './reminder'
+  import { keepScreenOn, userActive } from './keepAwake'
   import { bookShown } from './openBook'
   import TitleBar from './TitleBar.svelte'
   import Icon from './Icon.svelte'
@@ -38,7 +39,7 @@
     type HighlightStyle,
   } from './highlights'
   import { exitFullscreen, fullscreen, toggleFullscreen } from './fullscreen.svelte'
-  import { settings, updateSettings, toggleTheme, marginValues, DEFAULT_FONT_SIZE, PAGE_TURNS, type ReaderSettings } from './settings.svelte'
+  import { settings, updateSettings, toggleTheme, marginValues, DEFAULT_FONT_SIZE, PAGE_TURNS, KEEP_AWAKE, type ReaderSettings } from './settings.svelte'
 
   let { book, startAt = null, onBack }: { book: Book; startAt?: string | null; onBack: () => void } = $props()
 
@@ -1269,7 +1270,7 @@
   }
 
   /** Push the theme, font and layout settings into the open book. */
-  function applySettings(s: Omit<ReaderSettings, 'lightTheme' | 'darkTheme' | 'highlightStyle' | 'fullscreenInfo' | 'showContinue' | 'marginsChosen' | 'customTheme' | 'appCss' | 'highlightColors' | 'volumeKeys' | 'pdfInvert'>) {
+  function applySettings(s: Omit<ReaderSettings, 'lightTheme' | 'darkTheme' | 'highlightStyle' | 'fullscreenInfo' | 'showContinue' | 'marginsChosen' | 'customTheme' | 'appCss' | 'highlightColors' | 'volumeKeys' | 'pdfInvert' | 'keepAwake'>) {
     const r = view?.renderer
     if (!view || !r) return
     r.setStyles?.(bookCSS(s))
@@ -1567,6 +1568,7 @@
         closeToolbar()
       }
       relocatedAt = detail.cfi
+      userActive() // the book's own frame does not pass touches up to the page
       settle(detail)
       if (handles) placeHandles()
     })
@@ -1721,6 +1723,9 @@
     }
     highlights = [...highlights]
   }
+
+  // The screen stays on while a book is open, as long as the setting says.
+  $effect(() => keepScreenOn(KEEP_AWAKE.find((k) => k.id === settings.keepAwake)?.minutes ?? 0))
 
   // The phone's volume buttons, when wanted, turn pages; with a panel or the search open they set the volume again.
   const volumeKeys = (window as unknown as { ReadaheadKeys?: { volumeTurnsPages(on: boolean): void } }).ReadaheadKeys

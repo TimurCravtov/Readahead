@@ -16,6 +16,7 @@
     FONT_SIZE_MAX,
     ALIGNS,
     PAGE_TURNS,
+    KEEP_AWAKE,
     LINE_HEIGHT,
     PARAGRAPH_SPACING,
     INDENT,
@@ -61,6 +62,28 @@
   })
   /** Whether a group of settings is on show: only the chosen tab's. */
   const show = (t: Tab) => active === t
+
+  /** Where the "keep screen on" slider sits. */
+  const at = $derived(Math.max(0, KEEP_AWAKE.findIndex((k) => k.id === settings.keepAwake)))
+  // While the thumb is dragged it follows the finger anywhere; the choice is the nearest stop, and on release the thumb settles there.
+  let dragging = $state(false)
+  let thumb = $state(0)
+  let settling = 0
+  /** Let go: glide the thumb to the nearest stop (at once when animations are off). */
+  function settle() {
+    cancelAnimationFrame(settling)
+    const from = thumb
+    const to = Math.round(thumb)
+    if (!settings.animations || from === to) return void (dragging = false)
+    const start = performance.now()
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / 220)
+      thumb = from + (to - from) * (1 - (1 - t) ** 3)
+      if (t < 1) settling = requestAnimationFrame(step)
+      else dragging = false
+    }
+    settling = requestAnimationFrame(step)
+  }
 
   const themeName = (id: string) => THEMES.find((t) => t.id === id)?.label ?? id
 
@@ -418,6 +441,46 @@
   </section>
 
   <section>
+    <h3>Keep screen on</h3>
+    <div class="row">
+      <div class="row-head">
+        <span>Turn the screen off after</span>
+        {#key at}<span class="val change">{KEEP_AWAKE[at]!.label}</span>{/key}
+      </div>
+      <div class="stops">
+        <div class="rail">
+          {#each KEEP_AWAKE as k, i}
+            <i class:on={i <= at} class:now={i === at} style="left: calc(9.5px + (100% - 19px) * {i / (KEEP_AWAKE.length - 1)})"></i>
+          {/each}
+        </div>
+        <input
+          type="range"
+          min="0"
+          max={KEEP_AWAKE.length - 1}
+          step="any"
+          value={dragging ? thumb : at}
+          aria-label="Keep screen on"
+          aria-valuetext={KEEP_AWAKE[at]!.label}
+          oninput={(e) => {
+            cancelAnimationFrame(settling)
+            dragging = true
+            thumb = +e.currentTarget.value
+            updateSettings({ keepAwake: KEEP_AWAKE[Math.round(thumb)]!.id })
+          }}
+          onchange={settle}
+        />
+      </div>
+    </div>
+    <p class="note">
+      While you read. {settings.keepAwake === 'system'
+        ? "The screen turns off when your system's timeout says so."
+        : settings.keepAwake === 'always'
+          ? 'It stays on while a book is open.'
+          : `It turns off after ${settings.keepAwake} minutes without a touch, key or page turn.`}
+    </p>
+  </section>
+
+  <section>
     <h3>Full screen</h3>
     {#if !isMobile}
       <button class="fs" onclick={toggleFullscreen}>
@@ -579,6 +642,24 @@
   .reset:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--accent); }
   .reset:disabled { visibility: hidden; }
   .row input[type='range'] { width: 100%; accent-color: var(--accent); }
+  /* A slider with a dot for each choice: the track is drawn here so the dots sit on it, under the thumb. */
+  .stops { position: relative; }
+  .stops input { position: relative; display: block; }
+  .rail { position: absolute; inset: 0; pointer-events: none; }
+  .rail::before {
+    content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 5px; margin-top: -2.5px; border-radius: 3px;
+    background: color-mix(in srgb, var(--fg) 14%, transparent);
+  }
+  .rail i {
+    position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%;
+    background: color-mix(in srgb, var(--fg) 35%, var(--bg)); transition: background 200ms ease, scale 250ms cubic-bezier(0.3, 1.6, 0.4, 1);
+  }
+  .rail i.on { background: var(--accent); }
+  .rail i.now { scale: 1.45; }
+  /* The value's words slide in when the choice changes. */
+  .change { animation: change 220ms ease-out; }
+  @keyframes change { from { opacity: 0; translate: 0 4px; } }
+  .panel .stops input[type='range']::-webkit-slider-runnable-track { background: transparent; }
   .aligns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.3rem; }
   .aligns.turns { grid-template-columns: repeat(4, 1fr); }
   .align { padding: 0.4rem 0; border-radius: 8px; font-size: 0.8rem; background: color-mix(in srgb, var(--fg) 5%, transparent); }

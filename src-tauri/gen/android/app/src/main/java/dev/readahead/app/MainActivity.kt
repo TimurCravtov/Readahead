@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.view.KeyEvent
+import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
@@ -40,6 +41,7 @@ class MainActivity : TauriActivity() {
     webView.addJavascriptInterface(Share(this), "ReadaheadShare")
     webView.addJavascriptInterface(Reminders(this), "ReadaheadReminder")
     webView.addJavascriptInterface(Keys(this), "ReadaheadKeys")
+    webView.addJavascriptInterface(Screen(this), "ReadaheadScreen")
   }
 
   /** Volume down is the next page, volume up the one before. Both halves of the press are taken, so no volume bar. */
@@ -69,6 +71,17 @@ class Keys(private val activity: MainActivity) {
   @JavascriptInterface
   fun volumeTurnsPages(on: Boolean) {
     activity.volumeTurnsPages = on
+  }
+}
+
+/** Keeps the screen from turning off while a book is read (the page decides when, see keepAwake.ts). */
+class Screen(private val activity: Activity) {
+  @JavascriptInterface
+  fun keepOn(on: Boolean) {
+    activity.runOnUiThread {
+      if (on) activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+      else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
   }
 }
 
