@@ -45,13 +45,20 @@
   let summaryEl = $state<HTMLElement>()
   /** The description runs past its 6 lines, so there is more to show (measured: it depends on the width). */
   let overflows = $state(false)
+  /** How many lines the description shows before it is cut: 6, or on a wide page as many as end level with the Read button. */
+  let lines = $state(6)
   $effect(() => {
     const el = summaryEl
     if (!el) return
+    const header = el.closest('header')!
     const watch = new ResizeObserver(() => {
+      const read = header.querySelector('.read.cover')
+      const room = read && getComputedStyle(read).display !== 'none' ? read.getBoundingClientRect().bottom - el.getBoundingClientRect().top : 0
+      lines = Math.max(6, Math.floor(room / parseFloat(getComputedStyle(el).lineHeight)) || 6)
       if (!uncut) overflows = el.scrollHeight > el.clientHeight + 1
     })
     watch.observe(el)
+    watch.observe(header)
     return () => watch.disconnect()
   })
 
@@ -67,7 +74,7 @@
       uncut = true
       await tick()
       to = el.offsetHeight
-    } else to = parseFloat(getComputedStyle(el).lineHeight) * 6
+    } else to = parseFloat(getComputedStyle(el).lineHeight) * lines
     const glide = el.animate([{ height: `${from}px` }, { height: `${to}px` }], {
       duration: 280,
       easing: 'cubic-bezier(0.3, 0.9, 0.2, 1)',
@@ -131,7 +138,7 @@
 <!-- Wide: Read under the cover. Narrow: across the page under cover and title (the other one is hidden). -->
 {#snippet readButton(where: 'cover' | 'row')}
   <button class="read {where}" onclick={() => onRead(book)}>
-    <Icon name="play" size={18} /> {book.lastReadAt ? 'Continue reading' : 'Read'}
+    <Icon name="play" size={18} /> {book.lastReadAt ? 'Continue' : 'Read'}
   </button>
 {/snippet}
 
@@ -162,7 +169,7 @@
     <div class="desc">
       <h3>Description</h3>
       {#if details?.description}
-        <p class="summary" class:long={overflows} class:cut={!uncut} bind:this={summaryEl}>{details.description}</p>
+        <p class="summary" class:long={overflows} class:cut={!uncut} style:--lines={lines} bind:this={summaryEl}>{details.description}</p>
         {#if overflows}<button class="link" onclick={toggleSummary}>{wholeSummary ? 'Show less' : 'Show more'}</button>{/if}
       {:else}
         <p class="none">{details ? 'This file has no description.' : unreadable ? 'The file could not be read.' : 'Reading the file…'}</p>
@@ -271,7 +278,7 @@
   :global(html.mobile) .link { min-height: 0; }
   .summary { margin: 0 0 0.4rem; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
   .summary.long { overflow: hidden; }
-  .summary.cut { display: -webkit-box; -webkit-line-clamp: 6; line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+  .summary.cut { display: -webkit-box; -webkit-line-clamp: var(--lines, 6); line-clamp: var(--lines, 6); -webkit-box-orient: vertical; overflow: hidden; }
   .none { margin: 0; color: var(--muted); font-size: 0.9rem; }
   .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
   .chips li { padding: 0.25rem 0.7rem; border-radius: 999px; font-size: 0.85rem; background: color-mix(in srgb, var(--fg) 7%, transparent); }
