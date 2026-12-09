@@ -23,6 +23,7 @@ each with a list.
 - The Notes page searches and sorts like the library, and a book's notes slide open.
 - Sorting and grouping open the app's own list instead of the system's.
 - "Show more" on a book's description opens it smoothly.
+- On a computer, a book's page puts Continue reading under the cover and the description right under the title.
 - The margins setting is a slider with a dot for each step; it glides to the nearest one when you let go.
 - On phones, the progress bar makes way while a book's settings are open.
 - Removing a book (dragging it to the bin) opens a dialog of the app's own. For a synced book you choose between removing it

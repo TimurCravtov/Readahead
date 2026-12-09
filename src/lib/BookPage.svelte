@@ -128,6 +128,13 @@
   )
 </script>
 
+<!-- Wide: Read under the cover. Narrow: across the page under cover and title (the other one is hidden). -->
+{#snippet readButton(where: 'cover' | 'row')}
+  <button class="read {where}" onclick={() => onRead(book)}>
+    <Icon name="play" size={18} /> {book.lastReadAt ? 'Continue reading' : 'Read'}
+  </button>
+{/snippet}
+
 <section class="book">
   <header>
     <!-- Reading grows this cover, as it does one in the library. -->
@@ -144,23 +151,24 @@
         <div class="progress" aria-label="{pct}% read"><div style="width: {Math.max(2, pct)}%"></div></div>
         <p class="at">{book.progress >= 0.995 ? 'Finished' : `${pct}% read`}</p>
       {/if}
+      {@render readButton('cover')}
     </div>
     <div class="head">
       <h2>{book.title}</h2>
       <p class="author">{book.author || 'Unknown author'}</p>
     </div>
-    <button class="read" onclick={() => onRead(book)}>
-      <Icon name="play" size={18} /> {book.lastReadAt ? 'Continue reading' : 'Read'}
-    </button>
+    {@render readButton('row')}
+    <!-- Wide: beside the cover, right under the title and author. -->
+    <div class="desc">
+      <h3>Description</h3>
+      {#if details?.description}
+        <p class="summary" class:long={overflows} class:cut={!uncut} bind:this={summaryEl}>{details.description}</p>
+        {#if overflows}<button class="link" onclick={toggleSummary}>{wholeSummary ? 'Show less' : 'Show more'}</button>{/if}
+      {:else}
+        <p class="none">{details ? 'This file has no description.' : unreadable ? 'The file could not be read.' : 'Reading the file…'}</p>
+      {/if}
+    </div>
   </header>
-
-  <h3>Description</h3>
-  {#if details?.description}
-    <p class="summary" class:long={overflows} class:cut={!uncut} bind:this={summaryEl}>{details.description}</p>
-    {#if overflows}<button class="link" onclick={toggleSummary}>{wholeSummary ? 'Show less' : 'Show more'}</button>{/if}
-  {:else}
-    <p class="none">{details ? 'This file has no description.' : unreadable ? 'The file could not be read.' : 'Reading the file…'}</p>
-  {/if}
 
   {#if details?.subjects.length}
     <h3>Genres</h3>
@@ -229,8 +237,11 @@
 
 <style>
   .book { max-width: 760px; margin: 0 auto; }
-  header { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr; gap: 0.9rem 1.4rem; }
-  .art { grid-row: span 2; width: 170px; }
+  header { display: grid; grid-template-columns: 170px minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 0 1.6rem; }
+  .art { grid-row: span 2; }
+  .head { grid-column: 2; }
+  .desc { grid-column: 2; min-width: 0; }
+  .desc h3 { margin-top: 1.1rem; }
   .cover { aspect-ratio: 2 / 3; overflow: hidden; border-radius: 10px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.2); }
   .cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .placeholder {
@@ -241,14 +252,16 @@
   .head { min-width: 0; }
   h2 { margin: 0; font-size: 1.5rem; line-height: 1.25; overflow-wrap: anywhere; }
   .author { margin: 0.35rem 0 0; color: var(--muted); }
-  .progress { height: 5px; margin-top: 0.7rem; border-radius: 3px; background: color-mix(in srgb, var(--fg) 10%, transparent); }
+  .progress { height: 5px; margin-top: 0.9rem; border-radius: 3px; background: color-mix(in srgb, var(--fg) 10%, transparent); }
   .progress div { height: 100%; border-radius: 3px; background: var(--accent); }
   .at { margin: 0.3rem 0 0; font-size: 0.8rem; color: var(--muted); }
   .read {
-    grid-column: 2; align-self: start; justify-self: start; display: flex; align-items: center; justify-content: center; gap: 0.5rem; height: 44px; padding: 0 1.8rem;
+    display: flex; align-items: center; justify-content: center; gap: 0.5rem; height: 44px; padding: 0 1.8rem;
     border: none; border-radius: 12px; color: var(--fg); font-size: 1rem; font-weight: 600;
     background: color-mix(in srgb, var(--fg) 9%, transparent);
   }
+  .read.cover { width: 100%; margin-top: 0.9rem; }
+  .read.row { display: none; }
   .read:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 14%, transparent); }
   .read :global(svg) { color: var(--accent); fill: var(--accent); }
 
@@ -282,10 +295,13 @@
 
   /* Narrow: a smaller cover beside the title, and Read across the whole width under them. */
   @media (max-width: 560px) {
-    header { grid-template-rows: auto auto; }
+    header { grid-template-columns: 108px minmax(0, 1fr); grid-template-rows: auto; gap: 0.9rem 1.4rem; }
     .head { align-self: center; }
-    .art { grid-row: auto; width: 108px; }
+    .art { grid-row: auto; }
     h2 { font-size: 1.2rem; }
-    .read { grid-column: 1 / -1; justify-self: stretch; height: 50px; }
+    .read.cover { display: none; }
+    .read.row { display: flex; grid-column: 1 / -1; height: 50px; }
+    .desc { grid-column: 1 / -1; }
+    .desc h3 { margin-top: 0.8rem; }
   }
 </style>
