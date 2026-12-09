@@ -139,17 +139,15 @@
           <div class="placeholder" style="--h: {hue}">{book.title}</div>
         {/if}
       </div>
+      <!-- Under the cover, so it stays put however long the title and author are. -->
+      {#if book.progress > 0}
+        <div class="progress" aria-label="{pct}% read"><div style="width: {Math.max(2, pct)}%"></div></div>
+        <p class="at">{book.progress >= 0.995 ? 'Finished' : `${pct}% read`}</p>
+      {/if}
     </div>
     <div class="head">
       <h2>{book.title}</h2>
       <p class="author">{book.author || 'Unknown author'}</p>
-      <!-- At the foot of the head, level with the cover's, wherever the title and author end. -->
-      {#if book.progress > 0}
-        <div class="bottom">
-          <div class="progress" aria-label="{pct}% read"><div style="width: {Math.max(2, pct)}%"></div></div>
-          <p class="at">{book.progress >= 0.995 ? 'Finished' : `${pct}% read`}</p>
-        </div>
-      {/if}
     </div>
     <button class="read" onclick={() => onRead(book)}>
       <Icon name="play" size={18} /> {book.lastReadAt ? 'Continue reading' : 'Read'}
@@ -231,7 +229,7 @@
 
 <style>
   .book { max-width: 760px; margin: 0 auto; }
-  header { display: grid; grid-template-columns: auto 1fr; grid-template-rows: 1fr auto; gap: 0.9rem 1.4rem; }
+  header { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr; gap: 0.9rem 1.4rem; }
   .art { grid-row: span 2; width: 170px; }
   .cover { aspect-ratio: 2 / 3; overflow: hidden; border-radius: 10px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.2); }
   .cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -240,15 +238,14 @@
     overflow: hidden; color: #fff; font-family: Georgia, serif;
     background: linear-gradient(160deg, hsl(var(--h) 45% 46%), hsl(calc(var(--h) + 40) 50% 30%));
   }
-  .head { min-width: 0; display: flex; flex-direction: column; }
-  .bottom { margin-top: auto; padding-top: 0.9rem; }
+  .head { min-width: 0; }
   h2 { margin: 0; font-size: 1.5rem; line-height: 1.25; overflow-wrap: anywhere; }
   .author { margin: 0.35rem 0 0; color: var(--muted); }
-  .progress { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--fg) 10%, transparent); }
+  .progress { height: 5px; margin-top: 0.7rem; border-radius: 3px; background: color-mix(in srgb, var(--fg) 10%, transparent); }
   .progress div { height: 100%; border-radius: 3px; background: var(--accent); }
   .at { margin: 0.3rem 0 0; font-size: 0.8rem; color: var(--muted); }
   .read {
-    justify-self: start; display: flex; align-items: center; justify-content: center; gap: 0.5rem; height: 44px; padding: 0 1.8rem;
+    grid-column: 2; align-self: start; justify-self: start; display: flex; align-items: center; justify-content: center; gap: 0.5rem; height: 44px; padding: 0 1.8rem;
     border: none; border-radius: 12px; color: var(--fg); font-size: 1rem; font-weight: 600;
     background: color-mix(in srgb, var(--fg) 9%, transparent);
   }
@@ -286,6 +283,7 @@
   /* Narrow: a smaller cover beside the title, and Read across the whole width under them. */
   @media (max-width: 560px) {
     header { grid-template-rows: auto auto; }
+    .head { align-self: center; }
     .art { grid-row: auto; width: 108px; }
     h2 { font-size: 1.2rem; }
     .read { grid-column: 1 / -1; justify-self: stretch; height: 50px; }
