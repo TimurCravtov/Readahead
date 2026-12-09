@@ -98,7 +98,7 @@ export class FixedLayout extends HTMLElement {
             case 'zoom':
                 this.#zoom = value !== 'fit-width' && value !== 'fit-page'
                     ? parseFloat(value) : value
-                if (this.#scroll) this.#layoutScroll(false)
+                if (this.#scroll) this.#layoutScroll(false, true)
                 else this.#render()
                 break
         }
@@ -350,6 +350,10 @@ export class FixedLayout extends HTMLElement {
     get fitScale() {
         return this.#scroll ? this.#fit : undefined
     }
+    /** The scale the pages are shown at in the scrolling layout (undefined in the others). */
+    get scale() {
+        return this.#scroll && this.#scale ? this.#scale : undefined
+    }
     #sizeOfFirstPage() {
         return this.#slots[0] ?? this.book.defaultPage ?? { width: 612, height: 792 }
     }
@@ -398,7 +402,7 @@ export class FixedLayout extends HTMLElement {
             await new Promise(resolve => setTimeout(resolve, 10))
     }
     /** Size the pages (and the pictures on them) for the window and the zoom. `keep`: stay at the same place on the page. */
-    #layoutScroll(keep) {
+    #layoutScroll(keep, zooming) {
         const slots = this.#slots
         if (!slots.length) return
         const first = this.#sizeOfFirstPage()
@@ -418,7 +422,10 @@ export class FixedLayout extends HTMLElement {
         this.#total = top
         this.#fitMounted()
         if (anchor) this.scrollTop = anchor.slot.top + anchor.share * anchor.slot.height * scale
-        this.#visible()
+        // A zoom is followed by the caller's own scrolling, which puts the spot under the pointer back by measuring a page
+        // that is on screen: the pages must stay as they are until then.
+        if (zooming) requestAnimationFrame(() => this.#visible())
+        else this.#visible()
     }
     /** The sizes of the pages that are elements, and of the room kept for those that are not. */
     #fitMounted() {

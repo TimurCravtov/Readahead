@@ -1368,7 +1368,7 @@
 
   function zoomSteps(steps: number, at?: ZoomPoint, pinch?: number) {
     // A pinch makes the page follow the fingers exactly, as in a browser.
-    if (view?.isFixedLayout) return zoomPage(pinch ? Math.log(pinch) / Math.log(ZOOM_STEP) : steps, at ?? centre(), !pinch)
+    if (view?.isFixedLayout) return zoomPage(pinch ? Math.log(pinch) / Math.log(ZOOM_STEP) : Math.max(-4, Math.min(4, steps)), at ?? centre(), !pinch) // a wheel never jumps more than 4 steps at once
     // Font sizes are whole pixels: gather fractions (a trackpad pinch) until they make one.
     textSteps += steps
     const whole = Math.trunc(textSteps)
@@ -1453,6 +1453,7 @@
   /** The scale the page is shown at (pdf.js records it on the page). */
   function shownZoom(v: FoliateView): number {
     if (pageZoom != null) return pageZoom
+    if (v.renderer.scale) return v.renderer.scale
     const doc = v.renderer.getContents?.()[0]?.doc
     return parseFloat(doc?.documentElement.style.getPropertyValue('--scale-factor') ?? '') / devicePixelRatio || 1
   }
