@@ -6,6 +6,8 @@
     message,
     confirmLabel = 'Delete',
     danger = true,
+    altLabel,
+    onAlt,
     onConfirm,
     onCancel,
   }: {
@@ -14,6 +16,9 @@
     confirmLabel?: string
     /** Style the confirm button as destructive. */
     danger?: boolean
+    /** A second way to go ahead (a milder one than the confirm button): the buttons are then stacked. */
+    altLabel?: string
+    onAlt?: () => void
     onConfirm: () => void
     onCancel: () => void
   } = $props()
@@ -38,8 +43,9 @@
   <div class="dialog" role="alertdialog" tabindex="-1" aria-modal="true" aria-label={title} onclick={(e) => e.stopPropagation()}>
     <h2>{title}</h2>
     <p>{message}</p>
-    <div class="buttons">
+    <div class="buttons" class:stacked={!!altLabel}>
       <button bind:this={cancelButton} onclick={onCancel}>Cancel</button>
+      {#if altLabel}<button class="alt" onclick={onAlt}>{altLabel}</button>{/if}
       <button class="confirm" class:danger onclick={onConfirm}>{confirmLabel}</button>
     </div>
   </div>
@@ -59,6 +65,11 @@
   h2 { margin: 0 0 0.5rem; font-size: 1.05rem; }
   p { margin: 0 0 1.1rem; color: var(--muted); font-size: 0.9rem; line-height: 1.5; overflow-wrap: anywhere; }
   .buttons { display: flex; justify-content: flex-end; gap: 0.5rem; }
+  /* Stacked: the strongest choice on top, Cancel last. */
+  .buttons.stacked { flex-direction: column-reverse; }
+  .buttons.stacked button { width: 100%; }
+  .alt { color: #e5484d; border-color: color-mix(in srgb, #e5484d 55%, transparent); }
+  .alt:hover { background: color-mix(in srgb, #e5484d 12%, transparent); color: #e5484d; }
   button { padding: 0.5rem 1rem; border-radius: 9px; font-size: 0.9rem; border-color: color-mix(in srgb, var(--muted) 40%, transparent); }
   .confirm { background: var(--accent); border-color: transparent; color: var(--bg); font-weight: 600; }
   .confirm.danger { background: #e5484d; color: #fff; }

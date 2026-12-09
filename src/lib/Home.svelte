@@ -31,6 +31,7 @@
   import BookShelf from './BookShelf.svelte'
   import EmptyLibrary from './EmptyLibrary.svelte'
   import SettingsPage from './SettingsPage.svelte'
+  import ConfirmDialog from './ConfirmDialog.svelte'
   import SyncStatus from './SyncStatus.svelte'
   import NotesPage from './NotesPage.svelte'
   import { currentBook, visibleBooks, type Sort, type Layout } from './libraryView'
@@ -83,6 +84,8 @@
     | { kind: 'rename' | 'moveFolder'; folder: Folder }
     | { kind: 'moveBook' | 'tags'; book: Book }
     | { kind: 'group'; books: string[]; parent: string | null; name: string }
+    /** `everywhere` unset: the choice is the reader's (when the book is synced). */
+    | { kind: 'remove'; book: Book; everywhere?: boolean }
     | null
   >(null)
   let loaded = $state(false)
@@ -247,7 +250,7 @@
 
   function dropOnBin(id: string) {
     const book = books.find((b) => b.id === id)
-    if (book) remove(book, false)
+    if (book) remove(book)
   }
 
   async function flattenFolder(folder: Folder) {
@@ -338,21 +341,14 @@
   /** Whether a sync service is set up: books then have a sync status and sync actions. */
   const syncOn = $derived(!!sync.status?.provider)
 
-  async function remove(book: Book, everywhere: boolean) {
+  /** Ask how a book goes (in a dialog of the app's own); a synced book may be removed from here only, or everywhere. */
+  function remove(book: Book, everywhere?: boolean) {
+    dialog = { kind: 'remove', book, everywhere }
+  }
+
+  async function doRemove(book: Book, everywhere: boolean) {
+    dialog = null
     const synced = syncOn && book.syncEnabled
-    const ok = await ask(
-      everywhere
-        ? `Delete “${book.title}” everywhere? It is removed from all your devices and from sync, along with its reading progress, highlights and bookmarks.`
-        : synced
-          ? `Remove “${book.title}” from this device only? It stays in sync and on your other devices, and won't be downloaded here again unless you restore it in Settings → Sync.`
-          : `Remove “${book.title}” from your library? Reading progress will be lost.`,
-      {
-        title: everywhere ? 'Delete everywhere' : 'Remove book',
-        kind: 'warning',
-        okLabel: everywhere ? 'Delete everywhere' : 'Remove',
-      },
-    )
-    if (!ok) return
     await removeBook(book.id, everywhere)
     await refresh()
     if (synced && !everywhere) loadSyncStatus() // the "deleted here only" count changed
@@ -626,6 +622,40 @@
     onSave={(tags) => organise(setBookTags(book.id, tags))}
     onCancel={() => (dialog = null)}
   />
+{:else if dialog?.kind === 'remove'}
+  {@const d = dialog}
+  {@const synced = syncOn && d.book.syncEnabled}
+  {@const title = d.book.title}
+  {@const gone = `all your devices and from sync, along with its reading progress, highlights and bookmarks`}
+  {#if d.everywhere === undefined && synced}
+    <ConfirmDialog
+      title="Remove book"
+      message="“{title}” is synced. Delete it everywhere: it is removed from {gone}. Or remove it from this device only: it stays in sync and on your other devices, and won't be downloaded here again unless you restore it in Settings → Sync."
+      confirmLabel="Remove everywhere"
+      altLabel="Remove from device"
+      onConfirm={() => doRemove(d.book, true)}
+      onAlt={() => doRemove(d.book, false)}
+      onCancel={() => (dialog = null)}
+    />
+  {:else if d.everywhere}
+    <ConfirmDialog
+      title="Delete everywhere"
+      message="Delete “{title}” everywhere? It is removed from {gone}."
+      confirmLabel="Delete everywhere"
+      onConfirm={() => doRemove(d.book, true)}
+      onCancel={() => (dialog = null)}
+    />
+  {:else}
+    <ConfirmDialog
+      title="Remove book"
+      message={synced
+        ? `Remove “${title}” from this device only? It stays in sync and on your other devices, and won't be downloaded here again unless you restore it in Settings → Sync.`
+        : `Remove “${title}” from your library? Reading progress will be lost.`}
+      confirmLabel="Remove"
+      onConfirm={() => doRemove(d.book, false)}
+      onCancel={() => (dialog = null)}
+    />
+  {/if}
 {/if}
 
 {#if dragging}
