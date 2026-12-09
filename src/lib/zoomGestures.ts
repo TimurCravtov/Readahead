@@ -11,7 +11,7 @@
  */
 
 const WHEEL_STEP = 30 // wheel delta per step of a trackpad pinch (which comes in fractions)
-const NOTCH_STEP = 60 // wheel delta per step of a mouse wheel (a notch is 100: under 2 steps, about a tenth of the size)
+const NOTCH_STEP = 100 // wheel delta per step of a mouse wheel (a notch is 100: one step, about a twentieth of the size)
 const PINCH_STEP = 1.12 // finger spread ratio per step
 
 export interface ZoomPoint {
