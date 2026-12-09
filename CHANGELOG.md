@@ -22,6 +22,7 @@ each with a list.
 
 - The Notes page searches and sorts like the library, and a book's notes slide open.
 - Sorting and grouping open the app's own list instead of the system's.
+- "Show more" on a book's description opens it smoothly.
 - On phones, the progress bar makes way while a book's settings are open.
 - Removing a book (dragging it to the bin) opens a dialog of the app's own. For a synced book you choose between removing it
   everywhere and removing it from this device only.
