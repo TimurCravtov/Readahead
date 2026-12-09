@@ -68,6 +68,8 @@ export interface FoliateView extends HTMLElement {
     fitScale?: number
     /** The scrolling layout: the scale the pages are shown at. */
     scale?: number
+    /** The scrolling layout: the least the pages may be zoomed out to. */
+    minScale?: number
   }
   open(book: File | string | object): Promise<void>
   init(opts: { lastLocation?: string | null; showTextStart?: boolean }): Promise<void>

@@ -350,6 +350,12 @@ export class FixedLayout extends HTMLElement {
     get fitScale() {
         return this.#scroll ? this.#fit : undefined
     }
+    /** The scrolling layout: the least the pages may be zoomed out to, with a whole page and more in the window. */
+    get minScale() {
+        if (!this.#scroll) return undefined
+        const whole = (this.clientHeight - 2 * GAP) / this.#sizeOfFirstPage().height
+        return Math.max(0.1, Math.min(this.#fit, whole) * 0.6)
+    }
     /** The scale the pages are shown at in the scrolling layout (undefined in the others). */
     get scale() {
         return this.#scroll && this.#scale ? this.#scale : undefined

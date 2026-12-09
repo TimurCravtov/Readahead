@@ -1476,7 +1476,7 @@
   }
 
   // A pinch follows the fingers frame by frame; a wheel notch or a key (a big step at once) glides there in a few frames.
-  let zoomTo: { zoom: number; at: ZoomPoint; fit: number; glide: boolean } | null = null
+  let zoomTo: { zoom: number; at: ZoomPoint; fit: number; min: number; glide: boolean } | null = null
   let gliding = 0
   const GLIDE = 0.4 // share of the remaining way covered per frame (~100 ms for a wheel notch)
 
@@ -1484,9 +1484,13 @@
     const v = view
     if (!v) return
     const fit = zoomTo?.fit ?? fitZoom(v)
-    // Smaller than fitting the page shows nothing more.
-    const zoom = Math.min(6, Math.max(fit || 0.3, (zoomTo?.zoom ?? shownZoom(v)) * ZOOM_STEP ** steps))
-    zoomTo = { zoom, at, fit, glide: settings.animations && smooth }
+    // Smaller than fitting the page shows nothing more; the scrolling layout fits the width, and may go below it until a
+    // whole page and more is in view.
+    const min = zoomTo?.min ?? (v.renderer.minScale || fit || 0.3)
+    const from = zoomTo?.zoom ?? shownZoom(v)
+    let zoom = Math.min(6, Math.max(min, from * ZOOM_STEP ** steps))
+    if (fit && from > fit * 1.001 && zoom < fit) zoom = fit // zooming out stops at the fit before going past it
+    zoomTo = { zoom, at, fit, min, glide: settings.animations && smooth }
     gliding ||= requestAnimationFrame(glide)
   }
 
@@ -1499,7 +1503,7 @@
     const ratio = z.zoom / now
     const zoom = !z.glide || Math.abs(ratio - 1) < 0.004 ? z.zoom : now * ratio ** GLIDE
     // Back at the fit: no zoom at all, so the page fits again when the window changes.
-    if (z.fit && zoom <= z.fit * 1.001) {
+    if (z.fit && Math.abs(zoom / z.fit - 1) < 0.001) {
       if (pageZoom != null) keepSpot(v, z.at, () => fitPage(v))
     } else setPageZoom(v, zoom, z.at)
     if (zoom === z.zoom) zoomTo = null
@@ -1746,6 +1750,28 @@
 
   // The screen stays on while a book is open, as long as the setting says.
   $effect(() => keepScreenOn(KEEP_AWAKE.find((k) => k.id === settings.keepAwake)?.minutes ?? 0))
+
+  // A PDF scrolling on a computer: its scrollbar stays clear of the title bar and the controls while they are up. The
+  // scrolling area gives way under them and scrolls by as much, so the page itself does not move.
+  let controlsEl: HTMLDivElement
+  let insetTop = 0
+  $effect(() => {
+    const on = !isMobile && book.format === 'pdf' && settings.pdfLayout === 'scroll'
+    const up = titleUp
+    const down = controlsVisible
+    untrack(() => {
+      const v = view
+      if (!v || !host) return
+      const area = host.getBoundingClientRect()
+      const bar = document.querySelector<HTMLElement>('.shell.overlay')
+      const top = on && up && bar ? Math.max(0, bar.offsetHeight - area.top) : 0
+      const bottom = on && down ? Math.max(0, area.bottom - (stage.getBoundingClientRect().bottom - controlsEl.offsetHeight)) : 0
+      v.style.marginTop = `${top}px`
+      v.style.height = `calc(100% - ${top + bottom}px)`
+      v.renderer.scrollTop += top - insetTop
+      insetTop = top
+    })
+  })
 
   // The phone's volume buttons, when wanted, turn pages; with a panel or the search open they set the volume again.
   const volumeKeys = (window as unknown as { ReadaheadKeys?: { volumeTurnsPages(on: boolean): void } }).ReadaheadKeys
@@ -2009,6 +2035,7 @@
 
   <div
     class="controls"
+    bind:this={controlsEl}
     class:visible={controlsVisible}
     class:settings={settingsOpen}
     role="toolbar"
