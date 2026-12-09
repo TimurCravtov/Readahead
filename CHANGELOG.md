@@ -9,6 +9,8 @@ each with a list.
 
 ## Unreleased
 
+## 0.7.0 — 2026-12-09
+
 ### New
 
 - Write your own notes on highlights: select text (or tap a highlight) and press the pencil. They show in your notes,
