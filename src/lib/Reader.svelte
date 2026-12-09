@@ -1723,7 +1723,10 @@
       })
     })
     await v.open(file)
-    if (book.format === 'pdf') await pdfLayout(settings.pdfLayout) // before the first page shows
+    if (book.format === 'pdf') {
+      await pdfLayout(settings.pdfLayout) // before the first page shows
+      fitScrollArea()
+    }
     // The selection handles follow the page while it moves (a swipe, a turn).
     v.renderer.addEventListener('scroll', () => handles && placeHandles())
     fixedLayout = v.isFixedLayout
@@ -1751,26 +1754,27 @@
   // The screen stays on while a book is open, as long as the setting says.
   $effect(() => keepScreenOn(KEEP_AWAKE.find((k) => k.id === settings.keepAwake)?.minutes ?? 0))
 
-  // A PDF scrolling on a computer: its scrollbar stays clear of the title bar and the controls while they are up. The
-  // scrolling area gives way under them and scrolls by as much, so the page itself does not move.
+  // A PDF scrolling on a computer: its scrollbar is never under the title bar or the controls. The scrolling area always
+  // leaves their room (making way only while they were up moved the scrollbar under the pointer, which hid them again),
+  // and scrolls by as much as it moves, so the page itself does not.
   let controlsEl: HTMLDivElement
   let insetTop = 0
-  $effect(() => {
+  function fitScrollArea() {
+    const v = view
+    if (!v || !host || !stage || !controlsEl) return
     const on = !isMobile && book.format === 'pdf' && settings.pdfLayout === 'scroll'
-    const up = titleUp
-    const down = controlsVisible
-    untrack(() => {
-      const v = view
-      if (!v || !host) return
-      const area = host.getBoundingClientRect()
-      const bar = document.querySelector<HTMLElement>('.shell.overlay')
-      const top = on && up && bar ? Math.max(0, bar.offsetHeight - area.top) : 0
-      const bottom = on && down ? Math.max(0, area.bottom - (stage.getBoundingClientRect().bottom - controlsEl.offsetHeight)) : 0
-      v.style.marginTop = `${top}px`
-      v.style.height = `calc(100% - ${top + bottom}px)`
-      v.renderer.scrollTop += top - insetTop
-      insetTop = top
-    })
+    const area = host.getBoundingClientRect()
+    const bar = document.querySelector<HTMLElement>('.shell.overlay')
+    const top = on && bar ? Math.max(0, bar.offsetHeight - area.top) : 0
+    const bottom = on ? Math.max(0, area.bottom - (stage.getBoundingClientRect().bottom - controlsEl.offsetHeight)) : 0
+    v.style.marginTop = `${top}px`
+    v.style.height = `calc(100% - ${top + bottom}px)`
+    v.renderer.scrollTop += top - insetTop
+    insetTop = top
+  }
+  $effect(() => {
+    void settings.pdfLayout
+    untrack(fitScrollArea)
   })
 
   // The phone's volume buttons, when wanted, turn pages; with a panel or the search open they set the volume again.
