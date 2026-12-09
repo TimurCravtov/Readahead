@@ -17,6 +17,7 @@
     ALIGNS,
     PAGE_TURNS,
     KEEP_AWAKE,
+    PDF_LAYOUTS,
     LINE_HEIGHT,
     PARAGRAPH_SPACING,
     INDENT,
@@ -144,6 +145,21 @@
   {#snippet pdfPages()}
     <section>
       <h3>PDF</h3>
+      <div class="row">
+        <div class="row-head"><span>Pages</span></div>
+        <div class="aligns pdf-layouts">
+          {#each PDF_LAYOUTS as l}
+            <button
+              class="align"
+              class:active={settings.pdfLayout === l.id}
+              onclick={() => updateSettings({ pdfLayout: l.id })}
+              aria-pressed={settings.pdfLayout === l.id}
+            >
+              {l.label}
+            </button>
+          {/each}
+        </div>
+      </div>
       <label class="switch">
         <span>Dark pages (invert colours)</span>
         <input
@@ -596,6 +612,7 @@
   .row input[type='range'] { width: 100%; accent-color: var(--accent); }
   .aligns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.3rem; }
   .aligns.turns { grid-template-columns: repeat(4, 1fr); }
+  .aligns.pdf-layouts { grid-template-columns: repeat(2, 1fr); }
   .align { padding: 0.4rem 0; border-radius: 8px; font-size: 0.8rem; background: color-mix(in srgb, var(--fg) 5%, transparent); }
   .align:hover { color: var(--accent); }
   .align.active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }

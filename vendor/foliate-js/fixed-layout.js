@@ -246,9 +246,15 @@ export class FixedLayout extends HTMLElement {
         this.spread = rendition?.spread
         this.defaultViewport = rendition?.viewport
 
-        const rtl = book.dir === 'rtl'
+        this.rtl = book.dir === 'rtl'
+        this.#layOut()
+    }
+    // Readahead patch: the pairing of pages into spreads is its own step, so it can be redone (see setSingle).
+    #layOut() {
+        const { book } = this
+        const { rendition } = book
+        const rtl = this.rtl
         const ltr = !rtl
-        this.rtl = rtl
 
         if (rendition?.spread === 'none')
             this.#spreads = book.sections.map(section => ({ center: section }))
@@ -284,6 +290,18 @@ export class FixedLayout extends HTMLElement {
             }
             return arr
         }, [{}])
+    }
+    /** Readahead patch: one page at a time, centred, or pages side by side again; the page being read stays. */
+    async setSingle(single) {
+        const { rendition } = this.book
+        if ((rendition.spread === 'none') === !!single) return
+        const section = this.#index >= 0 ? this.book.sections[this.index] : null
+        rendition.spread = single ? 'none' : undefined
+        this.spread = rendition.spread
+        this.#layOut()
+        this.#index = -1
+        const at = section && this.getSpreadOf(section)
+        if (at) await this.goToSpread(at.index, at.side, 'page')
     }
     get index() {
         const spread = this.#spreads[this.#index]

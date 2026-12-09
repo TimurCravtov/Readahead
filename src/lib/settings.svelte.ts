@@ -58,6 +58,8 @@ export interface ReaderSettings {
   volumeKeys: boolean
   /** PDF pages with their colours turned over: light words on a dark page. */
   pdfInvert: boolean
+  /** How a PDF's pages are laid out. See PDF_LAYOUTS. */
+  pdfLayout: PdfLayoutName
   /** Keep the screen on while a book is open: for this long without a touch, key or page turn. See KEEP_AWAKE. */
   keepAwake: KeepAwakeName
 }
@@ -87,6 +89,14 @@ export const PAGE_TURNS: { id: PageTurnName; label: string; ms: number }[] = [
   { id: 'fast', label: 'Fast', ms: 150 },
   { id: 'normal', label: 'Normal', ms: 300 },
   { id: 'slow', label: 'Slow', ms: 500 },
+]
+
+/** PDF pages: side by side where the window is wide, or one page at a time, centred. */
+export type PdfLayoutName = 'pages' | 'single'
+
+export const PDF_LAYOUTS: { id: PdfLayoutName; label: string }[] = [
+  { id: 'pages', label: 'Side by side' },
+  { id: 'single', label: 'One page' },
 ]
 
 /** How long the screen stays on while reading: the system's own timeout, some minutes without touching, or always. */
@@ -244,6 +254,7 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   pageTurn: 'normal',
   volumeKeys: false,
   pdfInvert: false,
+  pdfLayout: 'pages',
   keepAwake: 'system',
   // A system set to reduce motion starts with them off.
   animations: !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
@@ -275,6 +286,7 @@ function load(): ReaderSettings {
     if (typeof saved.animations === 'boolean') s.animations = saved.animations
     if (typeof saved.volumeKeys === 'boolean') s.volumeKeys = saved.volumeKeys
     if (typeof saved.pdfInvert === 'boolean') s.pdfInvert = saved.pdfInvert
+    if (PDF_LAYOUTS.some((l) => l.id === saved.pdfLayout)) s.pdfLayout = saved.pdfLayout!
     if (KEEP_AWAKE.some((k) => k.id === saved.keepAwake)) s.keepAwake = saved.keepAwake!
     if (PAGE_TURNS.some((p) => p.id === saved.pageTurn)) s.pageTurn = saved.pageTurn!
     s.lineHeight = clampOrNull(saved.lineHeight, LINE_HEIGHT)

@@ -9,6 +9,10 @@ each with a list.
 
 ## Unreleased
 
+### New
+
+- PDFs can show one page at a time, centred, instead of two side by side (Settings, Theme, PDF).
+
 ## 0.7.0 — 2026-12-09
 
 ### New

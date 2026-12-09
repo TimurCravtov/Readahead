@@ -1270,7 +1270,7 @@
   }
 
   /** Push the theme, font and layout settings into the open book. */
-  function applySettings(s: Omit<ReaderSettings, 'lightTheme' | 'darkTheme' | 'highlightStyle' | 'fullscreenInfo' | 'showContinue' | 'marginsChosen' | 'customTheme' | 'appCss' | 'highlightColors' | 'volumeKeys' | 'pdfInvert' | 'keepAwake'>) {
+  function applySettings(s: Omit<ReaderSettings, 'lightTheme' | 'darkTheme' | 'highlightStyle' | 'fullscreenInfo' | 'showContinue' | 'marginsChosen' | 'customTheme' | 'appCss' | 'highlightColors' | 'volumeKeys' | 'pdfInvert' | 'pdfLayout' | 'keepAwake'>) {
     const r = view?.renderer
     if (!view || !r) return
     r.setStyles?.(bookCSS(s))
@@ -1333,6 +1333,13 @@
   $effect(() => {
     const on = settings.pdfInvert
     untrack(() => view?.renderer.getContents?.().forEach((c) => c.doc && darkenPage(c.doc, on)))
+  })
+
+  /** PDF pages one at a time and centred, or side by side (a wide window shows two). */
+  const pdfSingle = (on: boolean) => view?.renderer.setSingle?.(on)
+  $effect(() => {
+    const single = settings.pdfLayout === 'single'
+    untrack(() => pdfSingle(single))
   })
 
   // The custom theme's colors change the look of the pages, not their layout: restyle without re-paginating.
@@ -1700,6 +1707,7 @@
       })
     })
     await v.open(file)
+    if (book.format === 'pdf') await pdfSingle(settings.pdfLayout === 'single') // before the first page shows
     // The selection handles follow the page while it moves (a swipe, a turn).
     v.renderer.addEventListener('scroll', () => handles && placeHandles())
     fixedLayout = v.isFixedLayout
