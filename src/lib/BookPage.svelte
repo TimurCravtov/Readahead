@@ -43,6 +43,17 @@
   let wholeSummary = $state(false)
   let uncut = $state(false)
   let summaryEl = $state<HTMLElement>()
+  /** The description runs past its 6 lines, so there is more to show (measured: it depends on the width). */
+  let overflows = $state(false)
+  $effect(() => {
+    const el = summaryEl
+    if (!el) return
+    const watch = new ResizeObserver(() => {
+      if (!uncut) overflows = el.scrollHeight > el.clientHeight + 1
+    })
+    watch.observe(el)
+    return () => watch.disconnect()
+  })
 
   /** Show more or less of a long description, the box growing or shrinking to fit. */
   async function toggleSummary() {
@@ -87,7 +98,6 @@
   const cover = $derived(coverUrl(book))
   const pct = $derived(Math.round(book.progress * 100))
   const hue = $derived([...book.title].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7))
-  const long = $derived((details?.description.length ?? 0) > 420)
 
   const day = (ms: number) => new Date(ms).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' })
   const size = (bytes: number) => (bytes < 1048576 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1048576).toFixed(1)} MB`)
@@ -145,8 +155,8 @@
 
   <h3>Description</h3>
   {#if details?.description}
-    <p class="summary" class:long class:cut={long && !uncut} bind:this={summaryEl}>{details.description}</p>
-    {#if long}<button class="link" onclick={toggleSummary}>{wholeSummary ? 'Show less' : 'Show more'}</button>{/if}
+    <p class="summary" class:long={overflows} class:cut={!uncut} bind:this={summaryEl}>{details.description}</p>
+    {#if overflows}<button class="link" onclick={toggleSummary}>{wholeSummary ? 'Show less' : 'Show more'}</button>{/if}
   {:else}
     <p class="none">{details ? 'This file has no description.' : unreadable ? 'The file could not be read.' : 'Reading the file…'}</p>
   {/if}
