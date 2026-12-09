@@ -37,7 +37,11 @@ const FIT_PAD = 16 // room left at the sides when it does
 export class FixedLayout extends HTMLElement {
     static observedAttributes = ['zoom']
     #root = this.attachShadow({ mode: 'closed' })
-    #observer = new ResizeObserver(() => this.#scroll ? this.#layoutScroll(true) : this.#render())
+    #observer = new ResizeObserver(entries => {
+        this.#viewWidth = entries.at(-1).contentRect.width
+        if (this.#scroll) this.#layoutScroll(true)
+        else this.#render()
+    })
     #spreads
     #index = -1
     defaultViewport
@@ -51,6 +55,11 @@ export class FixedLayout extends HTMLElement {
     #turn = 0
     #scroll = false
     #slots = [] // scrolling layout, one per page: { element, frame, loading, width, height, top }
+    #mounted = [0, -1] // the pages that are elements
+    #spaceBefore = null
+    #spaceAfter = null
+    #total = 0
+    #viewWidth = 0
     #scale = 0
     #fit = 1
     #near = -1 // the page being read
@@ -349,6 +358,7 @@ export class FixedLayout extends HTMLElement {
         this.#slots = []
         this.#near = -1
         this.#scale = 0
+        this.#mounted = [0, -1]
         cancelAnimationFrame(this.#frameRequest)
         this.#frameRequest = 0
         for (const element of [...this.#root.children]) element.remove()
@@ -358,15 +368,19 @@ export class FixedLayout extends HTMLElement {
         this.#left = this.#right = this.#center = null
         for (const element of [...this.#root.children]) element.remove()
         const page = this.book.defaultPage ?? { width: 612, height: 792 }
-        this.#slots = this.book.sections.map(() => {
+        // Only the pages near the window are elements; the rest are the room the two spacers keep.
+        const spacer = () => {
             const element = document.createElement('div')
-            Object.assign(element.style, {
-                position: 'relative', flexShrink: '0', overflow: 'hidden', marginBottom: `${GAP}px`,
-                background: 'color-mix(in srgb, currentColor 8%, transparent)',
-            })
+            element.style.flexShrink = '0'
             this.#root.append(element)
-            return { element, frame: null, loading: false, dead: false, width: page.width, height: page.height, top: 0 }
-        })
+            return element
+        }
+        this.#spaceBefore = spacer()
+        this.#spaceAfter = spacer()
+        this.#slots = this.book.sections.map(() => ({
+            element: null, frame: null, loading: false, dead: false, width: page.width, height: page.height, top: 0,
+        }))
+        this.#mounted = [0, -1]
         this.#near = -1
         this.#scale = 0
         this.#layoutScroll(false)
@@ -387,9 +401,8 @@ export class FixedLayout extends HTMLElement {
     #layoutScroll(keep) {
         const slots = this.#slots
         if (!slots.length) return
-        const { width } = this.getBoundingClientRect()
         const first = this.#sizeOfFirstPage()
-        this.#fit = Math.max(0.1, Math.min(width - 2 * FIT_PAD, FIT_MAX) / first.width)
+        this.#fit = Math.max(0.1, Math.min((this.#viewWidth || this.getBoundingClientRect().width) - 2 * FIT_PAD, FIT_MAX) / first.width)
         const scale = typeof this.#zoom === 'number' && !isNaN(this.#zoom) ? this.#zoom : this.#fit
         let anchor = null
         if (keep && this.#near >= 0 && this.#scale) {
@@ -400,13 +413,52 @@ export class FixedLayout extends HTMLElement {
         let top = 0
         for (const slot of slots) {
             slot.top = top
-            const h = slot.height * scale
-            Object.assign(slot.element.style, { width: `${slot.width * scale}px`, height: `${h}px` })
-            top += h + GAP
-            if (slot.frame) this.#place(slot.frame, scale)
+            top += slot.height * scale + GAP
         }
+        this.#total = top
+        this.#fitMounted()
         if (anchor) this.scrollTop = anchor.slot.top + anchor.share * anchor.slot.height * scale
         this.#visible()
+    }
+    /** The sizes of the pages that are elements, and of the room kept for those that are not. */
+    #fitMounted() {
+        const slots = this.#slots
+        const [from, to] = this.#mounted
+        const scale = this.#scale
+        for (let i = from; i <= to; i++) {
+            const slot = slots[i]
+            Object.assign(slot.element.style, { width: `${slot.width * scale}px`, height: `${slot.height * scale}px` })
+            if (slot.frame) this.#place(slot.frame, scale)
+        }
+        this.#spaceBefore.style.height = `${to < from ? 0 : slots[from].top}px`
+        this.#spaceAfter.style.height = `${to < from ? this.#total : this.#total - slots[to].top - slots[to].height * scale - GAP}px`
+    }
+    /** Make the pages `from` to `to` the elements, and let go of the others. */
+    #mount(from, to) {
+        const slots = this.#slots
+        const [a, b] = this.#mounted
+        for (let i = a; i <= b; i++) {
+            if (i >= from && i <= to) continue
+            const slot = slots[i]
+            slot.element?.remove()
+            slot.element = null
+            slot.frame = null
+        }
+        for (let i = from; i <= to; i++) {
+            const slot = slots[i]
+            if (slot.element) continue
+            const element = document.createElement('div')
+            Object.assign(element.style, {
+                position: 'relative', flexShrink: '0', overflow: 'hidden', marginBottom: `${GAP}px`,
+                background: 'color-mix(in srgb, currentColor 8%, transparent)',
+            })
+            let next = this.#spaceAfter
+            for (let j = i + 1; j <= to; j++) if (slots[j].element) { next = slots[j].element; break }
+            this.#root.insertBefore(element, next)
+            slot.element = element
+        }
+        this.#mounted = [from, to]
+        this.#fitMounted()
     }
     #place({ iframe, width, height, onZoom }, scale) {
         if (onZoom) onZoom({ doc: iframe.contentDocument, scale })
@@ -435,17 +487,19 @@ export class FixedLayout extends HTMLElement {
         }
         const top = this.scrollTop
         const height = this.clientHeight
-        const from = at(Math.max(0, top - height))
-        const to = at(top + height * 2)
-        for (let i = from; i <= to; i++) this.#loadPage(i)
-        const keepFrom = at(Math.max(0, top - height * 4))
-        const keepTo = at(top + height * 5)
-        slots.forEach((slot, i) => {
-            if (slot.frame && (i < keepFrom || i > keepTo)) {
+        const from = at(Math.max(0, top - height * 4))
+        const to = at(top + height * 5)
+        if (from !== this.#mounted[0] || to !== this.#mounted[1]) this.#mount(from, to)
+        const nearFrom = at(Math.max(0, top - height / 2))
+        const nearTo = at(top + height * 1.5)
+        for (let i = nearFrom; i <= nearTo; i++) this.#loadPage(i)
+        for (let i = from; i <= to; i++) {
+            const slot = slots[i]
+            if (slot.frame && (i < nearFrom - 3 || i > nearTo + 3)) {
                 slot.frame.element.remove()
                 slot.frame = null
             }
-        })
+        }
         const near = at(top + height / 3)
         if (near !== this.#near) {
             this.#near = near
@@ -455,12 +509,13 @@ export class FixedLayout extends HTMLElement {
     }
     async #loadPage(i) {
         const slot = this.#slots[i]
-        if (slot.frame || slot.loading) return
+        if (slot.frame || slot.loading || !slot.element) return
         slot.loading = true
+        const element = slot.element
         try {
             const src = await this.book.sections[i].load?.()
-            const frame = await this.#createFrame({ index: i, src, into: slot.element })
-            if (slot.dead) return frame.element.remove()
+            const frame = await this.#createFrame({ index: i, src, into: element })
+            if (slot.dead || slot.element !== element) return frame.element.remove()
             slot.frame = frame
             // A page of another size than the first: make room for it, staying where we are.
             const changed = Math.abs(frame.width - slot.width) > 0.5 || Math.abs(frame.height - slot.height) > 0.5
