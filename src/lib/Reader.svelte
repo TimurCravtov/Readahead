@@ -1500,7 +1500,7 @@
     const zoom = !z.glide || Math.abs(ratio - 1) < 0.004 ? z.zoom : now * ratio ** GLIDE
     // Back at the fit: no zoom at all, so the page fits again when the window changes.
     if (z.fit && zoom <= z.fit * 1.001) {
-      if (pageZoom != null) fitPage(v)
+      if (pageZoom != null) keepSpot(v, z.at, () => fitPage(v))
     } else setPageZoom(v, zoom, z.at)
     if (zoom === z.zoom) zoomTo = null
     else gliding = requestAnimationFrame(glide)
@@ -1523,11 +1523,18 @@
 
   /** Show the page at `zoom`, keeping the spot under `at` where it is. */
   function setPageZoom(v: FoliateView, zoom: number, at: ZoomPoint) {
+    keepSpot(v, at, () => {
+      pageZoom = zoom
+      v.renderer.setAttribute('zoom', String(zoom))
+    })
+  }
+
+  /** Change the zoom with `change`, keeping the spot of the page under `at` where it is. */
+  function keepSpot(v: FoliateView, at: ZoomPoint, change: () => void) {
     const r = v.renderer
     const before = pageBox(v)
     const spot = before && { u: (at.x - before.left) / before.width, v: (at.y - before.top) / before.height }
-    pageZoom = zoom
-    r.setAttribute('zoom', String(zoom))
+    change()
     // The page grew or shrank around its own corner; scroll so the same spot is under the pointer.
     const after = pageBox(v)
     if (spot && after) {

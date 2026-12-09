@@ -14,6 +14,10 @@ each with a list.
 - PDFs can scroll like in a browser, with all pages in one column, or show one page at a time, centred, instead of two
   side by side (Settings, Theme, PDF).
 
+### Fixed
+
+- Ctrl and the mouse wheel zoom in small steps; a high-resolution wheel no longer zooms all the way in at once.
+
 ## 0.7.0 — 2026-12-09
 
 ### New
