@@ -29,6 +29,7 @@
     type ThemeName,
   } from './settings.svelte'
   import Icon, { type IconName } from './Icon.svelte'
+  import StopSlider from './StopSlider.svelte'
   import SyncSection from './SyncSection.svelte'
   import UpdateSection from './UpdateSection.svelte'
   import ReminderSection from './ReminderSection.svelte'
@@ -63,28 +64,9 @@
   /** Whether a group of settings is on show: only the chosen tab's. */
   const show = (t: Tab) => active === t
 
-  /** Where the "keep screen on" slider sits. */
-  const at = $derived(Math.max(0, KEEP_AWAKE.findIndex((k) => k.id === settings.keepAwake)))
-  // While the thumb is dragged it follows the finger anywhere; the choice is the nearest stop, and on release the thumb settles there.
-  let dragging = $state(false)
-  let thumb = $state(0)
-  let settling = 0
-  /** Let go: glide the thumb to the nearest stop (at once when animations are off). */
-  function settle() {
-    cancelAnimationFrame(settling)
-    const from = thumb
-    const to = Math.round(thumb)
-    if (!settings.animations || from === to) return void (dragging = false)
-    const start = performance.now()
-    const step = (now: number) => {
-      const t = Math.min(1, (now - start) / 220)
-      thumb = from + (to - from) * (1 - (1 - t) ** 3)
-      if (t < 1) settling = requestAnimationFrame(step)
-      else dragging = false
-    }
-    settling = requestAnimationFrame(step)
-  }
-
+  const keepAt = $derived(Math.max(0, KEEP_AWAKE.findIndex((k) => k.id === settings.keepAwake)))
+  /** The margin step in words: only the ends have names. */
+  const marginText = (n: number) => (n === MARGIN_MIN ? 'None' : n === MARGIN_MAX ? 'Large' : String(n))
   const themeName = (id: string) => THEMES.find((t) => t.id === id)?.label ?? id
 
   /** How a theme's swatch looks: its own colors; "System" is half light, half dark; an unmade custom theme a rainbow. */
@@ -391,19 +373,13 @@
 
     <section>
       <h3>Margins</h3>
-      <div class="margins">
-        <span>None</span>
-        <input
-          type="range"
-          min={MARGIN_MIN}
-          max={MARGIN_MAX}
-          step="1"
-          value={settings.margins}
-          aria-label="Page margins"
-          oninput={(e) => updateSettings({ margins: +e.currentTarget.value })}
-        />
-        <span>Large</span>
-      </div>
+      <StopSlider
+        label="Page margins"
+        text={marginText(settings.margins)}
+        count={MARGIN_MAX - MARGIN_MIN + 1}
+        at={settings.margins - MARGIN_MIN}
+        onPick={(i) => updateSettings({ margins: MARGIN_MIN + i })}
+      />
     </section>
     {/if}
 
@@ -442,35 +418,13 @@
 
   <section>
     <h3>Keep screen on</h3>
-    <div class="row">
-      <div class="row-head">
-        <span>Turn the screen off after</span>
-        {#key at}<span class="val change">{KEEP_AWAKE[at]!.label}</span>{/key}
-      </div>
-      <div class="stops">
-        <div class="rail">
-          {#each KEEP_AWAKE as k, i}
-            <i class:on={i <= at} class:now={i === at} style="left: calc(9.5px + (100% - 19px) * {i / (KEEP_AWAKE.length - 1)})"></i>
-          {/each}
-        </div>
-        <input
-          type="range"
-          min="0"
-          max={KEEP_AWAKE.length - 1}
-          step="any"
-          value={dragging ? thumb : at}
-          aria-label="Keep screen on"
-          aria-valuetext={KEEP_AWAKE[at]!.label}
-          oninput={(e) => {
-            cancelAnimationFrame(settling)
-            dragging = true
-            thumb = +e.currentTarget.value
-            updateSettings({ keepAwake: KEEP_AWAKE[Math.round(thumb)]!.id })
-          }}
-          onchange={settle}
-        />
-      </div>
-    </div>
+    <StopSlider
+      label="Turn the screen off after"
+      text={KEEP_AWAKE[keepAt]!.label}
+      count={KEEP_AWAKE.length}
+      at={keepAt}
+      onPick={(i) => updateSettings({ keepAwake: KEEP_AWAKE[i]!.id })}
+    />
     <p class="note">
       While you read. {settings.keepAwake === 'system'
         ? "The screen turns off when your system's timeout says so."
@@ -630,8 +584,6 @@
   .size input { flex: 1; min-width: 0; accent-color: var(--accent); }
   .px { width: 3.2em; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
 
-  .margins { display: flex; align-items: center; gap: 0.6rem; color: var(--muted); font-size: 0.75rem; }
-  .margins input { flex: 1; min-width: 0; accent-color: var(--accent); }
 
   .row { display: flex; flex-direction: column; gap: 0.25rem; margin-bottom: 0.7rem; }
   .row:last-child { margin-bottom: 0; }
@@ -642,24 +594,6 @@
   .reset:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--accent); }
   .reset:disabled { visibility: hidden; }
   .row input[type='range'] { width: 100%; accent-color: var(--accent); }
-  /* A slider with a dot for each choice: the track is drawn here so the dots sit on it, under the thumb. */
-  .stops { position: relative; }
-  .stops input { position: relative; display: block; }
-  .rail { position: absolute; inset: 0; pointer-events: none; }
-  .rail::before {
-    content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 5px; margin-top: -2.5px; border-radius: 3px;
-    background: color-mix(in srgb, var(--fg) 14%, transparent);
-  }
-  .rail i {
-    position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%;
-    background: color-mix(in srgb, var(--fg) 35%, var(--bg)); transition: background 200ms ease, scale 250ms cubic-bezier(0.3, 1.6, 0.4, 1);
-  }
-  .rail i.on { background: var(--accent); }
-  .rail i.now { scale: 1.45; }
-  /* The value's words slide in when the choice changes. */
-  .change { animation: change 220ms ease-out; }
-  @keyframes change { from { opacity: 0; translate: 0 4px; } }
-  .panel .stops input[type='range']::-webkit-slider-runnable-track { background: transparent; }
   .aligns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.3rem; }
   .aligns.turns { grid-template-columns: repeat(4, 1fr); }
   .align { padding: 0.4rem 0; border-radius: 8px; font-size: 0.8rem; background: color-mix(in srgb, var(--fg) 5%, transparent); }
@@ -691,7 +625,6 @@
   :global(html.mobile) .size { gap: 0.6rem; }
   :global(html.mobile) .size button { width: 52px; height: 52px; font-size: 1.1rem; }
   :global(html.mobile) .px { width: 3.6em; font-size: 1rem; }
-  :global(html.mobile) .margins { font-size: 0.95rem; gap: 0.8rem; }
   :global(html.mobile) .row { margin-bottom: 1rem; gap: 0.4rem; }
   :global(html.mobile) .reset { padding: 0.45rem 0.8rem; font-size: 0.9rem; }
   :global(html.mobile) .align { padding: 0.8rem 0; font-size: 1rem; }
