@@ -11,7 +11,8 @@ each with a list.
 
 ### New
 
-- PDFs can show one page at a time, centred, instead of two side by side (Settings, Theme, PDF).
+- PDFs can scroll like in a browser, with all pages in one column, or show one page at a time, centred, instead of two
+  side by side (Settings, Theme, PDF).
 
 ## 0.7.0 — 2026-12-09
 

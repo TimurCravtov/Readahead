@@ -62,8 +62,10 @@ export interface FoliateView extends HTMLElement {
     page?: number
     pages?: number
     setStyles?: (css: string) => void
-    /** PDFs: one page at a time, or side by side (vendor/foliate-js/fixed-layout.js). */
-    setSingle?: (single: boolean) => Promise<void>
+    /** PDFs: side by side, one page at a time, or all in one scrolling column (vendor/foliate-js/fixed-layout.js). */
+    setLayout?: (mode: 'pages' | 'single' | 'scroll') => Promise<void>
+    /** The scrolling layout: the scale at which a page fits the width of the window. */
+    fitScale?: number
   }
   open(book: File | string | object): Promise<void>
   init(opts: { lastLocation?: string | null; showTextStart?: boolean }): Promise<void>

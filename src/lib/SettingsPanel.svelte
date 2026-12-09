@@ -612,7 +612,7 @@
   .row input[type='range'] { width: 100%; accent-color: var(--accent); }
   .aligns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.3rem; }
   .aligns.turns { grid-template-columns: repeat(4, 1fr); }
-  .aligns.pdf-layouts { grid-template-columns: repeat(2, 1fr); }
+  .aligns.pdf-layouts { grid-template-columns: repeat(3, 1fr); }
   .align { padding: 0.4rem 0; border-radius: 8px; font-size: 0.8rem; background: color-mix(in srgb, var(--fg) 5%, transparent); }
   .align:hover { color: var(--accent); }
   .align.active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }

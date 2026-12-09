@@ -91,12 +91,13 @@ export const PAGE_TURNS: { id: PageTurnName; label: string; ms: number }[] = [
   { id: 'slow', label: 'Slow', ms: 500 },
 ]
 
-/** PDF pages: side by side where the window is wide, or one page at a time, centred. */
-export type PdfLayoutName = 'pages' | 'single'
+/** PDF pages: side by side where the window is wide, one page at a time (centred), or all in one scrolling column. */
+export type PdfLayoutName = 'pages' | 'single' | 'scroll'
 
 export const PDF_LAYOUTS: { id: PdfLayoutName; label: string }[] = [
   { id: 'pages', label: 'Side by side' },
   { id: 'single', label: 'One page' },
+  { id: 'scroll', label: 'Scroll' },
 ]
 
 /** How long the screen stays on while reading: the system's own timeout, some minutes without touching, or always. */

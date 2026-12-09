@@ -1335,11 +1335,14 @@
     untrack(() => view?.renderer.getContents?.().forEach((c) => c.doc && darkenPage(c.doc, on)))
   })
 
-  /** PDF pages one at a time and centred, or side by side (a wide window shows two). */
-  const pdfSingle = (on: boolean) => view?.renderer.setSingle?.(on)
+  /** PDF pages side by side (a wide window shows two), one at a time and centred, or in one scrolling column. */
+  const pdfLayout = (mode: ReaderSettings['pdfLayout']) => view?.renderer.setLayout?.(mode)
   $effect(() => {
-    const single = settings.pdfLayout === 'single'
-    untrack(() => pdfSingle(single))
+    const mode = settings.pdfLayout
+    untrack(() => {
+      if (view?.isFixedLayout) fitPage(view) // a layout is fitted to the window anew
+      pdfLayout(mode)
+    })
   })
 
   // The custom theme's colors change the look of the pages, not their layout: restyle without re-paginating.
@@ -1457,6 +1460,7 @@
   /** The scale at which the page (or both pages of a spread) just fits the view: what no zoom shows. */
   function fitZoom(v: FoliateView): number {
     const r = v.renderer
+    if (r.fitScale) return r.fitScale // the scrolling layout: a page fits the width, whatever else is on screen
     const area = r.getBoundingClientRect()
     let w = 0
     let h = 0
@@ -1707,7 +1711,7 @@
       })
     })
     await v.open(file)
-    if (book.format === 'pdf') await pdfSingle(settings.pdfLayout === 'single') // before the first page shows
+    if (book.format === 'pdf') await pdfLayout(settings.pdfLayout) // before the first page shows
     // The selection handles follow the page while it moves (a swipe, a turn).
     v.renderer.addEventListener('scroll', () => handles && placeHandles())
     fixedLayout = v.isFixedLayout
