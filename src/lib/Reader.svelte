@@ -442,6 +442,8 @@
   let listOpen = $state(false)
   let searchQuery = $state('')
   let searching = $state(false)
+  let searchCase = $state(false) // only matches with the same capital letters
+  let searchWords = $state(false) // only whole words
   let results = $state<SearchGroup[]>([])
   /** The match gone to, counted through all the results; -1 before the first. */
   let searchAt = $state(-1)
@@ -480,7 +482,8 @@
     }
     searching = true
     try {
-      for await (const r of v.search({ query: q, draw: faintMark, drawOptions: { color: MATCH_COLOR } } as { query: string })) {
+      const opts = { query: q, matchCase: searchCase, matchWholeWords: searchWords, draw: faintMark, drawOptions: { color: MATCH_COLOR } }
+      for await (const r of v.search(opts as { query: string })) {
         if (token !== searchToken) return // a newer search took over
         const item = r as { label?: string; subitems?: SearchGroup['items'] }
         if (!item.subitems) continue
@@ -504,6 +507,13 @@
     if (q === searchQuery && matches.length) return
     searchQuery = q
     runSearch(q)
+  }
+
+  /** Turning an option on or off searches again for the same words. */
+  function setSearchOptions(o: { matchCase: boolean; wholeWords: boolean }) {
+    searchCase = o.matchCase
+    searchWords = o.wholeWords
+    if (searchQuery) runSearch(searchQuery)
   }
 
   async function goToMatch(i: number) {
@@ -1880,6 +1890,9 @@
     {searching}
     at={searchAt}
     {listOpen}
+    matchCase={searchCase}
+    wholeWords={searchWords}
+    onOptions={setSearchOptions}
     onSubmit={submitSearch}
     onStep={stepMatch}
     onPick={goToMatch}

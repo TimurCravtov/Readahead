@@ -17,6 +17,9 @@
     searching,
     at,
     listOpen,
+    matchCase,
+    wholeWords,
+    onOptions,
     onSubmit,
     onStep,
     onPick,
@@ -30,6 +33,11 @@
     /** The match gone to, counted through all groups; -1 before the first. */
     at: number
     listOpen: boolean
+    /** Only matches with the same capital letters. */
+    matchCase: boolean
+    /** Only whole words, not parts of longer ones. */
+    wholeWords: boolean
+    onOptions: (o: { matchCase: boolean; wholeWords: boolean }) => void
     onSubmit: (text: string) => void
     onStep: (by: 1 | -1) => void
     onPick: (index: number) => void
@@ -61,6 +69,12 @@
     tick().then(() => list?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'center' }))
   })
 
+  /** An option searches again; the field keeps the keyboard, so Enter still goes through the matches. */
+  function setOption(o: { matchCase: boolean; wholeWords: boolean }) {
+    onOptions(o)
+    input?.focus()
+  }
+
   function onKey(e: KeyboardEvent) {
     e.stopPropagation()
     if (e.key === 'Escape') return onClose()
@@ -89,6 +103,22 @@
         aria-label="Search in this book"
         onkeydown={onKey}
       />
+      <button
+        class="opt"
+        class:on={matchCase}
+        aria-pressed={matchCase}
+        onclick={() => setOption({ matchCase: !matchCase, wholeWords })}
+        title="Match capital letters"
+        aria-label="Match capital letters">Aa</button
+      >
+      <button
+        class="opt words"
+        class:on={wholeWords}
+        aria-pressed={wholeWords}
+        onclick={() => setOption({ matchCase, wholeWords: !wholeWords })}
+        title="Whole words only"
+        aria-label="Whole words only">ab</button
+      >
     </label>
     {#if current}
       <button class="count" onclick={onToggleList} aria-expanded={listOpen} title="Show or hide the results">
@@ -136,6 +166,15 @@
   }
   input { flex: 1; width: 100%; min-width: 0; border: none; outline: none; background: transparent; color: var(--fg); font: inherit; font-size: 0.9rem; }
   input::-webkit-search-cancel-button { display: none; }
+  /* The options sit at the end of the field: faint until turned on. */
+  .opt {
+    flex-shrink: 0; height: 24px; min-width: 26px; padding: 0 0.3rem; margin-right: -0.4rem; border-radius: 6px;
+    font-size: 0.78rem; font-weight: 600; color: var(--muted); transition: background 120ms ease, color 120ms ease;
+  }
+  .opt + .opt { margin-left: -0.3rem; }
+  .opt.words { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  .opt:hover { background: color-mix(in srgb, var(--fg) 9%, transparent); color: var(--fg); }
+  .opt.on { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--fg); }
   button { border: none; background: transparent; color: var(--fg); min-height: 0; }
   button:disabled { opacity: 0.3; cursor: default; }
   .count { flex-shrink: 0; padding: 0 0.45rem; height: 32px; border-radius: 8px; font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
