@@ -16,6 +16,7 @@
     FONT_SIZE_MAX,
     ALIGNS,
     PAGE_TURNS,
+    KEEP_AWAKE,
     LINE_HEIGHT,
     PARAGRAPH_SPACING,
     INDENT,
@@ -28,6 +29,7 @@
     type ThemeName,
   } from './settings.svelte'
   import Icon, { type IconName } from './Icon.svelte'
+  import StopSlider from './StopSlider.svelte'
   import SyncSection from './SyncSection.svelte'
   import UpdateSection from './UpdateSection.svelte'
   import ReminderSection from './ReminderSection.svelte'
@@ -38,7 +40,7 @@
 
   /** Fixed-layout books (comics) have no text to reflow, so only the theme applies. */
   // "above": a panel over the book, above the reader's controls. "page": the library's settings, on a page of their own.
-  let { fixedLayout = false, placement = 'above' }: { fixedLayout?: boolean; placement?: 'above' | 'page' } = $props()
+  let { fixedLayout = false, pdf = false, placement = 'above' }: { fixedLayout?: boolean; pdf?: boolean; placement?: 'above' | 'page' } = $props()
 
   // The settings are in tabs. Over a book they are in a panel of one fixed height, so the page behind it stays in view
   // while a setting changes.
@@ -62,6 +64,9 @@
   /** Whether a group of settings is on show: only the chosen tab's. */
   const show = (t: Tab) => active === t
 
+  const keepAt = $derived(Math.max(0, KEEP_AWAKE.findIndex((k) => k.id === settings.keepAwake)))
+  /** The margin step in words: only the ends have names. */
+  const marginText = (n: number) => (n === MARGIN_MIN ? 'None' : n === MARGIN_MAX ? 'Large' : String(n))
   const themeName = (id: string) => THEMES.find((t) => t.id === id)?.label ?? id
 
   /** How a theme's swatch looks: its own colors; "System" is half light, half dark; an unmade custom theme a rainbow. */
@@ -136,8 +141,23 @@
     <i class="marker" style="width: {100 / tabs.length}%; translate: {tabs.findIndex((t) => t.id === active) * 100}% 0"></i>
   </div>
   <div class="body">
+  {#snippet pdfPages()}
+    <section>
+      <h3>PDF</h3>
+      <label class="switch">
+        <span>Dark pages (invert colours)</span>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={settings.pdfInvert}
+          onchange={(e) => updateSettings({ pdfInvert: e.currentTarget.checked })}
+        />
+      </label>
+    </section>
+  {/snippet}
   {#if show('theme')}
   {#if placement === 'page'}<p class="note">These apply to every book you read.</p>{/if}
+  {#if pdf}{@render pdfPages()}{/if}
   <section>
     <h3>Theme</h3>
     <div class="themes">
@@ -229,6 +249,9 @@
     </section>
   {/if}
 
+  <!-- Under the themes on the settings page; a PDF being read has it first. -->
+  {#if placement === 'page' && show('theme')}{@render pdfPages()}{/if}
+
   {#if !fixedLayout}
     {#if show('text')}
     <section>
@@ -316,6 +339,21 @@
       </div>
     </section>
 
+    {#if isMobile}
+      <section>
+        <h3>Buttons</h3>
+        <label class="switch">
+          <span>Turn pages with the volume buttons</span>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={settings.volumeKeys}
+            onchange={(e) => updateSettings({ volumeKeys: e.currentTarget.checked })}
+          />
+        </label>
+      </section>
+    {/if}
+
     <section>
       <h3>Page turn animation</h3>
       {#if !settings.animations}<p class="note">All animations are off, under More.</p>{/if}
@@ -335,19 +373,13 @@
 
     <section>
       <h3>Margins</h3>
-      <div class="margins">
-        <span>None</span>
-        <input
-          type="range"
-          min={MARGIN_MIN}
-          max={MARGIN_MAX}
-          step="1"
-          value={settings.margins}
-          aria-label="Page margins"
-          oninput={(e) => updateSettings({ margins: +e.currentTarget.value })}
-        />
-        <span>Large</span>
-      </div>
+      <StopSlider
+        label="Page margins"
+        text={marginText(settings.margins)}
+        count={MARGIN_MAX - MARGIN_MIN + 1}
+        at={settings.margins - MARGIN_MIN}
+        onPick={(i) => updateSettings({ margins: MARGIN_MIN + i })}
+      />
     </section>
     {/if}
 
@@ -382,6 +414,24 @@
         onchange={(e) => updateSettings({ animations: e.currentTarget.checked })}
       />
     </label>
+  </section>
+
+  <section>
+    <h3>Keep screen on</h3>
+    <StopSlider
+      label="Turn the screen off after"
+      text={KEEP_AWAKE[keepAt]!.label}
+      count={KEEP_AWAKE.length}
+      at={keepAt}
+      onPick={(i) => updateSettings({ keepAwake: KEEP_AWAKE[i]!.id })}
+    />
+    <p class="note">
+      While you read. {settings.keepAwake === 'system'
+        ? "The screen turns off when your system's timeout says so."
+        : settings.keepAwake === 'always'
+          ? 'It stays on while a book is open.'
+          : `It turns off after ${settings.keepAwake} minutes without a touch, key or page turn.`}
+    </p>
   </section>
 
   <section>
@@ -534,8 +584,6 @@
   .size input { flex: 1; min-width: 0; accent-color: var(--accent); }
   .px { width: 3.2em; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
 
-  .margins { display: flex; align-items: center; gap: 0.6rem; color: var(--muted); font-size: 0.75rem; }
-  .margins input { flex: 1; min-width: 0; accent-color: var(--accent); }
 
   .row { display: flex; flex-direction: column; gap: 0.25rem; margin-bottom: 0.7rem; }
   .row:last-child { margin-bottom: 0; }
@@ -577,7 +625,6 @@
   :global(html.mobile) .size { gap: 0.6rem; }
   :global(html.mobile) .size button { width: 52px; height: 52px; font-size: 1.1rem; }
   :global(html.mobile) .px { width: 3.6em; font-size: 1rem; }
-  :global(html.mobile) .margins { font-size: 0.95rem; gap: 0.8rem; }
   :global(html.mobile) .row { margin-bottom: 1rem; gap: 0.4rem; }
   :global(html.mobile) .reset { padding: 0.45rem 0.8rem; font-size: 0.9rem; }
   :global(html.mobile) .align { padding: 0.8rem 0; font-size: 1rem; }

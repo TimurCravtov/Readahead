@@ -397,6 +397,11 @@ const renderPage = async (page, getImageBlob, pictures) => {
             transform-origin: top left;
             overflow: visible;
         }
+        /* Readahead patch: dark pages (a setting). Only the picture of the page is turned over, so highlights keep their
+           colours; the half turn of the hues keeps reds red and blues blue. */
+        html.readahead-invert canvas {
+            filter: invert(0.93) hue-rotate(180deg);
+        }
         #canvas {
             position: relative;
         }

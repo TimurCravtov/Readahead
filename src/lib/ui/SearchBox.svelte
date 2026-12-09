@@ -1,13 +1,22 @@
 <script lang="ts">
-  import Icon from './Icon.svelte'
+  import Icon from '../Icon.svelte'
 
-  // The library's search field: among the library's controls on desktop, at the top of the page on a phone.
-  let { query = $bindable() }: { query: string } = $props()
+  // A page's search field.
+  let {
+    query = $bindable(),
+    placeholder = 'Search',
+    label = placeholder,
+  }: {
+    query: string
+    placeholder?: string
+    /** What it searches, where the placeholder does not say. */
+    label?: string
+  } = $props()
 </script>
 
 <label class="search">
   <Icon name="search" size={15} />
-  <input type="search" placeholder="Search" title="Search title, author or tag" aria-label="Search title, author or tag" bind:value={query} />
+  <input type="search" {placeholder} title={label} aria-label={label} bind:value={query} />
 </label>
 
 <style>

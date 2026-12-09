@@ -9,15 +9,14 @@
   import { tick, untrack } from 'svelte'
   import Icon from './Icon.svelte'
 
-  // Searching a book: a line under the title bar that stays up while you go through what it found, with the list of
-  // matches under it when wanted.
+  // Searching a book: a line in the title bar that stays while you go through what it found, with the list of matches
+  // under it when wanted. With a mouse it grows out of the search button; on a phone it takes the whole bar.
   let {
     query,
     results,
     searching,
     at,
     listOpen,
-    under,
     onSubmit,
     onStep,
     onPick,
@@ -31,8 +30,6 @@
     /** The match gone to, counted through all groups; -1 before the first. */
     at: number
     listOpen: boolean
-    /** The title bar is up, so the line goes under it. */
-    under: boolean
     onSubmit: (text: string) => void
     onStep: (by: 1 | -1) => void
     onPick: (index: number) => void
@@ -79,7 +76,7 @@
   }
 </script>
 
-<div class="search" class:under class:listing={listOpen && !!query} role="search">
+<div class="search" role="search">
   <div class="line">
     <label class="field">
       <Icon name="search" size={15} />
@@ -129,21 +126,15 @@
 </div>
 
 <style>
-  /* A mouse: a card at the top right, which leaves the page in view beside the list. */
-  .search {
-    position: absolute; top: 0.5rem; right: 0.75rem; z-index: 13; width: min(400px, calc(100% - 1.5rem)); max-height: 70%;
-    display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; background: var(--bg); color: var(--fg);
-    border: 1px solid color-mix(in srgb, var(--muted) 30%, transparent); box-shadow: 0 12px 34px rgb(0 0 0 / 0.22);
-    animation: drop 160ms ease-out;
-  }
-  .search.under { top: calc(46px + 0.5rem); }
-  @keyframes drop { from { translate: 0 -8px; opacity: 0; } }
-  .line { display: flex; align-items: center; gap: 0.15rem; flex-shrink: 0; padding: 0.4rem 0.4rem 0.4rem 0.5rem; }
+  /* In the title bar: the field grows out to the left of where the button was, and the list hangs under it. */
+  .search { position: relative; width: min(440px, 46vw); color: var(--fg); animation: widen 180ms ease-out; }
+  @keyframes widen { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
+  .line { display: flex; align-items: center; gap: 0.15rem; }
   .field {
-    flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.5rem; height: 34px; padding: 0 0.75rem; border-radius: 999px;
+    flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.5rem; height: 32px; padding: 0 0.75rem; border-radius: 999px;
     color: var(--muted); background: color-mix(in srgb, var(--fg) 7%, transparent);
   }
-  input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; color: var(--fg); font: inherit; font-size: 0.9rem; }
+  input { flex: 1; width: 100%; min-width: 0; border: none; outline: none; background: transparent; color: var(--fg); font: inherit; font-size: 0.9rem; }
   input::-webkit-search-cancel-button { display: none; }
   button { border: none; background: transparent; color: var(--fg); min-height: 0; }
   button:disabled { opacity: 0.3; cursor: default; }
@@ -155,7 +146,11 @@
   .step.back :global(svg) { rotate: -90deg; }
   .step[aria-label='Close search'] :global(svg) { rotate: none; }
 
-  .list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 0.4rem 0.5rem; border-top: 1px solid color-mix(in srgb, var(--muted) 20%, transparent); }
+  .list {
+    position: absolute; top: calc(100% + 8px); right: 0; width: 100%; min-width: 340px; max-height: min(70vh, 560px); overflow-y: auto;
+    box-sizing: border-box; padding: 0 0.4rem 0.5rem; border-radius: 14px; background: var(--bg); user-select: none;
+    border: 1px solid color-mix(in srgb, var(--muted) 30%, transparent); box-shadow: 0 12px 34px rgb(0 0 0 / 0.22);
+  }
   h3 { margin: 0.8rem 0.5rem 0.25rem; font-size: 0.75rem; font-weight: 600; color: var(--muted); }
   .match {
     display: block; width: 100%; padding: 0.5rem 0.6rem; border-radius: 10px; text-align: left; font-size: 0.85rem; line-height: 1.4;
@@ -165,17 +160,22 @@
   mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: inherit; border-radius: 2px; padding: 0 1px; }
   .empty { margin: 1.2rem; text-align: center; color: var(--muted); font-size: 0.85rem; }
 
-  /* A phone: the line across the screen, and the list over the whole page. */
-  :global(html.mobile) .search {
-    left: 0; right: 0; top: 0; width: auto; max-height: none; border-radius: 0; border-width: 0 0 1px; box-shadow: 0 8px 20px rgb(0 0 0 / 0.18);
+  /* A narrow window: the line has the bar to itself. */
+  @media (max-width: 720px) {
+    .search { width: 100%; }
+    .list { min-width: 0; }
   }
-  :global(html.mobile) .search.under { top: 52px; }
-  :global(html.mobile) .search.listing { bottom: 0; }
-  :global(html.mobile) .line { padding: 0.4rem 0.3rem 0.4rem 0.6rem; }
-  :global(html.mobile) .field { height: 42px; }
-  :global(html.mobile) input { font-size: 1rem; }
-  :global(html.mobile) .count { height: 42px; font-size: 0.9rem; }
-  :global(html.mobile) .step { width: 40px; height: 42px; }
+
+  /* A phone: the line is the whole bar, and the list covers the page below it. */
+  :global(html.mobile) .search { width: 100%; }
+  :global(html.mobile) .field { height: 38px; gap: 0.4rem; padding: 0 0.7rem; }
+  :global(html.mobile) input { font-size: 0.95rem; }
+  :global(html.mobile) .count { height: 38px; padding: 0 0.25rem; }
+  :global(html.mobile) .step { width: 34px; height: 38px; }
+  :global(html.mobile) .list {
+    position: fixed; top: calc(52px + env(safe-area-inset-top)); left: 0; right: 0; bottom: 0; width: auto; min-width: 0;
+    max-height: none; border: none; border-radius: 0; box-shadow: none;
+  }
   :global(html.mobile) .match { padding: 0.7rem 0.6rem; font-size: 1rem; }
   :global(html.mobile) h3 { font-size: 0.85rem; }
 </style>

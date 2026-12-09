@@ -106,6 +106,21 @@ Without it CI only warns and the release goes on: main has no rule that needs an
 The Release workflow can also be started by hand (Actions → Release → Run workflow), which uses the version in
 `package.json` as the tag; `CHANGELOG.md` must have notes for it.
 
+## Google Play
+
+Pushing a `vX.Y.Z` tag also runs **Play bundle** (`.github/workflows/play.yml`; it can be started by hand too). It
+builds a signed `.aab` and leaves it with the run, under **Artifacts**, to upload in the Play Console. Nothing is
+sent to Google by itself, and the GitHub release is not changed.
+
+That build differs from the APK on GitHub, as Play's rules ask:
+
+- It never looks for updates (`VITE_READAHEAD_STORE=play`): Play updates it.
+- It has no `USE_EXACT_ALARM` permission, which Play keeps for alarm and calendar apps. On Android 13 and later the
+  reading reminder may then arrive late, by up to an hour.
+
+It is signed with the same keystore as the APK. When setting up Play App Signing, give Google that key rather than
+letting it make a new one, or people with the GitHub APK cannot move to the Play version without uninstalling.
+
 ## The changelog in the app
 
 - After an update, the app shows what changed since the version it last ran (once; `readahead:whatsNew:seen` in

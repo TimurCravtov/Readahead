@@ -1,0 +1,34 @@
+<script lang="ts">
+  import Icon, { type IconName } from '../Icon.svelte'
+
+  // A round button that is only its icon.
+  let {
+    icon,
+    label,
+    size = 18,
+    danger = false,
+    onclick,
+  }: {
+    icon: IconName
+    /** What it does, for the tooltip and screen readers. */
+    label: string
+    size?: number
+    /** It deletes something: red under the pointer. */
+    danger?: boolean
+    onclick: () => void
+  } = $props()
+</script>
+
+<button class:danger {onclick} title={label} aria-label={label}>
+  <Icon name={icon} {size} />
+</button>
+
+<style>
+  button {
+    display: grid; place-items: center; width: 36px; height: 36px; flex-shrink: 0; padding: 0; border: none; border-radius: 50%;
+    color: var(--muted); background: transparent;
+  }
+  button:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }
+  button.danger:hover { color: #e5484d; background: color-mix(in srgb, #e5484d 14%, transparent); }
+  :global(html.mobile) button { width: 44px; height: 44px; }
+</style>

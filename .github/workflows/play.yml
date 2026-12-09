@@ -1,0 +1,97 @@
+# Builds the signed Android App Bundle for Google Play and keeps it with the run (Artifacts) to upload by hand.
+# See "Google Play" in docs/updates.md for how this build differs from the APK on GitHub.
+name: Play bundle
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-aab:
+    name: Build Android App Bundle
+    runs-on: ubuntu-latest
+    env:
+      # No updates from outside the store, in the page and in Rust.
+      VITE_READAHEAD_STORE: play
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install Android NDK and platform
+        run: |
+          SDKMANAGER=$(command -v sdkmanager || ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | tail -n 1)
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" --install "ndk;27.3.13750724"
+          "$SDKMANAGER" --install "platforms;android-37.0" "build-tools;36.0.0" || echo "Leaving the platform to Gradle"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.3.13750724" >> $GITHUB_ENV
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.3.13750724" >> $GITHUB_ENV
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      # Play keeps USE_EXACT_ALARM for alarm and calendar apps. Reminder.kt falls back to an inexact alarm.
+      - name: Drop the exact alarm permission
+        run: |
+          MANIFEST=src-tauri/gen/android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.USE_EXACT_ALARM' "$MANIFEST"
+          sed -i '/android.permission.USE_EXACT_ALARM/d' "$MANIFEST"
+          if grep -q 'android.permission.USE_EXACT_ALARM' "$MANIFEST"; then exit 1; fi
+
+      - name: Write the signing config
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/release.jks"
+            echo "storePassword=$KEYSTORE_PASS"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASS"
+          } > src-tauri/gen/android/keystore.properties
+
+      - name: Build the bundle
+        env:
+          READAHEAD_GOOGLE_CLIENT_ID: ${{ secrets.READAHEAD_GOOGLE_CLIENT_ID }}
+          READAHEAD_GOOGLE_CLIENT_SECRET: ${{ secrets.READAHEAD_GOOGLE_CLIENT_SECRET }}
+        run: npx tauri android build --aab --target aarch64
+
+      - name: Check it is signed and name it
+        run: |
+          AAB_IN=$(find src-tauri/gen/android/app/build/outputs/bundle -name "*release*.aab" | head -n 1)
+          echo "Found bundle: $AAB_IN"
+          jarsigner -verify "$AAB_IN" | grep -q "jar verified"
+          VERSION=$(node -p "require('./package.json').version")
+          cp "$AAB_IN" "Readahead-v${VERSION}-play.aab"
+          rm -f "$RUNNER_TEMP/release.jks" src-tauri/gen/android/keystore.properties
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Readahead-play-bundle
+          path: Readahead-v*-play.aab
+          if-no-files-found: error
+          retention-days: 90

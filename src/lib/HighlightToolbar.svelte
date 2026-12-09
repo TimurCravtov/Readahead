@@ -8,6 +8,8 @@
     mode,
     style,
     color = null,
+    note = '',
+    onNote,
     onStyle,
     onColor,
     onCopy,
@@ -20,6 +22,9 @@
     style: HighlightStyle
     /** The colour of the highlight being edited. */
     color?: HighlightColor | null
+    /** What is written on it. */
+    note?: string
+    onNote: () => void
     onStyle: (s: HighlightStyle) => void
     onColor: (c: HighlightColor) => void
     onCopy?: () => void
@@ -57,6 +62,7 @@
   bind:clientHeight={height}
   onpointerdown={(e) => e.preventDefault()}
 >
+  <div class="row">
   <div class="styles" role="group" aria-label="Style">
     <button
       class:active={style === 'highlight'}
@@ -95,20 +101,24 @@
     {/each}
   </div>
 
+  <span class="divider"></span>
+  <button class="tool" title={note ? 'Edit note' : 'Add a note'} aria-label={note ? 'Edit note' : 'Add a note'} onclick={onNote}>
+    <Icon name="pencil" size={16} />
+  </button>
   {#if mode === 'new' && onCopy}
-    <span class="divider"></span>
     <button class="tool" title="Copy" aria-label="Copy" onclick={onCopy}><Icon name="copy" size={16} /></button>
   {:else if mode === 'edit' && onDelete}
-    <span class="divider"></span>
     <button class="tool danger" title="Remove highlight" aria-label="Remove highlight" onclick={onDelete}>
       <Icon name="trash" size={16} />
     </button>
   {/if}
+  </div>
+  {#if note}<button class="written" onclick={onNote}>{note}</button>{/if}
 </div>
 
 <style>
   .toolbar {
-    position: fixed; z-index: 40; display: flex; align-items: center; gap: 0.35rem; padding: 5px 7px;
+    position: fixed; z-index: 40; display: flex; flex-direction: column; padding: 5px 7px;
     border-radius: 12px; background: var(--bg); color: var(--fg);
     border: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
     box-shadow: 0 8px 28px rgb(0 0 0 / 0.25);
@@ -118,6 +128,13 @@
   .divider { width: 1px; align-self: stretch; margin: 3px 2px; background: color-mix(in srgb, var(--muted) 30%, transparent); }
   button { border: none; padding: 0; }
 
+  .row { display: flex; align-items: center; gap: 0.35rem; }
+  /* The note is no wider than the buttons above it. */
+  .written {
+    width: 0; min-width: 100%; max-height: 7.5em; overflow-y: auto; padding: 0.4rem 0.3rem 0.2rem; margin-top: 4px; text-align: left;
+    font-size: 0.85rem; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; background: transparent; color: var(--fg);
+    border-radius: 0; border-top: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
+  }
   .styles { display: flex; gap: 2px; }
   .styles button, .tool {
     display: grid; place-items: center; width: 30px; height: 28px; border-radius: 8px;
@@ -139,7 +156,9 @@
   /* A phone gives every button 44px of height, which made these tall and the colours pill-shaped: a little larger
      than with a mouse is enough. */
   :global(html.mobile) button { min-height: 0; }
-  :global(html.mobile) .styles button, :global(html.mobile) .tool { width: 36px; height: 34px; }
+  :global(html.mobile) .styles button, :global(html.mobile) .tool { width: 34px; height: 34px; }
+  :global(html.mobile) .row { gap: 0.2rem; }
+  :global(html.mobile) .written { font-size: 0.95rem; }
   :global(html.mobile) .color { width: 26px; height: 26px; }
-  :global(html.mobile) .colors { gap: 8px; }
+  :global(html.mobile) .colors { gap: 6px; }
 </style>

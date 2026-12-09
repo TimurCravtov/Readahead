@@ -11,6 +11,9 @@ const MANIFEST_URL: &str =
 #[cfg(not(desktop))]
 const RELEASES_URL: &str = "https://github.com/TimurCravtov/Readahead/releases/latest";
 
+/// Set for the Google Play build (`.github/workflows/play.yml`): the store updates that one, and allows no other way.
+const FROM_STORE: bool = option_env!("VITE_READAHEAD_STORE").is_some();
+
 /// Update metadata returned to the frontend on both desktop and Android.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -46,6 +49,9 @@ pub fn update_current_version() -> &'static str {
 /// - Android: fetches `latest.json` directly via `reqwest` and compares semver.
 #[tauri::command]
 pub async fn update_check(app: AppHandle) -> Result<Option<UpdateInfo>, String> {
+    if FROM_STORE {
+        return Ok(None);
+    }
     #[cfg(desktop)]
     {
         check_desktop(&app).await
@@ -65,6 +71,9 @@ pub async fn update_check(app: AppHandle) -> Result<Option<UpdateInfo>, String> 
 ///   system browser so Android's package installer can upgrade in place.
 #[tauri::command]
 pub async fn update_install(app: AppHandle, download_url: Option<String>) -> Result<(), String> {
+    if FROM_STORE {
+        return Ok(());
+    }
     #[cfg(desktop)]
     {
         let _ = download_url;

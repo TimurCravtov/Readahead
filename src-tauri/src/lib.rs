@@ -1,3 +1,4 @@
+mod awake;
 mod library;
 mod opds;
 mod opened;
@@ -63,6 +64,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            awake::keep_screen_on,
             library::import_book,
             opened::take_opened_files,
             opds::list_catalogs,

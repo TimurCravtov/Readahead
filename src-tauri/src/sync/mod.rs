@@ -186,7 +186,7 @@ fn read_local(db: &Connection) -> Result<SyncState, String> {
 
         let mut q = db
             .prepare(
-                "SELECT cfi, section, color, style, text, progress, created_at, updated_at
+                "SELECT cfi, section, color, style, text, progress, created_at, updated_at, note
                  FROM highlights WHERE book_id = ?1 ORDER BY created_at",
             )
             .map_err(err)?;
@@ -201,6 +201,7 @@ fn read_local(db: &Connection) -> Result<SyncState, String> {
                     progress: r.get(5)?,
                     created_at: r.get(6)?,
                     updated_at: r.get(7)?,
+                    note: r.get(8)?,
                 })
             })
             .map_err(err)?
@@ -365,9 +366,9 @@ fn apply(db: &mut Connection, local: &SyncState, merged: &SyncState) -> Result<u
         tx.execute("DELETE FROM highlights WHERE book_id = ?1", [id]).map_err(err)?;
         for h in &book.highlights {
             tx.execute(
-                "INSERT INTO highlights (book_id, cfi, section, color, style, text, progress, created_at, updated_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-                params![id, h.cfi, h.section, h.color, h.style, h.text, h.progress, h.created_at, h.updated_at],
+                "INSERT INTO highlights (book_id, cfi, section, color, style, text, progress, created_at, updated_at, note)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                params![id, h.cfi, h.section, h.color, h.style, h.text, h.progress, h.created_at, h.updated_at, h.note],
             )
             .map_err(err)?;
         }

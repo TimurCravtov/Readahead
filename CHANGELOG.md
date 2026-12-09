@@ -9,6 +9,33 @@ each with a list.
 
 ## Unreleased
 
+## 0.7.0 — 2026-12-09
+
+### New
+
+- Write your own notes on highlights: select text (or tap a highlight) and press the pencil. They show in your notes,
+  can be searched, and sync with your highlights.
+- On phones, the volume buttons can turn pages (switch it on under Settings, Layout).
+- Dark pages for PDFs: invert their colours (Settings, Theme).
+- Keep the screen on while you read: for 5, 10 or 30 minutes without touching it, or never turn it off (Settings,
+  More). On phones and computers.
+
+### Improved
+
+- The Notes page searches and sorts like the library, and a book's notes slide open.
+- Sorting and grouping open the app's own list instead of the system's.
+- On phones, the progress bar makes way while a book's settings are open.
+- Removing a book (dragging it to the bin) opens a dialog of the app's own. For a synced book you choose between removing it
+  everywhere and removing it from this device only.
+
+### Fixed
+
+- A short book description no longer has a "Show more" button that shows nothing more.
+- The library keeps its title bar in full screen.
+- Searching a book now happens in the title bar itself, so nothing jumps around and it takes less room on phones.
+- Search matches are tinted softly on the page instead of boxed in red.
+- In a narrow window on a computer, the back button in a book is just the arrow, and searching has the title bar to itself.
+
 ## 0.6.0 — 2026-12-08
 
 ### New

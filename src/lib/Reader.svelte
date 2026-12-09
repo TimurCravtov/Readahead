@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte'
+  import { MediaQuery } from 'svelte/reactivity'
   import { isMobile } from './platform'
   import '../../vendor/foliate-js/view.js'
   import { FootnoteHandler } from '../../vendor/foliate-js/footnotes.js'
@@ -11,6 +12,7 @@
   import { readBookFile, saveProgress, type Book } from './library'
   import { openLink } from './links'
   import { remindAbout } from './reminder'
+  import { keepScreenOn, userActive } from './keepAwake'
   import { bookShown } from './openBook'
   import TitleBar from './TitleBar.svelte'
   import Icon from './Icon.svelte'
@@ -22,11 +24,13 @@
   import TocPanel from './TocPanel.svelte'
   import AnnotationsPanel, { type PanelTab } from './AnnotationsPanel.svelte'
   import SearchBar, { type SearchGroup } from './SearchBar.svelte'
+  import NoteDialog from './NoteDialog.svelte'
   import { deleteBookmark, listBookmarks, renameBookmark, saveBookmark, type Bookmark } from './bookmarks'
   import BookmarkCorner from './BookmarkCorner.svelte'
   import {
     colorValue,
     deleteHighlight,
+    HIGHLIGHT_COLORS,
     listHighlights,
     saveHighlight,
     setHighlightProgress,
@@ -35,7 +39,7 @@
     type HighlightStyle,
   } from './highlights'
   import { exitFullscreen, fullscreen, toggleFullscreen } from './fullscreen.svelte'
-  import { settings, updateSettings, toggleTheme, marginValues, DEFAULT_FONT_SIZE, PAGE_TURNS, type ReaderSettings } from './settings.svelte'
+  import { settings, updateSettings, toggleTheme, marginValues, DEFAULT_FONT_SIZE, PAGE_TURNS, KEEP_AWAKE, type ReaderSettings } from './settings.svelte'
 
   let { book, startAt = null, onBack }: { book: Book; startAt?: string | null; onBack: () => void } = $props()
 
@@ -113,6 +117,22 @@
 
   const hasTextLayer = (doc: Document) => !!doc.querySelector('.textLayer')
 
+  /** A highlight with a written note: a dot at the end of its last line. */
+  const withDot =
+    (shape: (rects: DOMRect[], options: never) => Element) => (rects: DOMRect[], options: { color: string }) => {
+      const svg = (name: string) => document.createElementNS('http://www.w3.org/2000/svg', name)
+      const group = svg('g')
+      group.append(shape(rects, options as never))
+      const last = Array.from(rects).at(-1)
+      if (last) {
+        const dot = svg('circle')
+        for (const [name, value] of Object.entries({ cx: last.right, cy: last.top, r: 4, fill: options.color }))
+          dot.setAttribute(name, String(value))
+        group.append(dot)
+      }
+      return group
+    }
+
   /** Called after a mouse or keyboard selection finishes. */
   function offerHighlight(doc: Document, index: number, at?: { x: number; y: number }) {
     const v = view
@@ -137,7 +157,38 @@
   }
 
   async function draw(h: Highlight) {
-    await view?.addAnnotation({ value: h.cfi, color: h.color, style: h.style })
+    await view?.addAnnotation({ value: h.cfi, color: h.color, style: h.style, noted: !!h.note } as never)
+  }
+
+  /** The highlight a note is being written on; one not yet saved when the note started from a selection. */
+  let noting = $state.raw<Highlight | null>(null)
+
+  function writeNote() {
+    const t = toolbar
+    if (!t) return
+    noting = highlights.find((h) => h.cfi === t.cfi) ?? {
+      cfi: t.cfi,
+      section: t.index ?? 0,
+      color: t.color ?? HIGHLIGHT_COLORS[0].id,
+      style: t.style,
+      text: t.text ?? '',
+      progress: lastDetail?.fraction ?? null,
+      createdAt: Date.now(),
+    }
+    t.doc.getSelection()?.removeAllRanges()
+    closeToolbar()
+  }
+
+  async function saveNote(text: string) {
+    const h = noting
+    noting = null
+    const note = text.trim()
+    // Nothing written on a passage that was not highlighted: leave it alone.
+    if (!h || (!note && !highlights.some((x) => x.cfi === h.cfi))) return
+    const next = { ...h, note }
+    highlights = [...highlights.filter((x) => x.cfi !== h.cfi), next]
+    await saveHighlight(book.id, next)
+    await draw(next)
   }
 
   async function chooseColor(color: HighlightColor) {
@@ -153,6 +204,7 @@
         text: t.text ?? '',
         progress: lastDetail?.fraction ?? null,
         createdAt: Date.now(),
+        note: highlights.find((x) => x.cfi === t.cfi)?.note, // the same words highlighted again keep their note
       }
       highlights = [...highlights.filter((x) => x.cfi !== h.cfi), h]
       t.doc.getSelection()?.removeAllRanges()
@@ -396,7 +448,13 @@
   let searchToken = 0
   const matches = $derived(results.flatMap((g) => g.items))
 
-  // Every match is outlined in the text; the one gone to is filled as well, to tell it from the others on the page.
+  // Every match is tinted faintly in the text; the one gone to is tinted again, to tell it from the others on the page.
+  const MATCH_COLOR = '#ffb020'
+  const faintMark = (rects: DOMRect[], options: { color: string }) => {
+    const mark = (Overlayer.highlight as (r: DOMRect[], o: { color: string }) => SVGElement)(rects, options)
+    mark.style.opacity = '0.16'
+    return mark
+  }
   let marked: string | null = null
   const drawMark = (cfi: string) => view?.addAnnotation({ value: cfi, current: true } as never)
   function markMatch(cfi: string | null) {
@@ -422,7 +480,7 @@
     }
     searching = true
     try {
-      for await (const r of v.search({ query: q })) {
+      for await (const r of v.search({ query: q, draw: faintMark, drawOptions: { color: MATCH_COLOR } } as { query: string })) {
         if (token !== searchToken) return // a newer search took over
         const item = r as { label?: string; subitems?: SearchGroup['items'] }
         if (!item.subitems) continue
@@ -495,7 +553,7 @@
     closeSettings()
     hideControls()
     searchOpen = true
-    tick().then(() => stage.querySelector<HTMLInputElement>('[role="search"] input')?.focus())
+    tick().then(() => document.querySelector<HTMLInputElement>('[role="search"] input')?.focus())
   }
 
   function closeSearch() {
@@ -1106,8 +1164,11 @@
     return pages
   })
 
-  /** The title bar is up with the controls and panels, and while a search has not yet taken you to the page. */
-  const titleUp = $derived(controlsVisible || tocOpen || !!drawer || (searchOpen && (listOpen || searchAt < 0)))
+  // On a phone, or in a narrow window, there is no room for anything beside the search.
+  const narrow = new MediaQuery('max-width: 720px')
+  const searchFillsBar = $derived(searchOpen && (isMobile || narrow.current))
+  /** The title bar is up with the controls and panels, and while searching, since the search is in it. */
+  const titleUp = $derived(controlsVisible || tocOpen || !!drawer || searchOpen)
 
   /** The page the line points at while dragging, in the same shape as `page`. */
   const previewPage = $derived.by((): PageInfo | null => {
@@ -1209,7 +1270,7 @@
   }
 
   /** Push the theme, font and layout settings into the open book. */
-  function applySettings(s: Omit<ReaderSettings, 'lightTheme' | 'darkTheme' | 'highlightStyle' | 'fullscreenInfo' | 'showContinue' | 'marginsChosen' | 'customTheme' | 'appCss' | 'highlightColors'>) {
+  function applySettings(s: Omit<ReaderSettings, 'lightTheme' | 'darkTheme' | 'highlightStyle' | 'fullscreenInfo' | 'showContinue' | 'marginsChosen' | 'customTheme' | 'appCss' | 'highlightColors' | 'volumeKeys' | 'pdfInvert' | 'keepAwake'>) {
     const r = view?.renderer
     if (!view || !r) return
     r.setStyles?.(bookCSS(s))
@@ -1263,6 +1324,15 @@
       applySettings(s)
       relayout()
     })
+  })
+
+  /** A PDF page in dark colours, when wanted (the style is in vendor/foliate-js/pdf.js). */
+  const darkenPage = (doc: Document, on: boolean) => {
+    if (book.format === 'pdf') doc.documentElement.classList.toggle('readahead-invert', on)
+  }
+  $effect(() => {
+    const on = settings.pdfInvert
+    untrack(() => view?.renderer.getContents?.().forEach((c) => c.doc && darkenPage(c.doc, on)))
   })
 
   // The custom theme's colors change the look of the pages, not their layout: restyle without re-paginating.
@@ -1498,6 +1568,7 @@
         closeToolbar()
       }
       relocatedAt = detail.cfi
+      userActive() // the book's own frame does not pass touches up to the page
       settle(detail)
       if (handles) placeHandles()
     })
@@ -1511,13 +1582,14 @@
       const { draw: paint, annotation } = (
         e as CustomEvent<{
           draw: (shape: unknown, options: object) => void
-          annotation: { color: string; style: HighlightStyle; current?: boolean }
+          annotation: { color: string; style: HighlightStyle; current?: boolean; noted?: boolean }
         }>
       ).detail
-      if (annotation.current) return paint(Overlayer.highlight, { color: '#ffb020' })
+      if (annotation.current) return paint(Overlayer.highlight, { color: MATCH_COLOR })
       const color = colorValue(annotation.color)
-      if (annotation.style === 'underline') paint(Overlayer.underline, { color, width: 2 })
-      else paint(Overlayer.highlight, { color })
+      const underline = annotation.style === 'underline'
+      const shape = underline ? Overlayer.underline : Overlayer.highlight
+      paint(annotation.noted ? withDot(shape) : shape, underline ? { color, width: 2 } : { color })
     })
     v.addEventListener('show-annotation', (e) => {
       highlightHitAt = Date.now()
@@ -1549,6 +1621,7 @@
     v.addEventListener('load', (e) => {
       const { doc, index } = (e as CustomEvent<{ doc: Document; index: number }>).detail
       doc.addEventListener('keydown', onKey)
+      darkenPage(doc, settings.pdfInvert)
       // Events inside the book's frame don't reach the window; its coordinates are the frame's own. A fixed page
       // (PDF) turns off the browser's own pinch in its CSS, so its listeners need not hold up scrolling.
       attachZoom(
@@ -1651,6 +1724,21 @@
     highlights = [...highlights]
   }
 
+  // The screen stays on while a book is open, as long as the setting says.
+  $effect(() => keepScreenOn(KEEP_AWAKE.find((k) => k.id === settings.keepAwake)?.minutes ?? 0))
+
+  // The phone's volume buttons, when wanted, turn pages; with a panel or the search open they set the volume again.
+  const volumeKeys = (window as unknown as { ReadaheadKeys?: { volumeTurnsPages(on: boolean): void } }).ReadaheadKeys
+  $effect(() => {
+    volumeKeys?.volumeTurnsPages(settings.volumeKeys && !settingsOpen && !tocOpen && !drawer && !searchOpen && !noting)
+    return () => volumeKeys?.volumeTurnsPages(false)
+  })
+  const onVolume = (e: Event) => void ((e as CustomEvent<number>).detail > 0 ? view?.next() : view?.prev())
+  onMount(() => {
+    window.addEventListener('readahead-volume', onVolume)
+    return () => window.removeEventListener('readahead-volume', onVolume)
+  })
+
   function onKey(e: KeyboardEvent) {
     // Alt+Left / Alt+Right: back and forward through where you have jumped from.
     if (e.altKey && !e.ctrlKey && !e.metaKey) {
@@ -1688,7 +1776,8 @@
     if (target?.closest?.('input, select, textarea')) return
     if (e.key === ' ' && target?.closest?.('button')) return
     if (e.key === 'Escape') {
-      if (cornerOpen) cornerOpen = false
+      if (noting) noting = null
+      else if (cornerOpen) cornerOpen = false
       else if (toolbar) closeToolbar()
       else if (tocOpen) tocOpen = false
       else if (drawer) drawer = null
@@ -1734,9 +1823,26 @@
 />
 
 <!-- The book's name is in the bar at the bottom. -->
-<TitleBar brand={false} reveal={titleUp} overlay fullscreenButton={false} onleave={armHide}>
+{#snippet searchLine()}
+  <SearchBar
+    query={searchQuery}
+    {results}
+    {searching}
+    at={searchAt}
+    {listOpen}
+    onSubmit={submitSearch}
+    onStep={stepMatch}
+    onPick={goToMatch}
+    onToggleList={() => (listOpen = !listOpen)}
+    onClose={closeSearch}
+  />
+{/snippet}
+
+<!-- Searching on a phone or in a narrow window takes the whole bar. -->
+<TitleBar brand={false} reveal={titleUp} overlay fullscreenButton={false} onleave={armHide} middle={searchFillsBar ? searchLine : undefined}>
   {#snippet leading()}
-    <button class="ghost" onclick={onBack} title="Back to library (Esc)">
+    {#if !searchFillsBar}
+    <button class="ghost to-library" onclick={onBack} title="Back to library (Esc)" aria-label="Library">
       <Icon name="back" />
       <span>Library</span>
     </button>
@@ -1750,18 +1856,24 @@
     >
       <Icon name="toc" />
     </button>
+    {/if}
   {/snippet}
   {#snippet actions()}
-    <button
-      class="ghost nav"
-      class:on={searchOpen}
-      aria-pressed={searchOpen}
-      onclick={() => (searchOpen ? closeSearch() : openSearch())}
-      title="Search in book (Ctrl+F)"
-      aria-label="Search"
-    >
-      <Icon name="search" />
-    </button>
+    {#if !searchFillsBar}
+    {#if searchOpen}
+      {@render searchLine()}
+    {:else}
+      <button
+        class="ghost nav"
+        class:on={searchOpen}
+        aria-pressed={searchOpen}
+        onclick={() => (searchOpen ? closeSearch() : openSearch())}
+        title="Search in book (Ctrl+F)"
+        aria-label="Search"
+      >
+        <Icon name="search" />
+      </button>
+    {/if}
     <button
       class="ghost nav"
       class:on={drawer === 'notes'}
@@ -1782,6 +1894,7 @@
     >
       <Icon name="bookmark" filled={bookmarked} />
     </button>
+    {/if}
   {/snippet}
 </TitleBar>
 <div
@@ -1858,21 +1971,7 @@
       onJump={jumpTo}
       onDeleteBookmark={removeBookmark}
       onDeleteHighlight={removeHighlightAt}
-    />
-  {/if}
-  {#if searchOpen}
-    <SearchBar
-      query={searchQuery}
-      {results}
-      {searching}
-      at={searchAt}
-      {listOpen}
-      under={titleUp}
-      onSubmit={submitSearch}
-      onStep={stepMatch}
-      onPick={goToMatch}
-      onToggleList={() => (listOpen = !listOpen)}
-      onClose={closeSearch}
+      onEditNote={(cfi) => (noting = highlights.find((h) => h.cfi === cfi) ?? null)}
     />
   {/if}
   <div class="note" class:open={!!note} class:raised={controlsVisible} aria-hidden={!note} role="region" aria-label="Note">
@@ -1891,6 +1990,7 @@
   <div
     class="controls"
     class:visible={controlsVisible}
+    class:settings={settingsOpen}
     role="toolbar"
     tabindex="-1"
     aria-label="Reading controls"
@@ -1947,7 +2047,7 @@
       </button>
       </div>
     </div>
-    {#if settingsOpen}<SettingsPanel {fixedLayout} />{/if}
+    {#if settingsOpen}<SettingsPanel {fixedLayout} pdf={book.format === 'pdf'} />{/if}
   </div>
 </div>
 
@@ -1978,9 +2078,15 @@
     color={toolbar.color}
     onStyle={chooseStyle}
     onColor={chooseColor}
+    note={toolbar.mode === 'edit' ? (highlights.find((h) => h.cfi === toolbar?.cfi)?.note ?? '') : ''}
+    onNote={writeNote}
     onCopy={copySelection}
     onDelete={removeHighlight}
   />
+{/if}
+
+{#if noting}
+  <NoteDialog quote={noting.text} initial={noting.note ?? ''} onSave={saveNote} onCancel={() => (noting = null)} />
 {/if}
 
 <style>
@@ -2090,6 +2196,8 @@
 
   /* Phones: full-width bar in two rows (the progress line on its own row, then history, page, text settings) with big buttons. */
   :global(html.mobile) .controls { padding: 0 0.6rem; }
+  /* A phone's settings take the room: the progress bar steps aside. */
+  :global(html.mobile) .controls.settings .track-slot { display: none; }
   :global(html.mobile) .labels { display: flex; flex-wrap: wrap; height: auto; gap: 0 0.6rem; padding: 0.1rem 0 0.3rem; font-size: 0.95rem; }
   :global(html.mobile) .side { display: contents; }
   :global(html.mobile) .track-slot { order: -1; flex: 1 1 100%; }
@@ -2101,4 +2209,8 @@
   :global(html.mobile) .book-author { font-size: 0.8rem; }
   :global(html.mobile) .hist button, :global(html.mobile) .aa { width: 46px; height: 46px; margin: 0; }
   :global(html.mobile) .note.raised { bottom: 120px; }
+  /* A narrow window: the arrow alone. */
+  @media (max-width: 800px) {
+    :global(html:not(.mobile)) .to-library span { display: none; }
+  }
 </style>

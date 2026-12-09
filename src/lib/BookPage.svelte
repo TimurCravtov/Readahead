@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, tick } from 'svelte'
   import Icon from './Icon.svelte'
   import TagMenu from './TagMenu.svelte'
   import { bookMenu, openMenuAtPointer } from './bookMenu.svelte'
@@ -8,6 +8,7 @@
   import { listBookmarks, type Bookmark } from './bookmarks'
   import { colorValue, listHighlights, type Highlight } from './highlights'
   import { ago } from './sync.svelte'
+  import { settings } from './settings.svelte'
 
   // A book's own page: Read at the top, then what the file says about it, and the places marked in it.
   let {
@@ -37,7 +38,57 @@
   let unreadable = $state(false)
   let bookmarks = $state<Bookmark[]>([])
   let highlights = $state<Highlight[]>([])
+  /** The reader's choice (what the button says), and whether the text is really free of its 6-line cut: it stays cut
+   *  until the shrinking has finished. */
   let wholeSummary = $state(false)
+  let uncut = $state(false)
+  let summaryEl = $state<HTMLElement>()
+  /** The description runs past its 6 lines, so there is more to show (measured: it depends on the width). */
+  let overflows = $state(false)
+  /** How many lines the description shows before it is cut: 6, or on a wide page as many as end level with the Read button. */
+  let lines = $state(6)
+  $effect(() => {
+    const el = summaryEl
+    if (!el) return
+    const header = el.closest('header')!
+    const watch = new ResizeObserver(() => {
+      const read = header.querySelector('.read.cover')
+      const room = read && getComputedStyle(read).display !== 'none' ? read.getBoundingClientRect().bottom - el.getBoundingClientRect().top : 0
+      lines = Math.max(6, Math.floor(room / parseFloat(getComputedStyle(el).lineHeight)) || 6)
+      if (!uncut) overflows = el.scrollHeight > el.clientHeight + 1
+    })
+    watch.observe(el)
+    watch.observe(header)
+    return () => watch.disconnect()
+  })
+
+  /** Show more or less of a long description, the box growing or shrinking to fit. */
+  async function toggleSummary() {
+    const el = summaryEl
+    wholeSummary = !wholeSummary
+    if (!el || !settings.animations) return void (uncut = wholeSummary)
+    const from = el.offsetHeight // as it is now, even in the middle of an earlier glide
+    for (const a of el.getAnimations()) a.cancel()
+    let to: number
+    if (wholeSummary) {
+      uncut = true
+      await tick()
+      to = el.offsetHeight
+    } else to = parseFloat(getComputedStyle(el).lineHeight) * lines
+    const glide = el.animate([{ height: `${from}px` }, { height: `${to}px` }], {
+      duration: 280,
+      easing: 'cubic-bezier(0.3, 0.9, 0.2, 1)',
+      fill: 'forwards',
+    })
+    try {
+      await glide.finished
+    } catch {
+      return // another click took over
+    }
+    uncut = wholeSummary
+    await tick()
+    glide.cancel()
+  }
 
   onMount(() => {
     listBookmarks(book.id).then((x) => (bookmarks = [...x].sort((a, b) => a.progress - b.progress)))
@@ -54,7 +105,6 @@
   const cover = $derived(coverUrl(book))
   const pct = $derived(Math.round(book.progress * 100))
   const hue = $derived([...book.title].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7))
-  const long = $derived((details?.description.length ?? 0) > 420)
 
   const day = (ms: number) => new Date(ms).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' })
   const size = (bytes: number) => (bytes < 1048576 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1048576).toFixed(1)} MB`)
@@ -85,6 +135,13 @@
   )
 </script>
 
+<!-- Wide: Read under the cover. Narrow: across the page under cover and title (the other one is hidden). -->
+{#snippet readButton(where: 'cover' | 'row')}
+  <button class="read {where}" onclick={() => onRead(book)}>
+    <Icon name="play" size={18} /> {book.lastReadAt ? 'Continue' : 'Read'}
+  </button>
+{/snippet}
+
 <section class="book">
   <header>
     <!-- Reading grows this cover, as it does one in the library. -->
@@ -96,27 +153,29 @@
           <div class="placeholder" style="--h: {hue}">{book.title}</div>
         {/if}
       </div>
-    </div>
-    <div class="head">
-      <h2>{book.title}</h2>
-      <p class="author">{book.author || 'Unknown author'}</p>
+      <!-- Under the cover, so it stays put however long the title and author are. -->
       {#if book.progress > 0}
         <div class="progress" aria-label="{pct}% read"><div style="width: {Math.max(2, pct)}%"></div></div>
         <p class="at">{book.progress >= 0.995 ? 'Finished' : `${pct}% read`}</p>
       {/if}
+      {@render readButton('cover')}
     </div>
-    <button class="read" onclick={() => onRead(book)}>
-      <Icon name="play" size={18} /> {book.lastReadAt ? 'Continue reading' : 'Read'}
-    </button>
+    <div class="head">
+      <h2>{book.title}</h2>
+      <p class="author">{book.author || 'Unknown author'}</p>
+    </div>
+    {@render readButton('row')}
+    <!-- Wide: beside the cover, right under the title and author. -->
+    <div class="desc">
+      <h3>Description</h3>
+      {#if details?.description}
+        <p class="summary" class:long={overflows} class:cut={!uncut} style:--lines={lines} bind:this={summaryEl}>{details.description}</p>
+        {#if overflows}<button class="link" onclick={toggleSummary}>{wholeSummary ? 'Show less' : 'Show more'}</button>{/if}
+      {:else}
+        <p class="none">{details ? 'This file has no description.' : unreadable ? 'The file could not be read.' : 'Reading the file…'}</p>
+      {/if}
+    </div>
   </header>
-
-  <h3>Description</h3>
-  {#if details?.description}
-    <p class="summary" class:cut={long && !wholeSummary}>{details.description}</p>
-    {#if long}<button class="link" onclick={() => (wholeSummary = !wholeSummary)}>{wholeSummary ? 'Show less' : 'Show more'}</button>{/if}
-  {:else}
-    <p class="none">{details ? 'This file has no description.' : unreadable ? 'The file could not be read.' : 'Reading the file…'}</p>
-  {/if}
 
   {#if details?.subjects.length}
     <h3>Genres</h3>
@@ -172,6 +231,7 @@
         <li>
           <button onclick={() => onRead(book, h.cfi)}>
             <span class="quote" class:underline={h.style === 'underline'} style="--c: {colorValue(h.color)}">{h.text}</span>
+            {#if h.note}<span class="written">{h.note}</span>{/if}
             <span class="when">{[percent(h.progress), day(h.createdAt)].filter(Boolean).join(' · ')}</span>
           </button>
         </li>
@@ -184,8 +244,11 @@
 
 <style>
   .book { max-width: 760px; margin: 0 auto; }
-  header { display: grid; grid-template-columns: auto 1fr; grid-template-rows: 1fr auto; gap: 0.9rem 1.4rem; }
-  .art { grid-row: span 2; width: 170px; }
+  header { display: grid; grid-template-columns: 170px minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 0 1.6rem; }
+  .art { grid-row: span 2; }
+  .head { grid-column: 2; }
+  .desc { grid-column: 2; min-width: 0; }
+  .desc h3 { margin-top: 1.1rem; }
   .cover { aspect-ratio: 2 / 3; overflow: hidden; border-radius: 10px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.2); }
   .cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .placeholder {
@@ -200,10 +263,12 @@
   .progress div { height: 100%; border-radius: 3px; background: var(--accent); }
   .at { margin: 0.3rem 0 0; font-size: 0.8rem; color: var(--muted); }
   .read {
-    justify-self: start; display: flex; align-items: center; justify-content: center; gap: 0.5rem; height: 44px; padding: 0 1.8rem;
+    display: flex; align-items: center; justify-content: center; gap: 0.5rem; height: 44px; padding: 0 1.8rem;
     border: none; border-radius: 12px; color: var(--fg); font-size: 1rem; font-weight: 600;
     background: color-mix(in srgb, var(--fg) 9%, transparent);
   }
+  .read.cover { width: 100%; margin-top: 0.9rem; }
+  .read.row { display: none; }
   .read:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 14%, transparent); }
   .read :global(svg) { color: var(--accent); fill: var(--accent); }
 
@@ -212,7 +277,8 @@
   .link { padding: 0; border: none; font-size: 0.85rem; font-weight: 400; color: var(--accent); }
   :global(html.mobile) .link { min-height: 0; }
   .summary { margin: 0 0 0.4rem; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
-  .summary.cut { display: -webkit-box; -webkit-line-clamp: 6; line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+  .summary.long { overflow: hidden; }
+  .summary.cut { display: -webkit-box; -webkit-line-clamp: var(--lines, 6); line-clamp: var(--lines, 6); -webkit-box-orient: vertical; overflow: hidden; }
   .none { margin: 0; color: var(--muted); font-size: 0.9rem; }
   .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
   .chips li { padding: 0.25rem 0.7rem; border-radius: 999px; font-size: 0.85rem; background: color-mix(in srgb, var(--fg) 7%, transparent); }
@@ -231,13 +297,18 @@
   .excerpt { color: var(--muted); font-size: 0.85rem; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .when { color: var(--muted); font-size: 0.75rem; }
   .quote { background: color-mix(in srgb, var(--c) 35%, transparent); border-radius: 3px; line-height: 1.55; }
+  .written { display: block; white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 0.35rem; padding-left: 0.6rem; border-left: 2px solid var(--accent); }
   .quote.underline { background: none; text-decoration: underline 2px var(--c); text-underline-offset: 3px; }
 
   /* Narrow: a smaller cover beside the title, and Read across the whole width under them. */
   @media (max-width: 560px) {
-    header { grid-template-rows: auto auto; }
-    .art { grid-row: auto; width: 108px; }
+    header { grid-template-columns: 108px minmax(0, 1fr); grid-template-rows: auto; gap: 0.9rem 1.4rem; }
+    .head { align-self: center; }
+    .art { grid-row: auto; }
     h2 { font-size: 1.2rem; }
-    .read { grid-column: 1 / -1; justify-self: stretch; height: 50px; }
+    .read.cover { display: none; }
+    .read.row { display: flex; grid-column: 1 / -1; height: 50px; }
+    .desc { grid-column: 1 / -1; }
+    .desc h3 { margin-top: 0.8rem; }
   }
 </style>
