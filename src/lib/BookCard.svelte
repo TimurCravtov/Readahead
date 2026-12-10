@@ -181,6 +181,12 @@
   .list .cover { width: 52px; flex-shrink: 0; border-radius: 6px; }
   .cover:hover { transform: translateY(-3px); box-shadow: 0 2px 4px rgb(0 0 0 / 0.14), 0 12px 28px rgb(0 0 0 / 0.14); }
   .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  /* Pressed: a veil in the text colour, so the cover dims on a light theme and lightens on a dark one. */
+  .cover::after {
+    content: ''; position: absolute; inset: 0; background: var(--fg); opacity: 0; pointer-events: none;
+    transition: opacity 160ms ease;
+  }
+  .cover:active::after { opacity: 0.14; transition-duration: 60ms; }
   /* A PDF's cover is its first page, of any shape: all of it, on paper white. */
   .cover img.page { object-fit: contain; background: #fff; }
 
