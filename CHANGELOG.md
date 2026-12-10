@@ -9,6 +9,8 @@ each with a list.
 
 ## Unreleased
 
+## 0.8.0 — 2026-12-10
+
 ### New
 
 - A Continue reading widget for the Android home screen: the book you're reading, its cover and how far you are, one
