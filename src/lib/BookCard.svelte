@@ -80,16 +80,12 @@
         <span>{book.title}</span>
       </div>
     {/if}
-    {#if syncOn || pinned}
-      <span class="chips">
-        {#if syncOn}
-          <span class="badge" class:off={!book.syncEnabled} title={sync.long} aria-label={sync.long}>
-            <Icon name={sync.icon} size={layout === 'grid' ? 14 : 11} />
-          </span>
-        {/if}
-        {#if pinned}
-          <span class="pin" title="Pinned" aria-label="Pinned"><Icon name="pin" size={layout === 'grid' ? 13 : 10} filled /></span>
-        {/if}
+    {#if pinned}
+      <span class="pin" title="Pinned" aria-label="Pinned"><Icon name="pin" size={layout === 'grid' ? 13 : 10} filled /></span>
+    {/if}
+    {#if syncOn}
+      <span class="badge" class:off={!book.syncEnabled} title={sync.long} aria-label={sync.long}>
+        <Icon name={sync.icon} size={layout === 'grid' ? 14 : 11} />
       </span>
     {/if}
     {#if book.progress > 0}
@@ -198,21 +194,20 @@
     color: var(--muted); background: color-mix(in srgb, var(--fg) 7%, transparent);
   }
 
-  /* The sync status and the pin, side by side in the cover's top left corner; the top right one is for picking. */
-  .chips { position: absolute; top: 6px; left: 6px; display: flex; gap: 4px; }
-  .list .chips { top: 3px; left: 3px; flex-direction: column; gap: 2px; }
+  /* The pin in the cover's top left corner (the top right one is for picking), the sync status at its foot,
+     just above the progress line. */
   .badge {
-    display: grid; place-items: center;
+    position: absolute; left: 6px; bottom: 10px; display: grid; place-items: center;
     width: 24px; height: 24px; border-radius: 50%;
     background: rgb(0 0 0 / 0.55); color: #fff; backdrop-filter: blur(4px);
   }
-  .list .badge { width: 18px; height: 18px; }
+  .list .badge { left: 3px; bottom: 6px; width: 18px; height: 18px; }
   .badge.off { background: rgb(0 0 0 / 0.4); color: rgb(255 255 255 / 0.75); }
   .pin {
-    display: grid; place-items: center;
+    position: absolute; top: 6px; left: 6px; display: grid; place-items: center;
     width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff;
   }
-  .list .pin { width: 18px; height: 18px; }
+  .list .pin { top: 3px; left: 3px; width: 18px; height: 18px; }
 
   /* Picking: a round tick on the cover's top right corner, shown on hover and while any book is picked;
      filled for the picked ones, whose cover gets a ring and sinks back a little. */
