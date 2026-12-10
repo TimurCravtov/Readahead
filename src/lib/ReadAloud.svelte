@@ -4,14 +4,15 @@
   import { textWalker } from '../../vendor/foliate-js/text-walker.js'
   import Icon from './Icon.svelte'
   import { speaker, baseLang, type Voice } from './speech'
-  import { settings, updateSettings, SPEECH_RATES } from './settings.svelte'
+  import { settings, updateSettings, SPEECH_RATE, SPEECH_RATE_PRESETS, SPEECH_PITCH } from './settings.svelte'
+  import { isMobile } from './platform'
   import { userActive } from './keepAwake'
   import type { FoliateView } from './foliate'
 
   // Reading the book aloud from the page that is open: a paragraph at a time, the sentence being said marked and kept
   // in view, on into the next chapter. foliate's TTS (vendor/foliate-js/tts.js) splits a chapter into paragraphs and
   // sentences; speech.ts says them.
-  let { view, onClose }: { view: FoliateView; onClose: () => void } = $props()
+  let { view, startAt = null, onClose }: { view: FoliateView; startAt?: Range | null; onClose: () => void } = $props()
 
   const voice = speaker()
   const MARK = 'readahead-aloud'
@@ -27,6 +28,8 @@
   let doc: Document | null = null
   let section = -1
   let lines: Line[] = []
+  /** Which of `lines` is being said. */
+  let at = 0
   let round = 0
   let marked: Window | null = null
 
@@ -123,14 +126,18 @@
     round++
     lines = parse(ssml)
     if (!lines.length) return say(tts?.next())
-    voice.speak(lines, { rate: settings.speechRate, voice: inUse ?? chosen, lang })
+    at = 0
+    voice.speak(lines, options())
   }
 
   async function nextChapter() {
     const sections = view.book.sections
     let i = section + 1
     while (i < sections.length && sections[i]?.linear === 'no') i++
-    if (i >= sections.length) return stop()
+    if (i >= sections.length || sleep === 'chapter') {
+      if (sleep === 'chapter') setSleep(null)
+      return stop()
+    }
     await view.renderer.goTo({ index: i })
     // A PDF page's text comes a moment after the page.
     for (let tries = 0; tries < 20 && !setUp(i); tries++) await new Promise((r) => setTimeout(r, 100))
@@ -182,24 +189,120 @@
     else by < 0 ? tts.prev(true) : tts.next(true)
   }
 
-  function setRate(rate: number) {
-    updateSettings({ speechRate: rate })
+  /** The sentence before or after the one being said; past the paragraph's ends, the paragraph before or after. */
+  function sentence(by: -1 | 1) {
+    const k = at + by
+    const line = lines[k]
+    if (!line || !voice) return step(by)
+    at = k
+    if (line.mark) tts?.setMark(line.mark)
+    if (playing) voice.speak(lines.slice(k), options())
+  }
+
+  const options = () => ({ rate: settings.speechRate, pitch: settings.speechPitch, voice: inUse ?? chosen, lang })
+
+  /** Settings changed while reading: the sentence starts again with them. */
+  function again() {
     if (playing) say(tts?.resume())
   }
 
   function setVoice(id: string) {
     updateSettings({ speechVoices: { ...settings.speechVoices, [baseLang(lang)]: id } })
-    if (playing) say(tts?.resume())
+    again()
   }
 
-  /** The next speed up, round to the slowest. */
-  const nextRate = () => SPEECH_RATES[(SPEECH_RATES.indexOf(settings.speechRate) + 1) % SPEECH_RATES.length]!
+  /** Read from `range` (text picked on the page), whatever was being read. */
+  export function readFrom(range: Range) {
+    const content = view.renderer.getContents?.().find((c) => c.doc === range.startContainer.ownerDocument)
+    if (!voice || !content || !setUp(content.index ?? 0)) return
+    round++
+    voice.stop()
+    failed = ''
+    playing = true
+    let ssml: string | undefined
+    try {
+      ssml = tts!.from(range)
+    } catch {
+      ssml = tts!.start()
+    }
+    say(ssml)
+  }
+
+  // Sleep timer: stop after a while, or at the end of the chapter.
+  let sleep = $state<number | 'chapter' | null>(null)
+  let sleepAt = 0
+  let left = $state('')
+  let ticking: ReturnType<typeof setInterval> | undefined
+  function setSleep(choice: number | 'chapter' | null) {
+    sleep = choice
+    clearInterval(ticking)
+    left = ''
+    if (typeof choice !== 'number') return
+    sleepAt = Date.now() + choice * 60_000
+    const tick = () => {
+      const ms = sleepAt - Date.now()
+      if (ms <= 0) {
+        setSleep(null)
+        return pause()
+      }
+      const m = Math.floor(ms / 60_000)
+      left = `${m}:${String(Math.floor((ms % 60_000) / 1000)).padStart(2, '0')}`
+    }
+    tick()
+    ticking = setInterval(tick, 1000)
+  }
+  const SLEEP: { id: number | 'chapter' | null; label: string }[] = [
+    { id: null, label: 'No sleep timer' },
+    { id: 10, label: '10 min' },
+    { id: 20, label: '20 min' },
+    { id: 30, label: '30 min' },
+    { id: 60, label: '1 hour' },
+    { id: 'chapter', label: 'End of chapter' },
+  ]
+
+  // The panel with the voice, speed, pitch and sleep timer.
+  let panel = $state(false)
+  // While a slider is dragged it shows its value; the voice takes it when let go.
+  let rateDraft = $state<number | null>(null)
+  let pitchDraft = $state<number | null>(null)
+  const rateShown = $derived(rateDraft ?? settings.speechRate)
+  const pitchShown = $derived(pitchDraft ?? settings.speechPitch)
+  const fmtRate = (r: number) => `${Number(r.toFixed(2))}×`
+  /** The rate button: the next of the usual speeds, back to the slowest after the fastest. */
+  function nextPreset() {
+    const next = SPEECH_RATE_PRESETS.find((r) => r > settings.speechRate + 0.001) ?? SPEECH_RATE_PRESETS[0]!
+    setRate(next)
+  }
+  const fmtPitch = (p: number) => (Math.abs(p - 1) < 0.001 ? 'Normal' : `${p > 1 ? '+' : '−'}${Math.round(Math.abs(p - 1) * 100)}%`)
+  function setRate(r: number) {
+    rateDraft = null
+    updateSettings({ speechRate: Math.min(SPEECH_RATE.max, Math.max(SPEECH_RATE.min, Math.round(r * 100) / 100)) })
+    again()
+  }
+  function setPitch(p: number) {
+    pitchDraft = null
+    updateSettings({ speechPitch: Math.min(SPEECH_PITCH.max, Math.max(SPEECH_PITCH.min, Math.round(p * 100) / 100)) })
+    again()
+  }
+
+  const langName = (tag: string) => {
+    try {
+      return new Intl.DisplayNames([navigator.language], { type: 'language' }).of(tag) ?? tag
+    } catch {
+      return tag
+    }
+  }
+  const others = $derived(voices.filter((v) => baseLang(v.lang) !== baseLang(lang)))
+  const voiceLabel = (v: Voice) =>
+    `${v.name.replace(/^Microsoft /, '').replace(/ - .*$/, '')}${v.natural ? ' · natural' : ''}${v.online ? ' · online' : ''}`
 
   // The voice moved on: show the sentence; a paragraph said: the next one. The screen stays on while it reads.
   if (voice) {
     voice.onStart = (id) => {
-      const line = lines.find((l) => l.id === id)
-      if (line?.mark) tts?.setMark(line.mark)
+      const i = lines.findIndex((l) => l.id === id)
+      if (i < 0) return
+      at = i
+      if (lines[i]!.mark) tts?.setMark(lines[i]!.mark!)
       userActive()
     }
     voice.onDone = (id) => {
@@ -215,9 +318,13 @@
     if (!voice) return
     lang = bookLang()
     voice.voices().then((v) => (voices = v))
-    play()
+    if (startAt) readFrom(startAt)
+    else play()
   })
-  onDestroy(stop)
+  onDestroy(() => {
+    clearInterval(ticking)
+    stop()
+  })
 
   function close() {
     stop()
@@ -226,51 +333,117 @@
 </script>
 
 <div class="aloud" role="toolbar" aria-label="Read aloud">
-  {#if !voice}
-    <span class="note">There are no voices to read aloud with here.</span>
-  {:else}
-    <button onclick={() => step(-1)} title="Previous paragraph" aria-label="Previous paragraph"><Icon name="back" size={18} /></button>
-    <button class="main" onclick={() => (playing ? pause() : play())} title={playing ? 'Pause' : 'Read aloud'} aria-label={playing ? 'Pause' : 'Play'}>
-      <Icon name={playing ? 'pause' : 'play'} size={18} />
-    </button>
-    <button onclick={() => step(1)} title="Next paragraph" aria-label="Next paragraph"><Icon name="chevron" size={18} /></button>
-    <button class="rate" onclick={() => setRate(nextRate())} title="Speed">{settings.speechRate}×</button>
-    {#if forLang.length > 1}
-      <select onchange={(e) => setVoice((e.target as HTMLSelectElement).value)} title="Voice" aria-label="Voice">
-        {#each forLang as v (v.id)}
-          <option value={v.id} selected={v.id === inUse}>{v.name.replace(/^Microsoft /, '').replace(/ - .*$/, '')}</option>
-        {/each}
-      </select>
-    {/if}
-    {#if failed}<span class="note">Stopped: {failed}</span>{/if}
+  {#if panel && voice}
+    <div class="panel" role="group" aria-label="Read aloud settings">
+      <label class="row">
+        <span class="name">Voice</span>
+        <select onchange={(e) => setVoice((e.target as HTMLSelectElement).value)} aria-label="Voice">
+          {#if forLang.length}
+            <optgroup label={langName(lang)}>
+              {#each forLang as v (v.id)}<option value={v.id} selected={v.id === inUse}>{voiceLabel(v)}</option>{/each}
+            </optgroup>
+          {/if}
+          {#if others.length}
+            <optgroup label="Other languages">
+              {#each others as v (v.id)}
+                <option value={v.id} selected={v.id === inUse}>{voiceLabel(v)} ({langName(v.lang)})</option>
+              {/each}
+            </optgroup>
+          {/if}
+        </select>
+      </label>
+      {#if !forLang.length}
+        <p class="hint">No voice speaks {langName(lang)} here. {isMobile ? 'Add one in Android Settings → Text-to-speech.' : 'Add one in Windows Settings → Time & language → Speech.'}</p>
+      {/if}
+
+      <div class="row">
+        <span class="name">Speed</span>
+        <input type="range" min={SPEECH_RATE.min} max={SPEECH_RATE.max} step={SPEECH_RATE.step} value={settings.speechRate}
+          oninput={(e) => (rateDraft = +(e.target as HTMLInputElement).value)}
+          onchange={(e) => setRate(+(e.target as HTMLInputElement).value)}
+          ondblclick={() => setRate(1)} aria-label="Speed" />
+        <span class="value">{fmtRate(rateShown)}</span>
+      </div>
+
+      <div class="row">
+        <span class="name">Pitch</span>
+        <input type="range" min={SPEECH_PITCH.min} max={SPEECH_PITCH.max} step={SPEECH_PITCH.step} value={settings.speechPitch}
+          oninput={(e) => (pitchDraft = +(e.target as HTMLInputElement).value)}
+          onchange={(e) => setPitch(+(e.target as HTMLInputElement).value)}
+          ondblclick={() => setPitch(1)} aria-label="Pitch" />
+        <span class="value">{fmtPitch(pitchShown)}</span>
+      </div>
+
+      <label class="row">
+        <span class="name">Sleep</span>
+        <select onchange={(e) => setSleep(SLEEP[+(e.target as HTMLSelectElement).value]!.id)} aria-label="Sleep timer">
+          {#each SLEEP as o, i (o.label)}<option value={i} selected={sleep === o.id}>{o.label}</option>{/each}
+        </select>
+      </label>
+    </div>
   {/if}
-  <button onclick={close} title="Stop reading aloud" aria-label="Stop reading aloud"><Icon name="close" size={16} /></button>
+
+  <div class="pill">
+    {#if !voice}
+      <span class="note">There are no voices to read aloud with here.</span>
+    {:else}
+      <button onclick={() => sentence(-1)} title="Previous sentence" aria-label="Previous sentence"><Icon name="back" size={18} /></button>
+      <button class="main" onclick={() => (playing ? pause() : play())} title={playing ? 'Pause' : 'Read aloud'} aria-label={playing ? 'Pause' : 'Play'}>
+        <Icon name={playing ? 'pause' : 'play'} size={18} />
+      </button>
+      <button onclick={() => sentence(1)} title="Next sentence" aria-label="Next sentence"><Icon name="chevron" size={18} /></button>
+      <button class="rate" onclick={nextPreset} title="Speed (a tap steps through)">{fmtRate(settings.speechRate)}</button>
+      {#if sleep !== null}<span class="sleep" title="Stops then">{sleep === 'chapter' ? 'End of chapter' : left}</span>{/if}
+      <button class:on={panel} onclick={() => (panel = !panel)} title="Voice, speed and sleep timer" aria-label="Read aloud settings" aria-expanded={panel}>
+        <Icon name="sliders" size={16} />
+      </button>
+      {#if failed}<span class="note">Stopped: {failed}</span>{/if}
+    {/if}
+    <button onclick={close} title="Stop reading aloud" aria-label="Stop reading aloud"><Icon name="close" size={16} /></button>
+  </div>
 </div>
 
 <style>
   .aloud {
     margin: 0 auto; width: max-content; max-width: calc(100% - 1.5rem); box-sizing: border-box;
-    display: flex; align-items: center; gap: 0.2rem; padding: 0.35rem 0.45rem;
-    border-radius: 999px; background: var(--bg); color: var(--fg);
-    border: 1px solid color-mix(in srgb, var(--fg) 12%, transparent);
+    display: flex; flex-direction: column; align-items: center; gap: 0.5rem;
+    font-family: system-ui, sans-serif; font-size: 0.85rem; color: var(--fg);
+  }
+  .pill, .panel {
+    background: var(--bg); border: 1px solid color-mix(in srgb, var(--fg) 12%, transparent);
     box-shadow: 0 8px 30px rgb(0 0 0 / 0.22), 0 2px 6px rgb(0 0 0 / 0.12);
-    font-family: system-ui, sans-serif; font-size: 0.85rem;
+  }
+  .pill {
+    display: flex; align-items: center; gap: 0.2rem; padding: 0.35rem 0.45rem; border-radius: 999px; max-width: 100%;
     animation: rise 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
-  @keyframes rise { from { opacity: 0; translate: 0 16px; } }
-  :global(html.no-motion) .aloud { animation: none; }
+  .panel {
+    width: min(21rem, calc(100vw - 1.5rem)); box-sizing: border-box; padding: 0.75rem 0.9rem; border-radius: 16px;
+    display: flex; flex-direction: column; gap: 0.55rem;
+    animation: rise 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @keyframes rise { from { opacity: 0; translate: 0 12px; } }
+  :global(html.no-motion) .pill, :global(html.no-motion) .panel { animation: none; }
   button {
     display: grid; place-items: center; min-width: 36px; height: 36px; padding: 0 0.4rem; border: none; border-radius: 999px;
     background: transparent; color: inherit; font: inherit; font-variant-numeric: tabular-nums;
   }
   button:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); }
+  button.on { color: var(--accent); }
   .main { background: var(--accent); color: #fff; width: 40px; height: 40px; }
   .main:hover { background: color-mix(in srgb, var(--accent) 85%, #000); }
-  .rate { min-width: 48px; font-weight: 600; }
+  .rate { min-width: 52px; font-weight: 600; }
+  .sleep { padding: 0 0.3rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .note { padding: 0 0.6rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .row { display: flex; align-items: center; gap: 0.5rem; }
+  .name { width: 3rem; flex-shrink: 0; color: var(--muted); }
+  .value { min-width: 3.2rem; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .row input[type='range'] { flex: 1; min-width: 0; accent-color: var(--accent); }
   select {
-    max-width: 9rem; height: 32px; padding: 0 0.4rem; border-radius: 999px; font: inherit;
+    flex: 1; min-width: 0; height: 34px; padding: 0 0.5rem; border-radius: 10px; font: inherit;
     border: 1px solid color-mix(in srgb, var(--fg) 15%, transparent); background: transparent; color: inherit;
   }
-  select option { background: var(--bg); color: var(--fg); }
-  .note { padding: 0 0.6rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  select option, select optgroup { background: var(--bg); color: var(--fg); }
+  .hint { margin: 0; color: var(--muted); font-size: 0.8rem; }
 </style>

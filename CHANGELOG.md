@@ -11,6 +11,8 @@ each with a list.
 
 ### New
 
+- Read aloud: the book is read with your device's voices from the page you're on, marking each sentence and turning
+  pages, with speed, pitch, voice and a sleep timer. Select text to read from there.
 - Pick several books to pin, move, tag, sync or remove them together: Ctrl or Shift + click, the tick on a cover,
   or Select in a book's menu on a phone.
 - On Windows, right-click Readahead on the taskbar for the books you read last, with their covers, and to open a new one.

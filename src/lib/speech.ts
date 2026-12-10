@@ -8,6 +8,10 @@ export interface Voice {
   lang: string
   /** The system's own choice for its language. */
   isDefault?: boolean
+  /** Said by a server (Android's network voices), so it needs the internet. */
+  online?: boolean
+  /** A voice the system rates as natural sounding (Android's high quality ones). */
+  natural?: boolean
 }
 
 export interface Line {
@@ -18,6 +22,8 @@ export interface Line {
 export interface SpeakOptions {
   /** 1 is the voice's own pace. */
   rate: number
+  /** 1 is the voice's own pitch; 0.5 to 1.5. */
+  pitch: number
   /** A `Voice.id`; null for the system's choice for `lang`. */
   voice: string | null
   lang: string | null
@@ -38,7 +44,7 @@ export const baseLang = (tag: string | null | undefined) => (tag ?? '').toLowerC
 
 interface AndroidSpeech {
   voices(): string
-  speak(lines: string, rate: number, voice: string, lang: string): void
+  speak(lines: string, rate: number, pitch: number, voice: string, lang: string): void
   stop(): void
 }
 
@@ -53,8 +59,8 @@ function android(bridge: AndroidSpeech): Speaker {
       }
       return []
     },
-    speak(lines, { rate, voice, lang }) {
-      bridge.speak(JSON.stringify(lines), rate, voice ?? '', lang ?? '')
+    speak(lines, { rate, pitch, voice, lang }) {
+      bridge.speak(JSON.stringify(lines), rate, pitch, voice ?? '', lang ?? '')
     },
     stop: () => bridge.stop(),
     onStart: () => {},
@@ -89,7 +95,7 @@ function web(): Speaker {
     async voices() {
       return (await all()).map((v) => ({ id: v.voiceURI, name: v.name, lang: v.lang, isDefault: v.default }))
     },
-    speak(lines, { rate, voice, lang }) {
+    speak(lines, { rate, pitch, voice, lang }) {
       const mine = ++round
       synth.cancel()
       void all().then((voices) => {
@@ -102,6 +108,7 @@ function web(): Speaker {
           if (!line || mine !== round) return
           const u = new SpeechSynthesisUtterance(line.text)
           u.rate = rate
+          u.pitch = pitch
           if (chosen) u.voice = chosen
           if (lang) u.lang = chosen?.lang ?? lang
           u.onstart = () => mine === round && speaker.onStart(line.id)

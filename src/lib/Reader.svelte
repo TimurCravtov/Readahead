@@ -442,6 +442,9 @@
   let searchOpen = $state(false)
   /** The read aloud player is up (ReadAloud.svelte). */
   let aloud = $state(false)
+  /** Where the player starts when it opens from selected text; else at the page. */
+  let aloudFrom = $state.raw<Range | null>(null)
+  let player = $state<{ readFrom(range: Range): void } | null>(null)
   const openView = () => view
   let listOpen = $state(false)
   let searchQuery = $state('')
@@ -594,6 +597,21 @@
   async function jumpTo(cfi: string) {
     drawer = null
     await view?.goTo(cfi) // recorded in the history, so Back returns here
+  }
+
+  /** Read aloud from the selected text: the player opens there, or moves there if it is open. */
+  function readSelection() {
+    const sel = toolbar?.doc.getSelection()
+    const range = sel?.rangeCount ? sel.getRangeAt(0).cloneRange() : null
+    sel?.removeAllRanges()
+    closeToolbar()
+    if (!range) return
+    range.collapse(true)
+    if (aloud && player) player.readFrom(range)
+    else {
+      aloudFrom = range
+      aloud = true
+    }
   }
 
   function copySelection() {
@@ -1082,7 +1100,8 @@
     // A finger resting or wobbling there is not a mouse at the edge: touching shows the bars on a tap only.
     if (e.pointerType === 'touch') return
     // The ribbon's corner has a menu of its own, which the bars would get in the way of.
-    if (cornerOpen || (e.target as Element).closest('.corner')) {
+    // So has the read aloud player, which the bottom bar would cover as the pointer reaches it.
+    if (cornerOpen || (e.target as Element).closest('.corner, .aloud')) {
       if (controlsVisible && hoverShown) armHide()
       return
     }
@@ -1330,7 +1349,7 @@
   }
 
   /** Push the theme, font and layout settings into the open book. */
-  function applySettings(s: Omit<ReaderSettings, 'lightTheme' | 'darkTheme' | 'highlightStyle' | 'fullscreenInfo' | 'showContinue' | 'marginsChosen' | 'customTheme' | 'appCss' | 'highlightColors' | 'volumeKeys' | 'pdfInvert' | 'pdfLayout' | 'keepAwake' | 'speechRate' | 'speechVoices'>) {
+  function applySettings(s: Omit<ReaderSettings, 'lightTheme' | 'darkTheme' | 'highlightStyle' | 'fullscreenInfo' | 'showContinue' | 'marginsChosen' | 'customTheme' | 'appCss' | 'highlightColors' | 'volumeKeys' | 'pdfInvert' | 'pdfLayout' | 'keepAwake' | 'speechRate' | 'speechPitch' | 'speechVoices'>) {
     const r = view?.renderer
     if (!view || !r) return
     r.setStyles?.(bookCSS(s))
@@ -2139,7 +2158,7 @@
     />
   {/if}
   {#if aloud && openView()}
-    <div class="aloud-slot" class:raised={controlsVisible}><ReadAloud view={openView()!} onClose={() => (aloud = false)} /></div>
+    <div class="aloud-slot" class:hidden={controlsVisible}><ReadAloud bind:this={player} view={openView()!} startAt={aloudFrom} onClose={() => ((aloud = false), (aloudFrom = null))} /></div>
   {/if}
   <div class="note" class:open={!!note} class:raised={controlsVisible} aria-hidden={!note} role="region" aria-label="Note">
     <div class="note-head">
@@ -2249,6 +2268,7 @@
     note={toolbar.mode === 'edit' ? (highlights.find((h) => h.cfi === toolbar?.cfi)?.note ?? '') : ''}
     onNote={writeNote}
     onCopy={copySelection}
+    onRead={readSelection}
     onDelete={removeHighlight}
   />
 {/if}
@@ -2321,8 +2341,10 @@
   .note.open { visibility: visible; opacity: 1; transform: none; transition-delay: 0s; }
   .note.raised { bottom: 72px; } /* stay clear of the controls bar */
   /* The read aloud player floats above the page numbers, and above the controls bar when that is up. */
-  .aloud-slot { position: absolute; left: 0; right: 0; bottom: calc(var(--footer-h) - 4px); z-index: 30; pointer-events: none; transition: bottom 200ms ease; }
-  .aloud-slot.raised { bottom: calc(var(--controls-h, 72px) + 0.75rem); }
+  /* It stays where it is: the bottom bar, when it comes up, takes its place for a moment rather than pushing it. */
+  .aloud-slot { position: absolute; left: 0; right: 0; bottom: calc(var(--footer-h) - 4px); z-index: 30; pointer-events: none; transition: opacity 160ms ease; }
+  .aloud-slot.hidden { opacity: 0; }
+  .aloud-slot.hidden :global(.aloud) { pointer-events: none; }
   .aloud-slot :global(.aloud) { pointer-events: auto; }
   .note-head { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.75rem 0.1rem 1rem; }
   .note-label { flex: 1; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
