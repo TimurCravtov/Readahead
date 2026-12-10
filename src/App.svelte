@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, tick } from 'svelte'
   import { onBackButtonPress } from '@tauri-apps/api/app'
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import { listen } from '@tauri-apps/api/event'
@@ -15,6 +15,7 @@
   import { catalogBack } from './lib/catalogs.svelte'
   import { bookMenu } from './lib/bookMenu.svelte'
   import { onOpenedFiles } from './lib/openFiles'
+  import { onJumpList } from './lib/jumpList'
   import { message } from '@tauri-apps/plugin-dialog'
 
   // The book being read, or null for the library.
@@ -43,7 +44,25 @@
       },
       (reason) => message(reason, { title: 'Could not open the book', kind: 'error' }),
     )
-    if (!/Android/i.test(navigator.userAgent)) return stopOpening
+    // The taskbar's list: a book opens as one opened from outside; "Open a book…" picks files in the library.
+    const stopJumpList = onJumpList(
+      (b) => {
+        startAt = null
+        reading = b
+      },
+      async () => {
+        reading = null
+        libraryPage = 'library'
+        await tick() // the library is there to take them
+        window.dispatchEvent(new Event('readahead-add-books'))
+      },
+    )
+    if (!/Android/i.test(navigator.userAgent)) {
+      return () => {
+        stopOpening()
+        stopJumpList()
+      }
+    }
     // Google's sign-in page opens as a Custom Tab over the app (see MainActivity.kt).
     const signIn = listen<string>('open-sign-in-page', (e) => {
       const browser = (window as unknown as { ReadaheadBrowser?: { open(url: string): void } }).ReadaheadBrowser

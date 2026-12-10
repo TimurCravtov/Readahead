@@ -26,6 +26,7 @@
   import PageHeader from './PageHeader.svelte'
   import ContinueChip from './ContinueChip.svelte'
   import { fold } from './motion'
+  import { showRecentBooks } from './jumpList'
   import LibraryControls from './LibraryControls.svelte'
   import { SearchBox } from './ui'
   import { isMobile } from './platform'
@@ -391,9 +392,17 @@
         importPaths(p.paths)
       }
     })
+    // "Open a book…" from the taskbar's list (App).
+    const pick = () => pickFiles()
+    addEventListener('readahead-add-books', pick)
     return () => {
       unlisten.then((f) => f())
+      removeEventListener('readahead-add-books', pick)
     }
+  })
+  // The taskbar's list follows the books read last.
+  $effect(() => {
+    if (loaded) showRecentBooks(books)
   })
 </script>
 
