@@ -1,0 +1,85 @@
+<script lang="ts">
+  import { canShare, type Book } from './library'
+  import { pick } from './selection.svelte'
+  import Icon, { type IconName } from './Icon.svelte'
+  import { ago } from './sync.svelte'
+  import { menuAction as act } from './bookMenu.svelte'
+  import Menu from './Menu.svelte'
+  import { isPinned, togglePin } from './pins.svelte'
+
+  // A book's menu: from its card in the library (the ⋯ button or a right click) and from its own page.
+  let {
+    book,
+    syncOn = false,
+    onOpen,
+    onRemove,
+    onSync,
+    onMove,
+    onTags,
+    onShare,
+  }: {
+    book: Book
+    syncOn?: boolean
+    onOpen: (b: Book) => void
+    /** Without `everywhere`, the dialog asks. */
+    onRemove: (b: Book, everywhere?: boolean) => void
+    onSync: (b: Book, enabled: boolean) => void
+    onMove: (b: Book) => void
+    onTags: (b: Book) => void
+    onShare: (b: Book) => void
+  } = $props()
+
+  const pinned = $derived(isPinned(book.id))
+  const sync = $derived<{ icon: IconName; long: string }>(
+    !book.syncEnabled
+      ? { icon: 'cloudOff', long: 'Only on this device (not synced)' }
+      : book.syncedAt
+        ? { icon: 'cloud', long: `Synced ${ago(book.syncedAt)}` }
+        : { icon: 'cloudWait', long: 'Waiting to sync: it uploads at the next sync' },
+  )
+</script>
+
+<Menu>
+  <button role="menuitem" onclick={act(() => onOpen(book))}>
+    <Icon name="play" size={14} /> {book.lastReadAt ? 'Continue reading' : 'Start reading'}
+  </button>
+  <button role="menuitem" onclick={act(() => togglePin(book.id))}>
+    <Icon name="pin" size={14} /> {pinned ? 'Unpin' : 'Pin to top'}
+  </button>
+  <button role="menuitem" onclick={act(() => onMove(book))}>
+    <Icon name="folder" size={14} /> Move to folder…
+  </button>
+  <button role="menuitem" onclick={act(() => onTags(book))}>
+    <Icon name="tag" size={14} /> Tags…
+  </button>
+  <button role="menuitem" onclick={act(() => pick(book.id, [], false))}>
+    <Icon name="check" size={14} /> Select
+  </button>
+  {#if canShare}
+    <button role="menuitem" onclick={act(() => onShare(book))}>
+      <Icon name="share" size={14} /> Share…
+    </button>
+  {/if}
+
+  {#if syncOn}
+    <!-- The toggle, with where the book stands under it. -->
+    <button role="menuitem" class="two" onclick={act(() => onSync(book, !book.syncEnabled))}>
+      <Icon name={book.syncEnabled ? 'cloudOff' : 'cloud'} size={14} />
+      <span class="lines">
+        <span>{book.syncEnabled ? 'Stop syncing this book' : 'Sync this book'}</span>
+        <small>{sync.long}</small>
+      </span>
+    </button>
+  {/if}
+  <hr />
+  <!-- Asks where from: this device only, or everywhere when the book is synced. -->
+  <button role="menuitem" class="danger" onclick={act(() => onRemove(book))}>
+    <Icon name="trash" size={14} /> Remove…
+  </button>
+</Menu>
+
+<style>
+  .lines { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
+  .lines small { font-size: 0.75rem; color: var(--muted); }
+  :global(html.mobile) .lines small { font-size: 0.85rem; }
+</style>

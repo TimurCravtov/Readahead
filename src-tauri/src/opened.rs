@@ -5,30 +5,64 @@ use std::sync::Mutex;
 
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use crate::jumplist;
+
 /// Files waiting for the page to take them.
 #[derive(Default)]
 pub struct Opened(pub Mutex<Vec<String>>);
 
+/// What the jump list asked for (jumplist.rs), waiting for the page: `book:<id>` or `add`.
+#[derive(Default)]
+pub struct Asked(pub Mutex<Vec<String>>);
+
 /// The files among a program's arguments, made whole against the folder it was started in.
 pub fn files_in(args: impl IntoIterator<Item = String>, cwd: &Path) -> Vec<String> {
-    args.into_iter()
-        .skip(1)
-        .filter(|a| !a.starts_with('-'))
-        .map(|a| cwd.join(a))
-        .filter(|p| p.is_file())
-        .map(|p| p.to_string_lossy().into_owned())
-        .collect()
+    let mut files = Vec::new();
+    let mut args = args.into_iter().skip(1);
+    while let Some(a) = args.next() {
+        if a == jumplist::OPEN_BOOK {
+            args.next(); // a book's id, not a file
+        } else if !a.starts_with('-') && cwd.join(&a).is_file() {
+            files.push(cwd.join(a).to_string_lossy().into_owned());
+        }
+    }
+    files
+}
+
+/// What the jump list asks for among a program's arguments.
+pub fn asks_in(args: impl IntoIterator<Item = String>) -> Vec<String> {
+    let mut asks = Vec::new();
+    let mut args = args.into_iter().skip(1);
+    while let Some(a) = args.next() {
+        if a == jumplist::ADD_BOOKS {
+            asks.push("add".to_string());
+        } else if a == jumplist::OPEN_BOOK {
+            if let Some(id) = args.next() {
+                asks.push(format!("book:{id}"));
+            }
+        }
+    }
+    asks
 }
 
 /// A second start of the app: hand its files to the one already running, and bring that forward.
 #[cfg(desktop)]
 pub fn started_again(app: &AppHandle, args: Vec<String>, cwd: String) {
+    let args_again = args.clone();
     if let (Some(opened), files) = (app.try_state::<Opened>(), files_in(args, Path::new(&cwd))) {
         if !files.is_empty() {
             if let Ok(mut waiting) = opened.0.lock() {
                 waiting.extend(files);
             }
             let _ = app.emit("open-files", ());
+        }
+    }
+    if let (Some(asked), asks) = (app.try_state::<Asked>(), asks_in(args_again.iter().cloned())) {
+        if !asks.is_empty() {
+            if let Ok(mut waiting) = asked.0.lock() {
+                waiting.extend(asks);
+            }
+            let _ = app.emit("open-asks", ());
         }
     }
     if let Some(window) = app.get_webview_window("main") {
@@ -40,6 +74,11 @@ pub fn started_again(app: &AppHandle, args: Vec<String>, cwd: String) {
 #[tauri::command]
 pub fn take_opened_files(opened: State<'_, Opened>) -> Vec<String> {
     opened.0.lock().map(|mut waiting| std::mem::take(&mut *waiting)).unwrap_or_default()
+}
+
+#[tauri::command]
+pub fn take_asks(asked: State<'_, Asked>) -> Vec<String> {
+    asked.0.lock().map(|mut waiting| std::mem::take(&mut *waiting)).unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -54,5 +93,12 @@ mod tests {
         let args = ["readahead.exe", "--flag", name.as_str(), "missing.epub"].map(String::from);
         assert_eq!(files_in(args, &dir), vec![dir.join(&name).to_string_lossy().into_owned()]);
         std::fs::remove_file(dir.join(&name)).unwrap();
+    }
+
+    #[test]
+    fn the_jump_list_arguments_are_asks_not_files() {
+        let args = ["readahead.exe", "--open-book", "0123abcd", "--add-books"].map(String::from);
+        assert_eq!(asks_in(args.clone()), vec!["book:0123abcd".to_string(), "add".to_string()]);
+        assert!(files_in(args, &std::env::temp_dir()).is_empty());
     }
 }

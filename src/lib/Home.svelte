@@ -2,6 +2,7 @@
   import { onMount, untrack } from 'svelte'
   import { open, ask } from '@tauri-apps/plugin-dialog'
   import { getCurrentWebview } from '@tauri-apps/api/webview'
+  import { getCurrentWindow } from '@tauri-apps/api/window'
   import {
     listBooks,
     importBook,
@@ -25,6 +26,8 @@
   import Icon from './Icon.svelte'
   import PageHeader from './PageHeader.svelte'
   import ContinueChip from './ContinueChip.svelte'
+  import { fold } from './motion'
+  import { showRecentBooks } from './jumpList'
   import LibraryControls from './LibraryControls.svelte'
   import { SearchBox } from './ui'
   import { isMobile } from './platform'
@@ -39,7 +42,9 @@
   import PullToSync from './PullToSync.svelte'
   import { sync, autoSync, syncNow, loadSyncStatus } from './sync.svelte'
   import { settings, updateSettings } from './settings.svelte'
-  import { pins } from './pins.svelte'
+  import { pins, isPinned, togglePin } from './pins.svelte'
+  import { selection, clearSelection, isSelected } from './selection.svelte'
+  import SelectionBar from './SelectionBar.svelte'
   import FolderBar from './FolderBar.svelte'
   import TagFilter from './TagFilter.svelte'
   import FolderNameDialog from './FolderNameDialog.svelte'
@@ -86,6 +91,7 @@
     | { kind: 'group'; books: string[]; parent: string | null; name: string }
     /** `everywhere` unset: the choice is the reader's (when the book is synced). */
     | { kind: 'remove'; book: Book; everywhere?: boolean }
+    | { kind: 'moveMany' | 'tagMany' | 'removeMany'; books: Book[] }
     | null
   >(null)
   let loaded = $state(false)
@@ -338,6 +344,105 @@
     if (picked?.length) await importPaths(picked)
   }
 
+  // Picked books (selection.svelte.ts): only those still shown count; another folder, a search or a page lets go.
+  const picked = $derived(shown.filter((b) => isSelected(b.id)))
+  $effect(() => {
+    const keep = page === 'library' ? selection.ids.filter((id) => shown.some((b) => b.id === id)) : []
+    if (keep.length !== untrack(() => selection.ids.length)) {
+      selection.ids = keep
+      if (!keep.length) selection.anchor = null
+    }
+  })
+
+  function pinPicked() {
+    const all = picked.every((b) => isPinned(b.id))
+    for (const b of picked) if (isPinned(b.id) === all) togglePin(b.id)
+  }
+
+  async function syncPicked() {
+    const on = !picked.every((b) => b.syncEnabled)
+    const books = picked.filter((b) => b.syncEnabled !== on)
+    for (const b of books) await setBookSync(b.id, on)
+    await refresh()
+    const n = books.length === 1 ? '1 book' : `${books.length} books`
+    say(on ? `${n} will sync` : `${n} stay on this device only`)
+    if (on) syncNow()
+  }
+
+  /** Tags for many books: those all of them have can be taken off, and any can be added to all. */
+  function tagMany(books: Book[], common: string[], tags: string[]) {
+    const dropped = common.filter((t) => !hasTag(tags, t))
+    return Promise.all(
+      books.map((b) => {
+        const kept = b.tags.filter((t) => !hasTag(dropped, t))
+        return setBookTags(b.id, [...kept, ...tags.filter((t) => !hasTag(kept, t))])
+      }),
+    )
+  }
+
+  async function removeMany(books: Book[], everywhere: boolean) {
+    dialog = null
+    const synced = syncOn && books.some((b) => b.syncEnabled)
+    for (const b of books) await removeBook(b.id, everywhere)
+    clearSelection()
+    await refresh()
+    if (synced && !everywhere) loadSyncStatus()
+    const n = books.length === 1 ? '1 book' : `${books.length} books`
+    say(everywhere ? `Deleted ${n} everywhere` : `Removed ${n}`)
+    if (everywhere && syncOn) syncNow()
+  }
+
+  // Ctrl+A picks every book shown, Esc lets them all go. Not while typing, nor over a dialog or a menu.
+  // The back button is also where one grabs the title bar: pressed and moved, it drags the window instead.
+  let dragged = false
+  function backPress(e: PointerEvent) {
+    if (e.button !== 0 || e.pointerType === 'touch') return
+    dragged = false
+    const x = e.clientX
+    const y = e.clientY
+    const move = (m: PointerEvent) => {
+      if (Math.hypot(m.clientX - x, m.clientY - y) < 4) return
+      dragged = true
+      stop()
+      getCurrentWindow().startDragging().catch(console.warn)
+    }
+    const stop = () => {
+      removeEventListener('pointermove', move)
+      removeEventListener('pointerup', stop)
+    }
+    addEventListener('pointermove', move)
+    addEventListener('pointerup', stop)
+  }
+  /** A click that ends a drag is not a click (one from the keyboard, detail 0, always is). */
+  function backClick(e: MouseEvent) {
+    const wasDrag = dragged && e.detail > 0
+    dragged = false
+    if (!wasDrag) goUp()
+  }
+
+  function selectionKeys(e: KeyboardEvent) {
+    if (page !== 'library' || dialog || bookMenu.id) return
+    // Ctrl+F: to the library's search, its text picked so typing replaces it.
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f') {
+      const find = document.querySelector<HTMLInputElement>('input[type="search"][aria-label="Search title, author or tag"]')
+      if (find && !document.querySelector('[aria-modal="true"]')) {
+        e.preventDefault()
+        find.focus()
+        find.select()
+      }
+      return
+    }
+    const typing = (e.target as HTMLElement | null)?.closest?.('input, textarea, [contenteditable="true"]')
+    if (typing || document.querySelector('[aria-modal="true"]')) return
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+      e.preventDefault()
+      selection.ids = shown.map((b) => b.id)
+    } else if (e.key === 'Escape' && selection.ids.length) {
+      e.preventDefault()
+      clearSelection()
+    }
+  }
+
   /** Whether a sync service is set up: books then have a sync status and sync actions. */
   const syncOn = $derived(!!sync.status?.provider)
 
@@ -390,9 +495,17 @@
         importPaths(p.paths)
       }
     })
+    // "Open a book…" from the taskbar's list (App).
+    const pick = () => pickFiles()
+    addEventListener('readahead-add-books', pick)
     return () => {
       unlisten.then((f) => f())
+      removeEventListener('readahead-add-books', pick)
     }
+  })
+  // The taskbar's list follows the books read last.
+  $effect(() => {
+    if (loaded) showRecentBooks(books)
   })
 </script>
 
@@ -401,10 +514,10 @@
 {/snippet}
 
 {#snippet back()}
-  <button class="ghost nav" onclick={goUp} title="Back (Esc)" aria-label="Back">
+  <!-- The arrow and the page's name are one button back: no box around it, the arrow nudges left on hover. -->
+  <button class="bar-back" onclick={backClick} onpointerdown={backPress} title="Back (Esc)">
     <Icon name="back" />
-  </button>
-  <h1 class="bar-title" data-tauri-drag-region>
+    <span class="bar-title">
     {#if page === 'notes'}
       Notes {#if noteCount}<span class="bar-count">{noteCount}</span>{/if}
     {:else if page === 'book'}
@@ -414,7 +527,8 @@
     {:else}
       Settings
     {/if}
-  </h1>
+    </span>
+  </button>
 {/snippet}
 
 <TitleBar brand={false} divider={false} leading={page === 'library' ? undefined : back} middle={barBrand ? brand : undefined}>
@@ -446,7 +560,7 @@
   {/snippet}
 </TitleBar>
 
-<svelte:window onkeydown={onEscape} />
+<svelte:window onkeydown={(e) => (onEscape(e), selectionKeys(e))} />
 
 <div class="home">
   {#if isMobile && page === 'library'}<PullToSync {say} />{/if}
@@ -472,6 +586,9 @@
               onRead={onOpen}
               onTags={(book) => (dialog = { kind: 'tags', book })}
               onMove={(book) => (dialog = { kind: 'moveBook', book })}
+              onRemove={remove}
+              onSync={setSync}
+              onShare={share}
               canMerge={tagsOf(books).length > 1}
               onTag={tagAction}
             />
@@ -485,7 +602,7 @@
         <!-- A phone has the logo and name in the title bar, and the search here in their place. -->
         {#if isMobile}<div class="find"><SearchBox bind:query label="Search title, author or tag" /></div>{:else}<PageHeader />{/if}
         {#if current && settings.showContinue && !narrowed}
-          <div class="continue"><ContinueChip book={current} {onOpen} onHide={hideContinue} /></div>
+          <div class="continue" transition:fold><ContinueChip book={current} {onOpen} onHide={hideContinue} /></div>
         {/if}
         <LibraryControls
           bind:query
@@ -528,6 +645,24 @@
 </div>
 
 {#if page === 'library'}<BookDrag onFolder={dropOnFolder} onBook={dropOnBook} onRemove={dropOnBin} />{/if}
+
+
+{#if page === 'library' && picked.length}
+  <SelectionBar
+    count={picked.length}
+    total={shown.length}
+    allPinned={picked.every((b) => isPinned(b.id))}
+    allSynced={picked.every((b) => b.syncEnabled)}
+    {syncOn}
+    onPin={pinPicked}
+    onMove={() => (dialog = { kind: 'moveMany', books: picked })}
+    onTags={() => (dialog = { kind: 'tagMany', books: picked })}
+    onSync={syncPicked}
+    onRemove={() => (dialog = { kind: 'removeMany', books: picked })}
+    onAll={() => (selection.ids = shown.map((b) => b.id))}
+    onClear={clearSelection}
+  />
+{/if}
 
 {#if bookMenu.id === 'add'}
   <Menu>
@@ -622,6 +757,49 @@
     onSave={(tags) => organise(setBookTags(book.id, tags))}
     onCancel={() => (dialog = null)}
   />
+{:else if dialog?.kind === 'moveMany'}
+  {@const books = dialog.books}
+  {@const first = books[0]?.folderId ?? null}
+  <MoveDialog
+    title="Move {books.length === 1 ? `“${books[0]!.title}”` : `${books.length} books`} to"
+    {folders}
+    current={books.every((b) => b.folderId === first) ? first : undefined}
+    onPick={(to) => organise(Promise.all(books.map((b) => setBookFolder(b.id, to))))}
+    onCancel={() => (dialog = null)}
+  />
+{:else if dialog?.kind === 'tagMany'}
+  {@const books = dialog.books}
+  {@const common = books[0]?.tags.filter((t) => books.every((b) => hasTag(b.tags, t))) ?? []}
+  <TagsDialog
+    title="Tags for {books.length === 1 ? `“${books[0]!.title}”` : `${books.length} books`}"
+    tags={common}
+    known={tagsOf(books)}
+    onSave={(tags) => organise(tagMany(books, common, tags))}
+    onCancel={() => (dialog = null)}
+  />
+{:else if dialog?.kind === 'removeMany'}
+  {@const d = dialog}
+  {@const n = d.books.length === 1 ? `“${d.books[0]!.title}”` : `${d.books.length} books`}
+  {@const synced = syncOn && d.books.some((b) => b.syncEnabled)}
+  {#if synced}
+    <ConfirmDialog
+      title="Remove {n}"
+      message="Some of these are synced. Delete them everywhere: they are removed from all your devices and from sync, along with their reading progress, highlights and bookmarks. Or remove them from this device only: synced ones stay in sync and on your other devices."
+      confirmLabel="Remove everywhere"
+      altLabel="Remove from device"
+      onConfirm={() => removeMany(d.books, true)}
+      onAlt={() => removeMany(d.books, false)}
+      onCancel={() => (dialog = null)}
+    />
+  {:else}
+    <ConfirmDialog
+      title="Remove {n}"
+      message="Remove {n} from your library? Their reading progress will be lost."
+      confirmLabel="Remove"
+      onConfirm={() => removeMany(d.books, false)}
+      onCancel={() => (dialog = null)}
+    />
+  {/if}
 {:else if dialog?.kind === 'remove'}
   {@const d = dialog}
   {@const synced = syncOn && d.book.syncEnabled}
@@ -672,7 +850,16 @@
 {/if}
 
 <style>
-  .bar-title { margin: 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 1.2rem; font-family: Georgia, 'Times New Roman', serif; animation: from-right 240ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .bar-back {
+    display: flex; align-items: center; gap: 0.25rem; min-width: 0; height: 36px; padding: 0 0.5rem 0 0.35rem;
+    border: none; background: none; color: var(--fg); cursor: pointer;
+  }
+  .bar-back:hover { background: none; border: none; color: var(--fg); }
+  .bar-back > :global(svg) { flex-shrink: 0; transition: translate 160ms ease; }
+  .bar-back:hover > :global(svg) { translate: -3px 0; }
+  .bar-back:active { opacity: 0.7; }
+  :global(html.mobile) .bar-back { height: 44px; }
+  .bar-title { display: block; margin: 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 1.05rem; font-weight: 600; animation: from-right 240ms cubic-bezier(0.2, 0.8, 0.2, 1); }
   .bar-count { color: var(--muted); font-size: 0.85rem; font-family: system-ui, sans-serif; font-variant-numeric: tabular-nums; }
   /* The scrollbar's room is always reserved, so the page does not shift sideways when it grows tall enough to need one. */
   .home { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; padding: 1.5rem 2rem 3rem; overflow-x: hidden; }

@@ -58,9 +58,25 @@ export interface ReaderSettings {
   volumeKeys: boolean
   /** PDF pages with their colours turned over: light words on a dark page. */
   pdfInvert: boolean
+  /** How a PDF's pages are laid out. See PDF_LAYOUTS. */
+  pdfLayout: PdfLayoutName
   /** Keep the screen on while a book is open: for this long without a touch, key or page turn. See KEEP_AWAKE. */
   keepAwake: KeepAwakeName
+  /** Reading aloud: how fast, 1 being the voice's own pace. See SPEECH_RATE. */
+  speechRate: number
+  /** Reading aloud: how high, 1 being the voice's own pitch. See SPEECH_PITCH. */
+  speechPitch: number
+  /** Reading aloud: the voice picked for each language ("ru", "en"), by its id. */
+  speechVoices: Record<string, string>
+  /** How bright the screen is while a book is open, 0.05..1; null leaves it to the system. See BRIGHTNESS. */
+  brightness: number | null
 }
+
+/** How fast reading aloud may go, and the speeds offered with one tap. */
+export const SPEECH_RATE = { min: 0.5, max: 3, step: 0.05 }
+export const SPEECH_RATE_PRESETS = [0.8, 1, 1.25, 1.5, 2]
+export const SPEECH_PITCH = { min: 0.5, max: 1.5, step: 0.05 }
+export const BRIGHTNESS = { min: 0.05, max: 1, step: 0.01 }
 
 export const FONT_SIZE_MIN = 12
 export const FONT_SIZE_MAX = 36
@@ -87,6 +103,15 @@ export const PAGE_TURNS: { id: PageTurnName; label: string; ms: number }[] = [
   { id: 'fast', label: 'Fast', ms: 150 },
   { id: 'normal', label: 'Normal', ms: 300 },
   { id: 'slow', label: 'Slow', ms: 500 },
+]
+
+/** PDF pages: side by side where the window is wide, one page at a time (centred), or all in one scrolling column. */
+export type PdfLayoutName = 'pages' | 'single' | 'scroll'
+
+export const PDF_LAYOUTS: { id: PdfLayoutName; label: string }[] = [
+  { id: 'pages', label: 'Side by side' },
+  { id: 'single', label: 'One page' },
+  { id: 'scroll', label: 'Scroll' },
 ]
 
 /** How long the screen stays on while reading: the system's own timeout, some minutes without touching, or always. */
@@ -244,7 +269,12 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   pageTurn: 'normal',
   volumeKeys: false,
   pdfInvert: false,
+  pdfLayout: 'pages',
   keepAwake: 'system',
+  speechRate: 1,
+  speechPitch: 1,
+  speechVoices: {},
+  brightness: null,
   // A system set to reduce motion starts with them off.
   animations: !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
 }
@@ -275,8 +305,15 @@ function load(): ReaderSettings {
     if (typeof saved.animations === 'boolean') s.animations = saved.animations
     if (typeof saved.volumeKeys === 'boolean') s.volumeKeys = saved.volumeKeys
     if (typeof saved.pdfInvert === 'boolean') s.pdfInvert = saved.pdfInvert
+    if (PDF_LAYOUTS.some((l) => l.id === saved.pdfLayout)) s.pdfLayout = saved.pdfLayout!
     if (KEEP_AWAKE.some((k) => k.id === saved.keepAwake)) s.keepAwake = saved.keepAwake!
     if (PAGE_TURNS.some((p) => p.id === saved.pageTurn)) s.pageTurn = saved.pageTurn!
+    s.speechRate = clampOrNull(saved.speechRate, SPEECH_RATE) ?? 1
+    s.speechPitch = clampOrNull(saved.speechPitch, SPEECH_PITCH) ?? 1
+    s.brightness = clampOrNull(saved.brightness, BRIGHTNESS)
+    const picked = saved.speechVoices
+    if (picked && typeof picked === 'object')
+      s.speechVoices = Object.fromEntries(Object.entries(picked).filter(([k, v]) => typeof k === 'string' && typeof v === 'string'))
     s.lineHeight = clampOrNull(saved.lineHeight, LINE_HEIGHT)
     s.paragraphSpacing = clampOrNull(saved.paragraphSpacing, PARAGRAPH_SPACING)
     s.indent = clampOrNull(saved.indent, INDENT)

@@ -44,6 +44,10 @@
     folderPlus: '<path d="M4 7a2 2 0 0 1 2-2h3.5l2 2.5H18a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M12 10.5v5M9.5 13h5"/>',
     tag: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11l8.6 8.6a1.5 1.5 0 0 1 0 2.1l-4.9 4.9a1.5 1.5 0 0 1-2.1 0L4 11z"/><circle cx="8.2" cy="8.2" r="1.1"/>',
     pin: '<path d="M9 4.5h6M10 4.5l-.5 5L6.5 12.5v1.2h11v-1.2l-3-3-.5-5"/><path d="M12 13.7v5.8"/>',
+    palette:
+      '<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.7-.8 1.7-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7H16a5 5 0 0 0 5-5c0-4-4-7.4-9-7.4z"/><circle cx="7.5" cy="11.5" r="1"/><circle cx="10" cy="7.5" r="1"/><circle cx="14.5" cy="7.5" r="1"/>',
+    screen: '<rect x="3.5" y="4.5" width="17" height="11.5" rx="2"/><path d="M9 20h6M12 16v4"/>',
+    code: '<path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/>',
     sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     // Synced is just the cloud: the other states add as little as they can.
@@ -53,6 +57,8 @@
     cloudWait: `${CLOUD}<path d="M9 14.6h.01M12 14.6h.01M15 14.6h.01"/>`,
     refresh: '<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>',
     play: '<path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.8l-10-6.5A1 1 0 0 0 8 5.5z"/>',
+    pause: '<path d="M8.5 5.5v13M15.5 5.5v13"/>',
+    listen: '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><path d="M4 15.5a2 2 0 0 1 2-2h1a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2zM20 15.5a2 2 0 0 0-2-2h-1a1 1 0 0 0-1 1V19a1 1 0 0 0 1 1h1a2 2 0 0 0 2-2z"/>',
     globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.6 5.2 3.6 8.5S14.4 18.1 12 20.5C9.6 18.1 8.4 15.3 8.4 12S9.6 5.9 12 3.5z"/>',
     upload: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M5 15v2.5A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5V15"/>',
   } as const

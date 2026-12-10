@@ -99,3 +99,10 @@ article p { margin: 0; color: var(--muted); font-size: 0.95rem; }
 .legal li { margin-bottom: 0.5rem; }
 .legal a { color: var(--accent); }
 .updated { margin-top: 0; color: var(--muted); font-size: 0.9rem; }
+
+/* Questions: each opens in place. */
+.faq { display: flex; flex-direction: column; gap: 0.6rem; max-width: 48rem; }
+.faq details { padding: 0.9rem 1.2rem; background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+.faq summary { cursor: pointer; font-weight: 600; }
+.faq summary:hover { color: var(--accent); }
+.faq details p { margin: 0.6rem 0 0; color: var(--muted); }

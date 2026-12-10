@@ -1,4 +1,13 @@
 <resources>
     <string name="app_name">"Readahead"</string>
     <string name="main_activity_title">"Readahead"</string>
+    <string name="widget_name">"Continue reading"</string>
+    <string name="widget_description">"The book you are reading, one tap from your page"</string>
+    <string name="widget_open_a_book">"Open a book"</string>
+    <string name="widget_nothing_yet">"nothing read yet"</string>
+    <string name="book_widget_name">"A book"</string>
+    <string name="book_widget_description">"A book of your choice, one tap from your page"</string>
+    <string name="widget_choose">"Choose a book"</string>
+    <string name="widget_choose_hint">"tap to pick one"</string>
+    <string name="widget_no_books">"Add books in Readahead first."</string>
 </resources>

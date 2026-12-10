@@ -4,6 +4,7 @@
 
 <script lang="ts">
   import Icon from './Icon.svelte'
+  import { sidePanel } from './sidePanel'
   import { colorValue, type Highlight } from './highlights'
   import type { Bookmark } from './bookmarks'
 
@@ -97,7 +98,7 @@
   ]
 </script>
 
-<aside class="panel" aria-label="Notes and bookmarks">
+<aside class="panel" aria-label="Notes and bookmarks" transition:sidePanel={{ from: 'right' }}>
   <header>
     <div class="tabs" role="tablist">
       {#each TABS as t}
@@ -220,9 +221,7 @@
     display: flex; flex-direction: column; background: var(--bg);
     border-left: 1px solid color-mix(in srgb, var(--muted) 28%, transparent);
     box-shadow: -12px 0 32px rgb(0 0 0 / 0.14);
-    animation: slide 150ms ease-out;
   }
-  @keyframes slide { from { transform: translateX(24px); opacity: 0; } }
 
   header { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.6rem 0.5rem 0.75rem; border-bottom: 1px solid color-mix(in srgb, var(--muted) 22%, transparent); }
   .tabs { display: flex; gap: 0.25rem; flex: 1; }

@@ -1,6 +1,6 @@
 [package]
 name = "readahead"
-version = "0.7.0"
+version = "0.8.0"
 description = "Readahead - a lightweight, fast, cross-platform ebook reader"
 edition = "2021"
 
@@ -33,6 +33,19 @@ keyring = { version = "3", features = ["windows-native", "apple-native", "sync-s
 tauri-plugin-updater = "2"
 tauri-plugin-window-state = "2"
 tauri-plugin-single-instance = "2"
+
+# Windows: the jump list (jumplist.rs).
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_Storage_EnhancedStorage",
+  "Win32_System_Com",
+  "Win32_System_Com_StructuredStorage",
+  "Win32_System_Variant",
+  "Win32_UI_Shell",
+  "Win32_UI_Shell_Common",
+  "Win32_UI_Shell_PropertiesSystem",
+] }
 
 # Small, fast release binaries.
 [profile.release]

@@ -13,6 +13,7 @@
     onStyle,
     onColor,
     onCopy,
+    onRead,
     onDelete,
   }: {
     /** The selected text's box, in window coordinates. */
@@ -28,6 +29,8 @@
     onStyle: (s: HighlightStyle) => void
     onColor: (c: HighlightColor) => void
     onCopy?: () => void
+    /** Read aloud from here. */
+    onRead?: () => void
     onDelete?: () => void
   } = $props()
 
@@ -107,6 +110,9 @@
   </button>
   {#if mode === 'new' && onCopy}
     <button class="tool" title="Copy" aria-label="Copy" onclick={onCopy}><Icon name="copy" size={16} /></button>
+    {#if onRead}
+      <button class="tool" title="Read aloud from here" aria-label="Read aloud from here" onclick={onRead}><Icon name="listen" size={16} /></button>
+    {/if}
   {:else if mode === 'edit' && onDelete}
     <button class="tool danger" title="Remove highlight" aria-label="Remove highlight" onclick={onDelete}>
       <Icon name="trash" size={16} />

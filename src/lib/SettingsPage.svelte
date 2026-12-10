@@ -10,5 +10,5 @@
 </section>
 
 <style>
-  .settings { max-width: 640px; margin: 0 auto; }
+  .settings { max-width: 920px; margin: 0 auto; }
 </style>

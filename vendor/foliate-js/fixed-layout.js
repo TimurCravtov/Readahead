@@ -29,10 +29,19 @@ const getViewport = (doc, viewport) => {
     return { width: 1000, height: 2000 }
 }
 
+// Readahead patch: the scrolling layout (a PDF as in a browser: all pages in one column, drawn as they come near).
+const GAP = 12 // between pages, px
+const FIT_MAX = 1000 // the widest a page gets when it fits the window
+const FIT_PAD = 16 // room left at the sides when it does
+
 export class FixedLayout extends HTMLElement {
     static observedAttributes = ['zoom']
     #root = this.attachShadow({ mode: 'closed' })
-    #observer = new ResizeObserver(() => this.#render())
+    #observer = new ResizeObserver(entries => {
+        this.#viewWidth = entries.at(-1).contentRect.width
+        if (this.#scroll) this.#layoutScroll(true)
+        else this.#render()
+    })
     #spreads
     #index = -1
     defaultViewport
@@ -44,8 +53,26 @@ export class FixedLayout extends HTMLElement {
     #side
     #zoom
     #turn = 0
+    #scroll = false
+    #slots = [] // scrolling layout, one per page: { element, frame, loading, width, height, top }
+    #mounted = [0, -1] // the pages that are elements
+    #spaceBefore = null
+    #spaceAfter = null
+    #total = 0
+    #viewWidth = 0
+    #scale = 0
+    #fit = 1
+    #near = -1 // the page being read
+    #frameRequest = 0
     constructor() {
         super()
+        this.addEventListener('scroll', () => {
+            if (!this.#scroll || this.#frameRequest) return
+            this.#frameRequest = requestAnimationFrame(() => {
+                this.#frameRequest = 0
+                this.#visible()
+            })
+        }, { passive: true })
 
         const sheet = new CSSStyleSheet()
         this.#root.adoptedStyleSheets = [sheet]
@@ -58,6 +85,10 @@ export class FixedLayout extends HTMLElement {
             justify-content: safe center;
             align-items: safe center;
             overflow: auto;
+        }
+        :host([scroll]) {
+            flex-direction: column;
+            justify-content: flex-start;
         }`)
 
         this.#observer.observe(this)
@@ -67,19 +98,23 @@ export class FixedLayout extends HTMLElement {
             case 'zoom':
                 this.#zoom = value !== 'fit-width' && value !== 'fit-page'
                     ? parseFloat(value) : value
-                this.#render()
+                if (this.#scroll) this.#layoutScroll(false, true)
+                else this.#render()
                 break
         }
     }
-    async #createFrame({ index, src: srcOption }) {
+    async #createFrame({ index, src: srcOption, into }) {
         const srcOptionIsString = typeof srcOption === 'string'
         const src = srcOptionIsString ? srcOption : srcOption?.src
         const onZoom = srcOptionIsString ? null : srcOption?.onZoom
         const element = document.createElement('div')
         element.setAttribute('dir', 'ltr')
-        // Readahead patch: out of sight until the whole spread is ready (see #showSpread)
-        element.dataset.next = ''
-        Object.assign(element.style, { position: 'fixed', visibility: 'hidden' })
+        // Readahead patch: out of sight until the whole spread is ready (see #showSpread). Not in the scrolling layout,
+        // where a page is put in its place at once (`into`).
+        if (!into) {
+            element.dataset.next = ''
+            Object.assign(element.style, { position: 'fixed', visibility: 'hidden' })
+        }
         const iframe = document.createElement('iframe')
         element.append(iframe)
         Object.assign(iframe.style, {
@@ -92,7 +127,7 @@ export class FixedLayout extends HTMLElement {
         iframe.setAttribute('sandbox', 'allow-same-origin allow-scripts')
         iframe.setAttribute('scrolling', 'no')
         iframe.setAttribute('part', 'filter')
-        this.#root.append(element)
+        ;(into ?? this.#root).append(element)
         if (!src) return { blank: true, element, iframe }
         return new Promise(resolve => {
             iframe.addEventListener('load', () => {
@@ -246,9 +281,15 @@ export class FixedLayout extends HTMLElement {
         this.spread = rendition?.spread
         this.defaultViewport = rendition?.viewport
 
-        const rtl = book.dir === 'rtl'
+        this.rtl = book.dir === 'rtl'
+        this.#layOut()
+    }
+    // Readahead patch: the pairing of pages into spreads is its own step, so it can be redone (see setSingle).
+    #layOut() {
+        const { book } = this
+        const { rendition } = book
+        const rtl = this.rtl
         const ltr = !rtl
-        this.rtl = rtl
 
         if (rendition?.spread === 'none')
             this.#spreads = book.sections.map(section => ({ center: section }))
@@ -285,6 +326,221 @@ export class FixedLayout extends HTMLElement {
             return arr
         }, [{}])
     }
+    /**
+     * Readahead patch: how the pages are laid out: 'pages' (side by side where there is room), 'single' (one at a time,
+     * centred) or 'scroll' (all in one column, scrolled like a page in a browser). The page being read stays.
+     */
+    async setLayout(mode) {
+        const { rendition } = this.book
+        const scroll = mode === 'scroll'
+        const none = mode !== 'pages'
+        if (scroll === this.#scroll && (rendition.spread === 'none') === none) return
+        const section = this.#index >= 0 ? this.book.sections[this.index] : null
+        if (this.#scroll) this.#leaveScroll()
+        this.#scroll = scroll
+        this.toggleAttribute('scroll', scroll)
+        rendition.spread = none ? 'none' : undefined
+        this.spread = rendition.spread
+        this.#layOut()
+        this.#index = -1
+        const at = section && this.getSpreadOf(section)
+        if (at) await this.goToSpread(at.index, at.side, 'page')
+    }
+    /** The scale at which a page fits the window's width in the scrolling layout (undefined in the others). */
+    get fitScale() {
+        return this.#scroll ? this.#fit : undefined
+    }
+    /** The scrolling layout: the least the pages may be zoomed out to, with a whole page and more in the window. */
+    get minScale() {
+        if (!this.#scroll) return undefined
+        const whole = (this.clientHeight - 2 * GAP) / this.#sizeOfFirstPage().height
+        return Math.max(0.1, Math.min(this.#fit, whole) * 0.6)
+    }
+    /** The scale the pages are shown at in the scrolling layout (undefined in the others). */
+    get scale() {
+        return this.#scroll && this.#scale ? this.#scale : undefined
+    }
+    #sizeOfFirstPage() {
+        return this.#slots[0] ?? this.book.defaultPage ?? { width: 612, height: 792 }
+    }
+    #leaveScroll() {
+        for (const slot of this.#slots) slot.dead = true
+        this.#slots = []
+        this.#near = -1
+        this.#scale = 0
+        this.#mounted = [0, -1]
+        cancelAnimationFrame(this.#frameRequest)
+        this.#frameRequest = 0
+        for (const element of [...this.#root.children]) element.remove()
+    }
+    async #enterScroll(index) {
+        this.#turn++
+        this.#left = this.#right = this.#center = null
+        for (const element of [...this.#root.children]) element.remove()
+        const page = this.book.defaultPage ?? { width: 612, height: 792 }
+        // Only the pages near the window are elements; the rest are the room the two spacers keep.
+        const spacer = () => {
+            const element = document.createElement('div')
+            element.style.flexShrink = '0'
+            this.#root.append(element)
+            return element
+        }
+        this.#spaceBefore = spacer()
+        this.#spaceAfter = spacer()
+        this.#slots = this.book.sections.map(() => ({
+            element: null, frame: null, loading: false, dead: false, width: page.width, height: page.height, top: 0,
+        }))
+        this.#mounted = [0, -1]
+        this.#near = -1
+        this.#scale = 0
+        this.#layoutScroll(false)
+        this.#index = index
+        this.scrollTo(0, this.#slots[index].top)
+        this.#visible()
+        await this.#pageDrawn(index)
+    }
+    // The page being scrolled to is empty when loaded: wait for its first picture, but not forever.
+    async #pageDrawn(index) {
+        const slot = this.#slots[index]
+        const until = performance.now() + 2000
+        while (slot && !slot.dead && performance.now() < until
+            && !slot.frame?.iframe.contentDocument?.querySelector('#canvas canvas'))
+            await new Promise(resolve => setTimeout(resolve, 10))
+    }
+    /** Size the pages (and the pictures on them) for the window and the zoom. `keep`: stay at the same place on the page. */
+    #layoutScroll(keep, zooming) {
+        const slots = this.#slots
+        if (!slots.length) return
+        const first = this.#sizeOfFirstPage()
+        this.#fit = Math.max(0.1, Math.min((this.#viewWidth || this.getBoundingClientRect().width) - 2 * FIT_PAD, FIT_MAX) / first.width)
+        const scale = typeof this.#zoom === 'number' && !isNaN(this.#zoom) ? this.#zoom : this.#fit
+        let anchor = null
+        if (keep && this.#near >= 0 && this.#scale) {
+            const slot = slots[this.#near]
+            anchor = { slot, share: (this.scrollTop - slot.top) / (slot.height * this.#scale) }
+        }
+        this.#scale = scale
+        let top = 0
+        for (const slot of slots) {
+            slot.top = top
+            top += slot.height * scale + GAP
+        }
+        this.#total = top
+        this.#fitMounted()
+        if (anchor) this.scrollTop = anchor.slot.top + anchor.share * anchor.slot.height * scale
+        // A zoom is followed by the caller's own scrolling, which puts the spot under the pointer back by measuring a page
+        // that is on screen: the pages must stay as they are until then.
+        if (zooming) requestAnimationFrame(() => this.#visible())
+        else this.#visible()
+    }
+    /** The sizes of the pages that are elements, and of the room kept for those that are not. */
+    #fitMounted() {
+        const slots = this.#slots
+        const [from, to] = this.#mounted
+        const scale = this.#scale
+        for (let i = from; i <= to; i++) {
+            const slot = slots[i]
+            Object.assign(slot.element.style, { width: `${slot.width * scale}px`, height: `${slot.height * scale}px` })
+            if (slot.frame) this.#place(slot.frame, scale)
+        }
+        this.#spaceBefore.style.height = `${to < from ? 0 : slots[from].top}px`
+        this.#spaceAfter.style.height = `${to < from ? this.#total : this.#total - slots[to].top - slots[to].height * scale - GAP}px`
+    }
+    /** Make the pages `from` to `to` the elements, and let go of the others. */
+    #mount(from, to) {
+        const slots = this.#slots
+        const [a, b] = this.#mounted
+        for (let i = a; i <= b; i++) {
+            if (i >= from && i <= to) continue
+            const slot = slots[i]
+            slot.element?.remove()
+            slot.element = null
+            slot.frame = null
+        }
+        for (let i = from; i <= to; i++) {
+            const slot = slots[i]
+            if (slot.element) continue
+            const element = document.createElement('div')
+            Object.assign(element.style, {
+                position: 'relative', flexShrink: '0', overflow: 'hidden', marginBottom: `${GAP}px`,
+                background: 'color-mix(in srgb, currentColor 8%, transparent)',
+            })
+            let next = this.#spaceAfter
+            for (let j = i + 1; j <= to; j++) if (slots[j].element) { next = slots[j].element; break }
+            this.#root.insertBefore(element, next)
+            slot.element = element
+        }
+        this.#mounted = [from, to]
+        this.#fitMounted()
+    }
+    #place({ iframe, width, height, onZoom }, scale) {
+        if (onZoom) onZoom({ doc: iframe.contentDocument, scale })
+        const k = onZoom ? scale : 1
+        Object.assign(iframe.style, {
+            width: `${width * k}px`,
+            height: `${height * k}px`,
+            transform: onZoom ? 'none' : `scale(${scale})`,
+            transformOrigin: 'top left',
+            display: 'block',
+        })
+    }
+    /** The pages near the window are drawn, those far away let go, and the one being read is reported. */
+    #visible() {
+        const slots = this.#slots
+        if (!slots.length) return
+        const at = y => { // the last page that starts at or above y
+            let lo = 0
+            let hi = slots.length - 1
+            while (lo < hi) {
+                const mid = (lo + hi + 1) >> 1
+                if (slots[mid].top <= y) lo = mid
+                else hi = mid - 1
+            }
+            return lo
+        }
+        const top = this.scrollTop
+        const height = this.clientHeight
+        const from = at(Math.max(0, top - height * 4))
+        const to = at(top + height * 5)
+        if (from !== this.#mounted[0] || to !== this.#mounted[1]) this.#mount(from, to)
+        const nearFrom = at(Math.max(0, top - height / 2))
+        const nearTo = at(top + height * 1.5)
+        for (let i = nearFrom; i <= nearTo; i++) this.#loadPage(i)
+        for (let i = from; i <= to; i++) {
+            const slot = slots[i]
+            if (slot.frame && (i < nearFrom - 3 || i > nearTo + 3)) {
+                slot.frame.element.remove()
+                slot.frame = null
+            }
+        }
+        const near = at(top + height / 3)
+        if (near !== this.#near) {
+            this.#near = near
+            this.#index = near
+            this.#reportLocation('scroll')
+        }
+    }
+    async #loadPage(i) {
+        const slot = this.#slots[i]
+        if (slot.frame || slot.loading || !slot.element) return
+        slot.loading = true
+        const element = slot.element
+        try {
+            const src = await this.book.sections[i].load?.()
+            const frame = await this.#createFrame({ index: i, src, into: element })
+            if (slot.dead || slot.element !== element) return frame.element.remove()
+            slot.frame = frame
+            // A page of another size than the first: make room for it, staying where we are.
+            const changed = Math.abs(frame.width - slot.width) > 0.5 || Math.abs(frame.height - slot.height) > 0.5
+            if (frame.width && frame.height && changed) {
+                slot.width = frame.width
+                slot.height = frame.height
+                this.#layoutScroll(true)
+            } else this.#place(frame, this.#scale)
+        } finally {
+            slot.loading = false
+        }
+    }
     get index() {
         const spread = this.#spreads[this.#index]
         const section = spread?.center ?? (this.#side === 'left'
@@ -306,6 +562,17 @@ export class FixedLayout extends HTMLElement {
     }
     async goToSpread(index, side, reason) {
         if (index < 0 || index > this.#spreads.length - 1) return
+        if (this.#scroll) {
+            if (!this.#slots.length) await this.#enterScroll(index)
+            else {
+                this.#index = index
+                this.scrollTo({ left: this.scrollLeft, top: this.#slots[index].top })
+                this.#visible()
+                await this.#pageDrawn(index)
+            }
+            if (this.#near !== index) this.#reportLocation(reason)
+            return
+        }
         if (index === this.#index) {
             this.#render(side)
             return
@@ -348,6 +615,11 @@ export class FixedLayout extends HTMLElement {
         if (!s) return this.goToSpread(this.#index - 1, this.rtl ? 'left' : 'right', 'page')
     }
     getContents() {
+        if (this.#scroll) return this.#slots.filter(slot => slot.frame).map(({ frame }) => ({
+            doc: frame.iframe.contentDocument,
+            index: frame.element.sectionIndex,
+            overlayer: frame.element.overlayer,
+        }))
         // Readahead patch: not the pages being replaced
         return Array.from(this.#root.children).filter(element => !('leaving' in element.dataset)).map(element => ({
             doc: element.querySelector('iframe').contentDocument,

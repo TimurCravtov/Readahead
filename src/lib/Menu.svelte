@@ -9,16 +9,21 @@
   let menuEl = $state<HTMLElement>()
   // Where it was opened. It stays there while it fades away, though the next menu may be opening elsewhere.
   const id = untrack(() => bookMenu.id)
-  const now = () => ({ x: bookMenu.x, y: bookMenu.y, fromButton: bookMenu.fromButton })
+  const now = () => ({ x: bookMenu.x, y: bookMenu.y, fromButton: bookMenu.fromButton, above: bookMenu.above, up: bookMenu.up })
   let spot = $state(untrack(now))
   $effect.pre(() => {
     if (bookMenu.id === id) spot = now()
   })
-  // Keep the menu on screen: it opens down and right of the point, flipping when there is no room.
+  // Keep the menu on screen: it opens down and right of the point, flipping when there is no room. From a button it
+  // opens below it in the upper half of the screen and above it in the lower half, clear of the button either way.
   const left = $derived(Math.max(8, Math.min(spot.x, innerWidth - (menuEl?.offsetWidth ?? 250) - 8)))
   const top = $derived.by(() => {
     const h = menuEl?.offsetHeight ?? 260
-    return spot.y + h + 8 > innerHeight ? Math.max(8, spot.y - h) : spot.y
+    if (!spot.fromButton) return spot.y + h + 8 > innerHeight ? Math.max(8, spot.y - h) : spot.y
+    const fitsAbove = spot.above - h >= 8
+    const fitsBelow = spot.y + h + 8 <= innerHeight
+    const up = spot.up ? fitsAbove || !fitsBelow : !fitsBelow && fitsAbove
+    return Math.max(8, Math.min(up ? spot.above - h : spot.y, innerHeight - h - 8))
   })
   // It grows from the corner nearest to what opened it (a "more" button is at its right end).
   const origin = $derived(`${spot.fromButton || left < spot.x ? 'right' : 'left'} ${top < spot.y ? 'bottom' : 'top'}`)
@@ -73,9 +78,12 @@
     display: flex; align-items: center; flex-shrink: 0; gap: 0.65rem; padding: 0.5rem 0.65rem;
     border: none; border-radius: 7px; text-align: left; font-size: 0.88rem; color: var(--fg);
   }
-  .popover :global(svg) { width: 17px; height: 17px; flex-shrink: 0; }
+  /* Quiet: the words in the text colour, their icons grey; red only on the item that removes, and only when pointed at. */
+  .popover :global(svg) { width: 17px; height: 17px; flex-shrink: 0; color: var(--muted); }
   .popover :global(button:hover) { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
-  .popover :global(.danger), .popover :global(.danger:hover) { color: #e5484d; }
+  .popover :global(button:hover svg) { color: var(--fg); }
+  .popover :global(.danger:hover), .popover :global(.danger:hover svg) { color: #e5484d; }
+  .popover :global(.danger:hover) { background: color-mix(in srgb, #e5484d 10%, transparent); }
   :global(html.mobile) .popover :global(button) { gap: 0.8rem; font-size: 1rem; }
   :global(html.mobile) .popover :global(svg) { width: 20px; height: 20px; }
   .popover :global(hr) { flex-shrink: 0; width: 100%; margin: 4px 0; border: none; border-top: 1px solid color-mix(in srgb, var(--muted) 25%, transparent); }

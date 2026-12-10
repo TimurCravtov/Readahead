@@ -1,4 +1,5 @@
 mod awake;
+mod jumplist;
 mod library;
 mod opds;
 mod opened;
@@ -33,11 +34,13 @@ fn migrate_old_data(root: &std::path::Path) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let context = tauri::generate_context!();
     let builder = tauri::Builder::default();
-    // Opening a book while the app runs goes to the window that is there. Not in development, where it would send
-    // `tauri dev` to the installed app. (This plugin has to be the first.)
+    // Opening a book while the app runs goes to the window that is there. The app is told apart by its identifier, so
+    // a development build with the real app's (not Readahead Dev's) would hand itself to the installed app: not then.
+    // (This plugin has to be the first.)
     #[cfg(desktop)]
-    let builder = if cfg!(debug_assertions) {
+    let builder = if cfg!(debug_assertions) && context.config().identifier == "dev.readahead.app" {
         builder
     } else {
         builder.plugin(tauri_plugin_single_instance::init(opened::started_again))
@@ -61,12 +64,15 @@ pub fn run() {
             app.manage(library::Library::open(root)?);
             let cwd = std::env::current_dir().unwrap_or_default();
             app.manage(opened::Opened(std::sync::Mutex::new(opened::files_in(std::env::args(), &cwd))));
+            app.manage(opened::Asked(std::sync::Mutex::new(opened::asks_in(std::env::args()))));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             awake::keep_screen_on,
             library::import_book,
             opened::take_opened_files,
+            opened::take_asks,
+            jumplist::set_recent_books,
             opds::list_catalogs,
             opds::add_catalog,
             opds::remove_catalog,
@@ -102,6 +108,7 @@ pub fn run() {
             sync::sync_use_folder,
             sync::sync_connect_gdrive,
             sync::sync_disconnect,
+            sync::sync_set_paused,
             sync::sync_cancel_sign_in,
             sync::sync_restore_excluded,
             sync::sync_now,
@@ -109,7 +116,7 @@ pub fn run() {
             updater::update_check,
             updater::update_install,
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building Readahead")
         .run(|_app, _event| {
             // Phones: the Google sign-in needs to know when the app is back in front (see gdrive::IN_FRONT).

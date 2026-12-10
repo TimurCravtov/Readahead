@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { flushSync } from 'svelte'
   import { ControlsRow, IconButton, PillSelect, SearchBox } from './ui'
+  import { settings } from './settings.svelte'
   import { isMobile } from './platform'
   import { SORTS, type Sort, type Layout } from './libraryView'
 
@@ -15,6 +17,26 @@
     /** Left out where no folder can be made: in the deepest folder, and while searching or filtering. */
     onNewFolder?: () => void
   } = $props()
+
+  // Grid to list and back: each cover on screen grows or shrinks from its old place to its new one (a cover has the
+  // same shape in both), and the rest fades across.
+  function switchLayout() {
+    const next: Layout = layout === 'grid' ? 'list' : 'grid'
+    const doc = document as Document & { startViewTransition?: (update: () => void) => { finished: Promise<void> } }
+    if (!settings.animations || !doc.startViewTransition) {
+      layout = next
+      return
+    }
+    // Only the covers in view: hundreds of them would make the change itself slow.
+    const covers = [...document.querySelectorAll<HTMLElement>('article[data-book] .cover')].filter((c) => {
+      const r = c.getBoundingClientRect()
+      return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth
+    })
+    covers.forEach((c, i) => (c.style.viewTransitionName = `cover-${i}`))
+    doc
+      .startViewTransition(() => flushSync(() => (layout = next)))
+      .finished.finally(() => covers.forEach((c) => (c.style.viewTransitionName = '')))
+  }
 </script>
 
 {#snippet find()}
@@ -30,7 +52,7 @@
     <IconButton
       icon={layout === 'grid' ? 'list' : 'grid'}
       label={layout === 'grid' ? 'Show as a list' : 'Show as a grid'}
-      onclick={() => (layout = layout === 'grid' ? 'list' : 'grid')}
+      onclick={switchLayout}
     />
   {/snippet}
 </ControlsRow>

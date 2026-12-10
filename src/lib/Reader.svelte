@@ -13,6 +13,7 @@
   import { openLink } from './links'
   import { remindAbout } from './reminder'
   import { keepScreenOn, userActive } from './keepAwake'
+  import { screenBrightness } from './brightness'
   import { bookShown } from './openBook'
   import TitleBar from './TitleBar.svelte'
   import Icon from './Icon.svelte'
@@ -24,6 +25,7 @@
   import TocPanel from './TocPanel.svelte'
   import AnnotationsPanel, { type PanelTab } from './AnnotationsPanel.svelte'
   import SearchBar, { type SearchGroup } from './SearchBar.svelte'
+  import ReadAloud from './ReadAloud.svelte'
   import NoteDialog from './NoteDialog.svelte'
   import { deleteBookmark, listBookmarks, renameBookmark, saveBookmark, type Bookmark } from './bookmarks'
   import BookmarkCorner from './BookmarkCorner.svelte'
@@ -439,9 +441,17 @@
 
   // Search the whole book. The line stays up, and the matches marked in the text, until it is closed.
   let searchOpen = $state(false)
+  /** The read aloud player is up (ReadAloud.svelte). */
+  let aloud = $state(false)
+  /** Where the player starts when it opens from selected text; else at the page. */
+  let aloudFrom = $state.raw<Range | null>(null)
+  let player = $state<{ readFrom(range: Range): void } | null>(null)
+  const openView = () => view
   let listOpen = $state(false)
   let searchQuery = $state('')
   let searching = $state(false)
+  let searchCase = $state(false) // only matches with the same capital letters
+  let searchWords = $state(false) // only whole words
   let results = $state<SearchGroup[]>([])
   /** The match gone to, counted through all the results; -1 before the first. */
   let searchAt = $state(-1)
@@ -480,7 +490,8 @@
     }
     searching = true
     try {
-      for await (const r of v.search({ query: q, draw: faintMark, drawOptions: { color: MATCH_COLOR } } as { query: string })) {
+      const opts = { query: q, matchCase: searchCase, matchWholeWords: searchWords, draw: faintMark, drawOptions: { color: MATCH_COLOR } }
+      for await (const r of v.search(opts as { query: string })) {
         if (token !== searchToken) return // a newer search took over
         const item = r as { label?: string; subitems?: SearchGroup['items'] }
         if (!item.subitems) continue
@@ -504,6 +515,13 @@
     if (q === searchQuery && matches.length) return
     searchQuery = q
     runSearch(q)
+  }
+
+  /** Turning an option on or off searches again for the same words. */
+  function setSearchOptions(o: { matchCase: boolean; wholeWords: boolean }) {
+    searchCase = o.matchCase
+    searchWords = o.wholeWords
+    if (searchQuery) runSearch(searchQuery)
   }
 
   async function goToMatch(i: number) {
@@ -580,6 +598,21 @@
   async function jumpTo(cfi: string) {
     drawer = null
     await view?.goTo(cfi) // recorded in the history, so Back returns here
+  }
+
+  /** Read aloud from the selected text: the player opens there, or moves there if it is open. */
+  function readSelection() {
+    const sel = toolbar?.doc.getSelection()
+    const range = sel?.rangeCount ? sel.getRangeAt(0).cloneRange() : null
+    sel?.removeAllRanges()
+    closeToolbar()
+    if (!range) return
+    range.collapse(true)
+    if (aloud && player) player.readFrom(range)
+    else {
+      aloudFrom = range
+      aloud = true
+    }
   }
 
   function copySelection() {
@@ -693,6 +726,10 @@
     if (hovering || scrub !== null || settingsOpen) return
     hideTimer = setTimeout(() => (controlsVisible = false), hoverShown ? HOVER_HIDE_MS : HIDE_AFTER_MS)
   }
+  // Opening the contents or the notes takes the bottom bar away; the title bar stays for them.
+  $effect(() => {
+    if (tocOpen || drawer) untrack(hideControls)
+  })
   function showControls() {
     controlsVisible = true
     hoverShown = false
@@ -750,6 +787,46 @@
     doc.defaultView?.focus() // keep keyboard shortcuts working
     doc.getSelection()?.collapse(at.startContainer, at.startOffset)
     startDrag(doc, { node: at.startContainer, offset: at.startOffset })
+  }
+
+  // On a computer, holding the right button and moving drags a fixed page (PDF) about, like a hand. Screen coordinates,
+  // as the page moves under the pointer and the pointer goes from one page's frame to another's.
+  let pan: { x: number; y: number; moved: boolean } | null = null
+  let panned = false // the right button's menu, which comes as it is let go, is not wanted after a drag
+  function panStart(ev: MouseEvent) {
+    if (isMobile || ev.button !== 2 || !view?.isFixedLayout) return
+    pan = { x: ev.screenX, y: ev.screenY, moved: false }
+  }
+  function panMove(ev: MouseEvent) {
+    if (!pan || !view) return
+    if (!(ev.buttons & 2)) return panEnd()
+    const dx = ev.screenX - pan.x
+    const dy = ev.screenY - pan.y
+    if (!pan.moved) {
+      if (Math.hypot(dx, dy) < 4) return // a right-click that wobbled
+      pan.moved = true
+      panCursor(true)
+    }
+    view.renderer.scrollLeft -= dx
+    view.renderer.scrollTop -= dy
+    pan.x = ev.screenX
+    pan.y = ev.screenY
+  }
+  function panEnd() {
+    if (!pan) return
+    if (pan.moved) {
+      panned = true
+      setTimeout(() => (panned = false), 300)
+      panCursor(false)
+    }
+    pan = null
+  }
+  function panMenu(ev: MouseEvent) {
+    if (pan?.moved || panned) ev.preventDefault()
+  }
+  function panCursor(on: boolean) {
+    const docs = [document, ...(view?.renderer.getContents?.() ?? []).map((c) => c.doc)]
+    for (const d of docs) d.documentElement.style.cursor = on ? 'grabbing' : ''
   }
 
   function endDrag() {
@@ -1007,6 +1084,13 @@
 
   /** Pointer position in window coordinates, whether it came from the page or its iframe. */
   function onPoint(x: number, y: number) {
+    if (tocOpen || drawer) return // a side panel is open: the bottom bar would cover its foot, and the title bar is up
+    // Near the read aloud player the bottom bar would take its place just as the pointer reaches it.
+    const player = aloud ? stage.querySelector('.aloud')?.getBoundingClientRect() : null
+    if (player && x > player.left - 48 && x < player.right + 48 && y > player.top - 64) {
+      if (controlsVisible && hoverShown) armHide()
+      return
+    }
     const r = stage.getBoundingClientRect()
     if (x < r.left || x > r.right) return
     if (y > r.bottom - EDGE_BOTTOM || y < r.top + EDGE_TOP) {
@@ -1023,7 +1107,8 @@
     // A finger resting or wobbling there is not a mouse at the edge: touching shows the bars on a tap only.
     if (e.pointerType === 'touch') return
     // The ribbon's corner has a menu of its own, which the bars would get in the way of.
-    if (cornerOpen || (e.target as Element).closest('.corner')) {
+    // So has the read aloud player, which the bottom bar would cover as the pointer reaches it.
+    if (cornerOpen || (e.target as Element).closest('.corner, .aloud')) {
       if (controlsVisible && hoverShown) armHide()
       return
     }
@@ -1261,6 +1346,7 @@
     releasePage()
     relayout()
     if (handles) placeHandles()
+    if (pageZoom != null) notePageZoom() // the fit changed with the window
   }
 
   /** Screen counts depend on the layout: remeasure everything. */
@@ -1270,7 +1356,7 @@
   }
 
   /** Push the theme, font and layout settings into the open book. */
-  function applySettings(s: Omit<ReaderSettings, 'lightTheme' | 'darkTheme' | 'highlightStyle' | 'fullscreenInfo' | 'showContinue' | 'marginsChosen' | 'customTheme' | 'appCss' | 'highlightColors' | 'volumeKeys' | 'pdfInvert' | 'keepAwake'>) {
+  function applySettings(s: Omit<ReaderSettings, 'lightTheme' | 'darkTheme' | 'highlightStyle' | 'fullscreenInfo' | 'showContinue' | 'marginsChosen' | 'customTheme' | 'appCss' | 'highlightColors' | 'volumeKeys' | 'pdfInvert' | 'pdfLayout' | 'keepAwake' | 'speechRate' | 'speechPitch' | 'speechVoices' | 'brightness'>) {
     const r = view?.renderer
     if (!view || !r) return
     r.setStyles?.(bookCSS(s))
@@ -1335,6 +1421,16 @@
     untrack(() => view?.renderer.getContents?.().forEach((c) => c.doc && darkenPage(c.doc, on)))
   })
 
+  /** PDF pages side by side (a wide window shows two), one at a time and centred, or in one scrolling column. */
+  const pdfLayout = (mode: ReaderSettings['pdfLayout']) => view?.renderer.setLayout?.(mode)
+  $effect(() => {
+    const mode = settings.pdfLayout
+    untrack(() => {
+      if (view?.isFixedLayout) fitPage(view) // a layout is fitted to the window anew
+      pdfLayout(mode)
+    })
+  })
+
   // The custom theme's colors change the look of the pages, not their layout: restyle without re-paginating.
   $effect(() => {
     const colors = settings.customTheme && `${settings.customTheme.bg}${settings.customTheme.fg}${settings.customTheme.accent}`
@@ -1347,6 +1443,17 @@
   // Either way the zoom is toward the pointer: the text (or the spot of the page)
   // under it stays under it.
   let pageZoom: number | null = null // null: fit the page
+  let zoomPercent = $state(100) // the page's size against fitting it, shown by the zoom buttons
+  /** Note the zoom for the buttons, once a frame at most. */
+  let zoomNoted = 0
+  function notePageZoom() {
+    zoomNoted ||= requestAnimationFrame(() => {
+      zoomNoted = 0
+      const v = view
+      const fit = v && pageZoom != null ? fitZoom(v) : 0
+      zoomPercent = fit ? Math.round((pageZoom! / fit) * 100) : 100
+    })
+  }
   const ZOOM_STEP = 1.06 // per step of a fixed page; a wheel notch is about three steps
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
   // One zoom at a time: each waits for the previous layout to settle. Steps that
@@ -1358,7 +1465,7 @@
 
   function zoomSteps(steps: number, at?: ZoomPoint, pinch?: number) {
     // A pinch makes the page follow the fingers exactly, as in a browser.
-    if (view?.isFixedLayout) return zoomPage(pinch ? Math.log(pinch) / Math.log(ZOOM_STEP) : steps, at ?? centre(), !pinch)
+    if (view?.isFixedLayout) return zoomPage(pinch ? Math.log(pinch) / Math.log(ZOOM_STEP) : Math.max(-4, Math.min(4, steps)), at ?? centre(), !pinch) // a wheel never jumps more than 4 steps at once
     // Font sizes are whole pixels: gather fractions (a trackpad pinch) until they make one.
     textSteps += steps
     const whole = Math.trunc(textSteps)
@@ -1443,6 +1550,7 @@
   /** The scale the page is shown at (pdf.js records it on the page). */
   function shownZoom(v: FoliateView): number {
     if (pageZoom != null) return pageZoom
+    if (v.renderer.scale) return v.renderer.scale
     const doc = v.renderer.getContents?.()[0]?.doc
     return parseFloat(doc?.documentElement.style.getPropertyValue('--scale-factor') ?? '') / devicePixelRatio || 1
   }
@@ -1450,6 +1558,7 @@
   /** The scale at which the page (or both pages of a spread) just fits the view: what no zoom shows. */
   function fitZoom(v: FoliateView): number {
     const r = v.renderer
+    if (r.fitScale) return r.fitScale // the scrolling layout: a page fits the width, whatever else is on screen
     const area = r.getBoundingClientRect()
     let w = 0
     let h = 0
@@ -1464,7 +1573,7 @@
   }
 
   // A pinch follows the fingers frame by frame; a wheel notch or a key (a big step at once) glides there in a few frames.
-  let zoomTo: { zoom: number; at: ZoomPoint; fit: number; glide: boolean } | null = null
+  let zoomTo: { zoom: number; at: ZoomPoint; fit: number; min: number; glide: boolean } | null = null
   let gliding = 0
   const GLIDE = 0.4 // share of the remaining way covered per frame (~100 ms for a wheel notch)
 
@@ -1472,9 +1581,13 @@
     const v = view
     if (!v) return
     const fit = zoomTo?.fit ?? fitZoom(v)
-    // Smaller than fitting the page shows nothing more.
-    const zoom = Math.min(6, Math.max(fit || 0.3, (zoomTo?.zoom ?? shownZoom(v)) * ZOOM_STEP ** steps))
-    zoomTo = { zoom, at, fit, glide: settings.animations && smooth }
+    // Smaller than fitting the page shows nothing more; the scrolling layout fits the width, and may go below it until a
+    // whole page and more is in view.
+    const min = zoomTo?.min ?? (v.renderer.minScale || fit || 0.3)
+    const from = zoomTo?.zoom ?? shownZoom(v)
+    let zoom = Math.min(6, Math.max(min, from * ZOOM_STEP ** steps))
+    if (fit && from > fit * 1.001 && zoom < fit) zoom = fit // zooming out stops at the fit before going past it
+    zoomTo = { zoom, at, fit, min, glide: settings.animations && smooth }
     gliding ||= requestAnimationFrame(glide)
   }
 
@@ -1487,8 +1600,8 @@
     const ratio = z.zoom / now
     const zoom = !z.glide || Math.abs(ratio - 1) < 0.004 ? z.zoom : now * ratio ** GLIDE
     // Back at the fit: no zoom at all, so the page fits again when the window changes.
-    if (z.fit && zoom <= z.fit * 1.001) {
-      if (pageZoom != null) fitPage(v)
+    if (z.fit && Math.abs(zoom / z.fit - 1) < 0.001) {
+      if (pageZoom != null) keepSpot(v, z.at, () => fitPage(v))
     } else setPageZoom(v, zoom, z.at)
     if (zoom === z.zoom) zoomTo = null
     else gliding = requestAnimationFrame(glide)
@@ -1507,15 +1620,24 @@
   function fitPage(v: FoliateView) {
     pageZoom = null
     v.renderer.setAttribute('zoom', 'fit-page')
+    notePageZoom()
   }
 
   /** Show the page at `zoom`, keeping the spot under `at` where it is. */
   function setPageZoom(v: FoliateView, zoom: number, at: ZoomPoint) {
+    keepSpot(v, at, () => {
+      pageZoom = zoom
+      v.renderer.setAttribute('zoom', String(zoom))
+    })
+    notePageZoom()
+  }
+
+  /** Change the zoom with `change`, keeping the spot of the page under `at` where it is. */
+  function keepSpot(v: FoliateView, at: ZoomPoint, change: () => void) {
     const r = v.renderer
     const before = pageBox(v)
     const spot = before && { u: (at.x - before.left) / before.width, v: (at.y - before.top) / before.height }
-    pageZoom = zoom
-    r.setAttribute('zoom', String(zoom))
+    change()
     // The page grew or shrank around its own corner; scroll so the same spot is under the pointer.
     const after = pageBox(v)
     if (spot && after) {
@@ -1639,6 +1761,10 @@
       doc.addEventListener('mousedown', (ev) => {
         if (ev.button === 0) onSelectStart(doc, ev)
       })
+      doc.addEventListener('mousedown', panStart)
+      doc.addEventListener('mousemove', panMove)
+      doc.addEventListener('mouseup', (ev) => ev.button === 2 && panEnd())
+      doc.addEventListener('contextmenu', panMenu)
       doc.addEventListener('dragend', endDrag)
       doc.addEventListener('blur', endDrag)
       // A phone: no Copy/Share menu from Android over a selection, as the highlight bar (which has Copy) stands in for it.
@@ -1700,6 +1826,10 @@
       })
     })
     await v.open(file)
+    if (book.format === 'pdf') {
+      await pdfLayout(settings.pdfLayout) // before the first page shows
+      fitScrollArea()
+    }
     // The selection handles follow the page while it moves (a swipe, a turn).
     v.renderer.addEventListener('scroll', () => handles && placeHandles())
     fixedLayout = v.isFixedLayout
@@ -1726,6 +1856,38 @@
 
   // The screen stays on while a book is open, as long as the setting says.
   $effect(() => keepScreenOn(KEEP_AWAKE.find((k) => k.id === settings.keepAwake)?.minutes ?? 0))
+  $effect(() => screenBrightness(settings.brightness))
+
+  // A PDF scrolling on a computer: its scrollbar is never under the title bar or the controls. The scrolling area always
+  // leaves their room (making way only while they were up moved the scrollbar under the pointer, which hid them again),
+  // and scrolls by as much as it moves, so the page itself does not.
+  let controlsEl: HTMLDivElement
+  let insetTop = 0
+  function fitScrollArea() {
+    const v = view
+    if (!v || !host || !stage || !controlsEl) return
+    const on = !isMobile && book.format === 'pdf' && settings.pdfLayout === 'scroll'
+    const area = host.getBoundingClientRect()
+    const bar = document.querySelector<HTMLElement>('.shell.overlay')
+    const top = on && bar ? Math.max(0, bar.offsetHeight - area.top) : 0
+    const bottom = on ? Math.max(0, area.bottom - (stage.getBoundingClientRect().bottom - controlsEl.offsetHeight)) : 0
+    v.style.marginTop = `${top}px`
+    v.style.height = `calc(100% - ${top + bottom}px)`
+    v.renderer.scrollTop += top - insetTop
+    insetTop = top
+  }
+  $effect(() => {
+    void settings.pdfLayout
+    untrack(fitScrollArea)
+  })
+  // The bars change height with the window (the controls take two rows in a narrow one).
+  $effect(() => {
+    if (!controlsEl || !host) return
+    const watch = new ResizeObserver(() => fitScrollArea())
+    watch.observe(controlsEl)
+    watch.observe(host)
+    return () => watch.disconnect()
+  })
 
   // The phone's volume buttons, when wanted, turn pages; with a panel or the search open they set the volume again.
   const volumeKeys = (window as unknown as { ReadaheadKeys?: { volumeTurnsPages(on: boolean): void } }).ReadaheadKeys
@@ -1806,13 +1968,17 @@
   onfocusin={holdPage}
   onfocusout={() => setTimeout(releasePage, 300)}
   onresize={onResize}
+  onmousedown={(e) => host?.contains(e.target as Node) && panStart(e)}
+  oncontextmenu={panMenu}
   onmousemove={(e) => {
+    panMove(e)
     if (drag) {
       pointer = { x: e.clientX, y: e.clientY } // the drag has left the book's frame
       if (e.buttons === 1) updateSelection()
     }
   }}
   onmouseup={(e) => {
+    if (e.button === 2) panEnd()
     endDrag() // a selection drag that ended outside the book
     if (e.button === 3 || e.button === 4) {
       e.preventDefault()
@@ -1830,6 +1996,9 @@
     {searching}
     at={searchAt}
     {listOpen}
+    matchCase={searchCase}
+    wholeWords={searchWords}
+    onOptions={setSearchOptions}
     onSubmit={submitSearch}
     onStep={stepMatch}
     onPick={goToMatch}
@@ -1860,6 +2029,17 @@
   {/snippet}
   {#snippet actions()}
     {#if !searchFillsBar}
+    {#if fixedLayout && !isMobile && !searchOpen}
+      <div class="zoom" role="group" aria-label="Zoom">
+        <button class="ghost nav" onclick={() => zoomSteps(-3)} title="Zoom out (Ctrl+−)" aria-label="Zoom out">
+          <Icon name="minus" size={18} />
+        </button>
+        <button class="ghost pct" onclick={resetZoom} title="Fit the page (Ctrl+0)" aria-label="Fit the page">{zoomPercent}%</button>
+        <button class="ghost nav" onclick={() => zoomSteps(3)} title="Zoom in (Ctrl++)" aria-label="Zoom in">
+          <Icon name="plus" size={18} />
+        </button>
+      </div>
+    {/if}
     {#if searchOpen}
       {@render searchLine()}
     {:else}
@@ -1874,6 +2054,16 @@
         <Icon name="search" />
       </button>
     {/if}
+    <button
+      class="ghost nav"
+      class:on={aloud}
+      aria-pressed={aloud}
+      onclick={() => (aloud = !aloud)}
+      title="Read aloud"
+      aria-label="Read aloud"
+    >
+      <Icon name="listen" />
+    </button>
     <button
       class="ghost nav"
       class:on={drawer === 'notes'}
@@ -1929,6 +2119,7 @@
     class="reader"
     bind:this={bookArea}
     class:settling={!pulling}
+    class:aloud
     style:flex={held ? 'none' : undefined}
     style:height={held ? `${held.height}px` : undefined}
     style:transform={pull ? `translateY(${pull}px)` : undefined}
@@ -1974,6 +2165,9 @@
       onEditNote={(cfi) => (noting = highlights.find((h) => h.cfi === cfi) ?? null)}
     />
   {/if}
+  {#if aloud && openView()}
+    <div class="aloud-slot" class:hidden={controlsVisible}><ReadAloud bind:this={player} view={openView()!} startAt={aloudFrom} onClose={() => ((aloud = false), (aloudFrom = null))} /></div>
+  {/if}
   <div class="note" class:open={!!note} class:raised={controlsVisible} aria-hidden={!note} role="region" aria-label="Note">
     <div class="note-head">
       <span class="note-label">{note?.label ?? ''}</span>
@@ -1989,6 +2183,7 @@
 
   <div
     class="controls"
+    bind:this={controlsEl}
     class:visible={controlsVisible}
     class:settings={settingsOpen}
     role="toolbar"
@@ -2081,6 +2276,7 @@
     note={toolbar.mode === 'edit' ? (highlights.find((h) => h.cfi === toolbar?.cfi)?.note ?? '') : ''}
     onNote={writeNote}
     onCopy={copySelection}
+    onRead={readSelection}
     onDelete={removeHighlight}
   />
 {/if}
@@ -2093,6 +2289,20 @@
   /* overflow: hidden keeps the off-screen controls from making the page scrollable. */
   :global(.ghost.nav) { width: 36px; padding: 0; justify-content: center; }
   :global(.ghost.nav.on) { color: var(--accent); }
+  /* The zoom buttons: minus, the size (a click fits the page again), plus. */
+  .zoom { display: flex; align-items: center; margin-right: 0.35rem; }
+  .zoom .pct {
+    display: grid; place-items: center; text-align: center;
+    min-width: 3.4rem; height: 30px; padding: 0 0.3rem; border-radius: 8px; font-size: 0.8rem;
+    font-variant-numeric: tabular-nums; color: var(--muted);
+  }
+  .zoom .pct:hover { color: var(--fg); }
+  /* A narrow window (down to the smallest, 480 px): the same, closer together. */
+  @media (max-width: 720px) {
+    .zoom { margin-right: 0.15rem; }
+    .zoom :global(.ghost.nav) { width: 28px; padding: 0; }
+    .zoom .pct { min-width: 2.6rem; padding: 0; font-size: 0.75rem; }
+  }
   /* The chapter name above the page and the status line under it each take --footer-h, so the margin above the text and
      below it come out equal. */
   .stage { --footer-h: 28px; flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; overflow: hidden; }
@@ -2109,6 +2319,8 @@
     background: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   }
   .host { position: absolute; inset: 0; }
+  /* The read aloud player gets a strip of its own under the page, so it never covers the line being read. */
+  .reader.aloud { margin-bottom: 52px; }
   .reader.settling { transition: transform 0.2s ease-out; }
   /* What a pull down on the page will do, in the space it opens above the page. */
   .pull {
@@ -2136,6 +2348,12 @@
   }
   .note.open { visibility: visible; opacity: 1; transform: none; transition-delay: 0s; }
   .note.raised { bottom: 72px; } /* stay clear of the controls bar */
+  /* The read aloud player floats above the page numbers, and above the controls bar when that is up. */
+  /* It stays where it is: the bottom bar, when it comes up, takes its place for a moment rather than pushing it. */
+  .aloud-slot { position: absolute; left: 0; right: 0; bottom: calc(var(--footer-h) - 4px); z-index: 30; pointer-events: none; transition: opacity 160ms ease; }
+  .aloud-slot.hidden { opacity: 0; }
+  .aloud-slot.hidden :global(.aloud) { pointer-events: none; }
+  .aloud-slot :global(.aloud) { pointer-events: auto; }
   .note-head { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.75rem 0.1rem 1rem; }
   .note-label { flex: 1; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
   .note-head .close {
@@ -2212,5 +2430,12 @@
   /* A narrow window: the arrow alone. */
   @media (max-width: 800px) {
     :global(html:not(.mobile)) .to-library span { display: none; }
+  }
+  /* A narrow window has no room for three parts side by side: the progress line gets a row of its own, as on a phone. */
+  @media (max-width: 640px) {
+    :global(html:not(.mobile)) .labels { display: flex; flex-wrap: wrap; height: auto; gap: 0 0.6rem; padding: 0.15rem 0 0.25rem; }
+    :global(html:not(.mobile)) .side { display: contents; }
+    :global(html:not(.mobile)) .track-slot { order: -1; flex: 1 1 100%; }
+    :global(html:not(.mobile)) .hist { margin-right: 0; }
   }
 </style>

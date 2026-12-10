@@ -9,6 +9,8 @@ export interface SyncStatus {
   /** Books deleted from this device only, which syncing skips. */
   excluded: number
   lastSync: number | null
+  /** Turned off for now, still signed in: nothing syncs until it is turned on again. */
+  paused: boolean
 }
 
 export interface SyncReport {
@@ -68,7 +70,11 @@ function summarize(r: SyncReport): string {
     .join(', ')
 }
 
+/** Set up and turned on: the books sync. */
+export const syncActive = () => !!sync.status?.provider && !sync.status.paused
+
 export async function syncNow() {
+  if (sync.status?.paused) return
   const report = await guarded(() => invoke<SyncReport>('sync_now'))
   await loadSyncStatus()
   // Even a sync that ended in an error may have fetched books, so the library reloads either way.
@@ -128,6 +134,15 @@ export function ago(t: number, now = Date.now()) {
   return new Date(t).toLocaleDateString()
 }
 
+/** Turn syncing off for now (signed in still), or on again, which syncs at once. */
+export async function setSyncPaused(paused: boolean) {
+  await guarded(async () => {
+    await invoke('sync_set_paused', { paused })
+    await loadSyncStatus()
+  })
+  if (!paused && !sync.error) await syncNow()
+}
+
 export const disconnectSync = () =>
   guarded(async () => {
     await invoke('sync_disconnect')
@@ -140,5 +155,5 @@ export async function autoSync() {
   if (Date.now() - last < 30_000) return
   last = Date.now()
   await loadSyncStatus().catch(() => {})
-  if (sync.status?.provider) await syncNow()
+  if (syncActive()) await syncNow()
 }

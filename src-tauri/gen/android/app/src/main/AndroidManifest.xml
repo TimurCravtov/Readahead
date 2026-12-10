@@ -9,6 +9,13 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
 
+    <!-- Reading aloud (Speech in MainActivity.kt): Android 11 and later show an app the speech engines only when asked. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <!-- AndroidTV support -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
 
@@ -17,6 +24,19 @@
         android:label="@string/app_name"
         android:theme="@style/Theme.readahead"
         android:usesCleartextTraffic="${usesCleartextTraffic}">
+        <!-- Where an A book widget's book is picked. Kept above MainActivity: the Tauri build adds its file types to
+             the last activity in this file, which has to be MainActivity. -->
+        <activity
+            android:name=".BookPicker"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.AppCompat.DayNight.Dialog">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"
             android:launchMode="singleTask"
@@ -114,6 +134,32 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
+        </receiver>
+
+        <!-- The Continue reading widget (ContinueWidget.kt). -->
+        <receiver
+            android:name=".ContinueWidget"
+            android:exported="false"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/continue_widget_info" />
+        </receiver>
+
+        <!-- The A book widget (its book is picked in BookPicker, above). -->
+        <receiver
+            android:name=".BookWidget"
+            android:exported="false"
+            android:label="@string/book_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/book_widget_info" />
         </receiver>
 
         <provider

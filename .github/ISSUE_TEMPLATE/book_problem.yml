@@ -1,0 +1,69 @@
+name: A book won't open or looks wrong
+description: One book (or one kind of book) fails to open, or its pages, text, images or table of contents come out wrong
+labels: [bug, books]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting it. Books bought from a store with copy protection (DRM), such as Kindle or Adobe DRM books, can't be opened by any reader but the store's own, so they are out of reach here.
+  - type: dropdown
+    id: format
+    attributes:
+      label: Format
+      options:
+        - EPUB
+        - PDF
+        - MOBI or AZW3
+        - FB2
+        - CBZ
+        - Text or Markdown
+        - Word, PowerPoint or a spreadsheet
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: what
+    attributes:
+      label: What goes wrong
+      options:
+        - It doesn't open at all
+        - Pages or text look wrong
+        - Images are missing or broken
+        - The table of contents is wrong or missing
+        - It is very slow
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What you see
+      description: An error message, where in the book it happens, and a screenshot if you can.
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Where the book is from
+      description: A link to a free copy (Project Gutenberg, Standard Ebooks...) helps most, so the problem can be seen.
+      placeholder: https://www.gutenberg.org/ebooks/1399
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Windows
+        - Android
+        - Both
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Readahead version
+      description: In Settings, under About
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: Please don't attach books you may not share.

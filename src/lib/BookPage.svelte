@@ -2,7 +2,8 @@
   import { onMount, tick } from 'svelte'
   import Icon from './Icon.svelte'
   import TagMenu from './TagMenu.svelte'
-  import { bookMenu, openMenuAtPointer } from './bookMenu.svelte'
+  import BookActions from './BookActions.svelte'
+  import { bookMenu, openMenuAtPointer, toggleMenuAtButton } from './bookMenu.svelte'
   import type { TagAction } from './folders'
   import { coverUrl, readDetails, type Book, type BookDetails } from './library'
   import { listBookmarks, type Bookmark } from './bookmarks'
@@ -18,6 +19,9 @@
     onRead,
     onTags,
     onMove,
+    onRemove,
+    onSync,
+    onShare,
     canMerge,
     onTag,
   }: {
@@ -29,6 +33,9 @@
     onRead: (b: Book, at?: string) => void
     onTags: (b: Book) => void
     onMove: (b: Book) => void
+    onRemove: (b: Book, everywhere?: boolean) => void
+    onSync: (b: Book, enabled: boolean) => void
+    onShare: (b: Book) => void
     /** There is another tag in the library to merge with. */
     canMerge: boolean
     onTag: (action: TagAction, tag: string) => void
@@ -52,7 +59,7 @@
     if (!el) return
     const header = el.closest('header')!
     const watch = new ResizeObserver(() => {
-      const read = header.querySelector('.read.cover')
+      const read = header.querySelector('.actions.wide')
       const room = read && getComputedStyle(read).display !== 'none' ? read.getBoundingClientRect().bottom - el.getBoundingClientRect().top : 0
       lines = Math.max(6, Math.floor(room / parseFloat(getComputedStyle(el).lineHeight)) || 6)
       if (!uncut) overflows = el.scrollHeight > el.clientHeight + 1
@@ -136,10 +143,23 @@
 </script>
 
 <!-- Wide: Read under the cover. Narrow: across the page under cover and title (the other one is hidden). -->
-{#snippet readButton(where: 'cover' | 'row')}
-  <button class="read {where}" onclick={() => onRead(book)}>
-    <Icon name="play" size={18} /> {book.lastReadAt ? 'Continue' : 'Read'}
-  </button>
+<!-- Read, and beside it the same menu as the book's card in the library. -->
+{#snippet readButton(where: 'wide' | 'row')}
+  <div class="actions {where}">
+    <button class="read" onclick={() => onRead(book)}>
+      <Icon name="play" size={18} /> {book.lastReadAt ? 'Continue' : 'Read'}
+    </button>
+    <button
+      class="more"
+      aria-label="More actions"
+      title="More actions"
+      aria-haspopup="menu"
+      aria-expanded={bookMenu.id === book.id}
+      onclick={(e) => toggleMenuAtButton(book.id, e)}
+    >
+      <Icon name="more" size={24} />
+    </button>
+  </div>
 {/snippet}
 
 <section class="book">
@@ -158,12 +178,15 @@
         <div class="progress" aria-label="{pct}% read"><div style="width: {Math.max(2, pct)}%"></div></div>
         <p class="at">{book.progress >= 0.995 ? 'Finished' : `${pct}% read`}</p>
       {/if}
-      {@render readButton('cover')}
+      {@render readButton('wide')}
     </div>
     <div class="head">
       <h2>{book.title}</h2>
       <p class="author">{book.author || 'Unknown author'}</p>
     </div>
+    {#if bookMenu.id === book.id}
+      <BookActions {book} {syncOn} onOpen={(b) => onRead(b)} {onRemove} {onSync} {onMove} {onTags} {onShare} />
+    {/if}
     {@render readButton('row')}
     <!-- Wide: beside the cover, right under the title and author. -->
     <div class="desc">
@@ -262,14 +285,17 @@
   .progress { height: 5px; margin-top: 0.9rem; border-radius: 3px; background: color-mix(in srgb, var(--fg) 10%, transparent); }
   .progress div { height: 100%; border-radius: 3px; background: var(--accent); }
   .at { margin: 0.3rem 0 0; font-size: 0.8rem; color: var(--muted); }
-  .read {
+  .actions { display: flex; gap: 0.4rem; }
+  .actions.wide { margin-top: 0.9rem; }
+  .actions.row { display: none; }
+  .read, .more {
     display: flex; align-items: center; justify-content: center; gap: 0.5rem; height: 44px; padding: 0 1.8rem;
     border: none; border-radius: 12px; color: var(--fg); font-size: 1rem; font-weight: 600;
     background: color-mix(in srgb, var(--fg) 9%, transparent);
   }
-  .read.cover { width: 100%; margin-top: 0.9rem; }
-  .read.row { display: none; }
-  .read:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 14%, transparent); }
+  .read { flex: 1; min-width: 0; padding: 0 1rem; }
+  .more { flex-shrink: 0; width: 44px; padding: 0; }
+  .read:hover, .more:hover, .more[aria-expanded='true'] { color: var(--fg); background: color-mix(in srgb, var(--fg) 14%, transparent); }
   .read :global(svg) { color: var(--accent); fill: var(--accent); }
 
   h3 { display: flex; align-items: baseline; gap: 0.6rem; margin: 1.8rem 0 0.6rem; font-size: 1rem; }
@@ -306,8 +332,10 @@
     .head { align-self: center; }
     .art { grid-row: auto; }
     h2 { font-size: 1.2rem; }
-    .read.cover { display: none; }
-    .read.row { display: flex; grid-column: 1 / -1; height: 50px; }
+    .actions.wide { display: none; }
+    .actions.row { display: flex; grid-column: 1 / -1; }
+    .actions.row .read, .actions.row .more { height: 50px; }
+    .actions.row .more { width: 50px; }
     .desc { grid-column: 1 / -1; }
     .desc h3 { margin-top: 0.8rem; }
   }

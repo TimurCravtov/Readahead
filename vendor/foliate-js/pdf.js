@@ -465,6 +465,10 @@ export const makePDF = async file => {
     const outline = await pdf.getOutline()
     book.toc = outline?.map(makeTOCItem)
 
+    // Readahead patch: how big a page is until it has been loaded, for the room the pages take in the scrolling layout.
+    const first = (await pdf.getPage(1)).getViewport({ scale: 1 })
+    book.defaultPage = { width: first.width, height: first.height }
+
     const cache = new Map()
     const pictures = makePictures(pdf)
     book.sections = Array.from({ length: pdf.numPages }).map((_, i) => ({

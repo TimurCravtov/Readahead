@@ -13,8 +13,8 @@
   }: {
     title: string
     folders: Folder[]
-    /** Where the thing being moved is now. */
-    current: string | null
+    /** Where it is now, which is not offered; undefined for books in different places. */
+    current: string | null | undefined
     /** The folder being moved; null when it is a book. */
     moving?: string | null
     onPick: (folderId: string | null) => void

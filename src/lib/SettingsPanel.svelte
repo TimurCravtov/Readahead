@@ -1,7 +1,7 @@
 <script lang="ts" module>
-  type Tab = 'theme' | 'text' | 'layout' | 'sync' | 'more'
-  /** The tab used last, so the panel opens where you left it. */
-  let lastTab: Tab = 'theme'
+  type Tab = 'theme' | 'text' | 'pages' | 'highlights' | 'library' | 'sync' | 'screen' | 'advanced' | 'about'
+  /** The tab used last, over a book and on the page, so each opens where you left it. */
+  const lastTab: Record<'above' | 'page', Tab> = { above: 'theme', page: 'theme' }
 </script>
 
 <script lang="ts">
@@ -17,11 +17,13 @@
     ALIGNS,
     PAGE_TURNS,
     KEEP_AWAKE,
+    PDF_LAYOUTS,
     LINE_HEIGHT,
     PARAGRAPH_SPACING,
     INDENT,
     MARGIN_MIN,
     MARGIN_MAX,
+    BRIGHTNESS,
     currentPalette,
     customPalette,
     type CustomColors,
@@ -42,27 +44,70 @@
   // "above": a panel over the book, above the reader's controls. "page": the library's settings, on a page of their own.
   let { fixedLayout = false, pdf = false, placement = 'above' }: { fixedLayout?: boolean; pdf?: boolean; placement?: 'above' | 'page' } = $props()
 
-  // The settings are in tabs. Over a book they are in a panel of one fixed height, so the page behind it stays in view
-  // while a setting changes.
-  const TABS: { id: Tab; label: string }[] = [
-    { id: 'theme', label: 'Theme' },
-    { id: 'text', label: 'Text' },
-    { id: 'layout', label: 'Layout' },
-    { id: 'sync', label: 'Sync' },
-    { id: 'more', label: 'More' },
+  // The settings are in tabs, each a few groups of them (sections). Over a book: four, in a panel of one fixed
+  // height, so the page behind it stays in view while a setting changes. On the library's settings page there is room
+  // for more, each with a heading, and for what is about the library rather than one book (sync, the reminder).
+  type Section =
+    | 'pdf' | 'theme' | 'highlights' | 'css' | 'font' | 'spacing' | 'layout' | 'buttons' | 'turn' | 'margins'
+    | 'library' | 'reminder' | 'sync' | 'brightness' | 'awake' | 'fullscreen' | 'motion' | 'update' | 'about'
+  interface TabInfo { id: Tab; label: string; icon: IconName; about?: string; sections: Section[] }
+  const PANEL_TABS: TabInfo[] = [
+    { id: 'theme', label: 'Theme', icon: 'palette', sections: ['theme', 'css'] },
+    { id: 'text', label: 'Text', icon: 'font', sections: ['font', 'spacing'] },
+    { id: 'pages', label: 'Pages', icon: 'layoutDouble', sections: ['pdf', 'layout', 'turn', 'margins', 'buttons'] },
+    { id: 'highlights', label: 'Highlights', icon: 'marker', sections: ['highlights'] },
+    { id: 'screen', label: 'Screen', icon: 'screen', sections: ['brightness', 'awake', 'fullscreen', 'motion'] },
   ]
-  // Syncing is about the library, not one book, so its tab is only in the library's panel.
+  const PAGE_TABS: TabInfo[] = [
+    { id: 'theme', label: 'Appearance', icon: 'palette', about: 'Colours for every book you read.', sections: ['theme', 'highlights'] },
+    { id: 'text', label: 'Text', icon: 'font', about: 'How the words look in books whose text flows.', sections: ['font', 'spacing'] },
+    { id: 'pages', label: 'Pages', icon: 'layoutDouble', about: 'How a book is laid out and how you move through it.', sections: ['layout', 'turn', 'margins', 'buttons', 'pdf'] },
+    { id: 'library', label: 'Library', icon: 'book', about: 'Your books, and a nudge to read them.', sections: ['library', 'reminder'] },
+    { id: 'sync', label: 'Sync', icon: 'cloud', about: 'Your books, places and notes on all your devices.', sections: ['sync'] },
+    { id: 'screen', label: 'Screen', icon: 'screen', about: 'What the screen does while you read.', sections: ['brightness', 'awake', 'fullscreen', 'motion'] },
+    { id: 'advanced', label: 'Advanced', icon: 'code', about: 'Your own styles, for the books and for the app.', sections: ['css'] },
+    { id: 'about', label: 'About', icon: 'info', sections: ['update', 'about'] },
+  ]
+  const page = $derived(placement === 'page')
+  /** Fixed-layout books (PDFs, comics) have no text to reflow: no Text tab, and Pages only for a PDF's own choices. */
   const tabs = $derived(
-    TABS.filter((t) => (t.id === 'sync' ? placement === 'page' : !fixedLayout || t.id === 'theme' || t.id === 'more')),
+    page ? PAGE_TABS : PANEL_TABS.filter((t) => !fixedLayout || (t.id === 'pages' ? pdf : t.id !== 'text')),
   )
-  let tab = $state<Tab>(lastTab)
+  // svelte-ignore state_referenced_locally (a panel never changes its placement)
+  let tab = $state<Tab>(lastTab[placement])
   let aboutOpen = $state(false)
-  const active = $derived(tabs.some((t) => t.id === tab) ? tab : 'theme')
+  const current = $derived(tabs.find((t) => t.id === tab) ?? tabs[0]!)
+  const active = $derived(current.id)
   $effect(() => {
-    lastTab = tab
+    lastTab[placement] = tab
   })
   /** Whether a group of settings is on show: only the chosen tab's. */
-  const show = (t: Tab) => active === t
+  const show = (s: Section) => current.sections.includes(s)
+
+  let heading = $state<HTMLElement | null>(null)
+
+  // On the page, a thin line under the tabs shows where in the row you are, so it reads as one that scrolls sideways.
+  let tabRow = $state<HTMLElement | null>(null)
+  let rail = $state({ at: 0, size: 1 })
+  function measureTabs() {
+    if (!tabRow) return
+    const { scrollLeft, scrollWidth, clientWidth } = tabRow
+    rail = scrollWidth > clientWidth + 1 ? { at: scrollLeft / scrollWidth, size: clientWidth / scrollWidth } : { at: 0, size: 1 }
+  }
+  $effect(() => {
+    if (!tabRow || !page) return
+    measureTabs()
+    const watch = new ResizeObserver(measureTabs)
+    watch.observe(tabRow)
+    return () => watch.disconnect()
+  })
+  /** On the page, a tab chosen far down starts at its top. */
+  function choose(t: Tab) {
+    tab = t
+    // A tab half out of the row comes fully into it.
+    if (page) tabRow?.querySelector(`[data-tab="${t}"]`)?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' })
+    if (page) requestAnimationFrame(() => heading?.scrollIntoView({ block: 'nearest' }))
+  }
 
   const keepAt = $derived(Math.max(0, KEEP_AWAKE.findIndex((k) => k.id === settings.keepAwake)))
   /** The margin step in words: only the ends have names. */
@@ -104,6 +149,16 @@
     single: 'layoutSingle',
     double: 'layoutDouble',
   }
+
+  /** A choice clicked gives a small bounce; marking it here, not by its being chosen, keeps the others still. */
+  function markPicked(e: MouseEvent) {
+    const b = (e.target as Element).closest<HTMLElement>('.palette, .align, .layout, .theme')
+    if (!b) return
+    b.classList.remove('picked')
+    void b.offsetWidth // start the bounce again on a second click
+    b.classList.add('picked')
+    b.addEventListener('animationend', () => b.classList.remove('picked'), { once: true })
+  }
 </script>
 
 <!-- A slider whose null value means "Book" (leave the book's own spacing alone). -->
@@ -132,18 +187,39 @@
   </div>
 {/snippet}
 
-<div class="panel" class:page={placement === 'page'} role={placement === 'page' ? 'region' : 'dialog'} aria-label="Appearance">
-  <div class="tabs" role="tablist">
-    {#each tabs as t}
-      <button role="tab" aria-selected={active === t.id} class:active={active === t.id} onclick={() => (tab = t.id)}>{t.label}</button>
-    {/each}
-    <!-- The marker under the chosen tab; the tabs are all one width, so it moves by whole tabs. -->
-    <i class="marker" style="width: {100 / tabs.length}%; translate: {tabs.findIndex((t) => t.id === active) * 100}% 0"></i>
+<!-- svelte-ignore a11y_click_events_have_key_events (only marks the button clicked, for its bounce) -->
+<div class="panel" class:page role={page ? 'region' : 'dialog'} aria-label="Settings" onclick={markPicked}>
+  <div class="tabbar">
+    <div class="tabs" role="tablist" aria-orientation="horizontal" bind:this={tabRow} onscroll={measureTabs}>
+      {#each tabs as t (t.id)}
+        <button role="tab" data-tab={t.id} aria-selected={active === t.id} class:active={active === t.id} onclick={() => choose(t.id)}>
+          <span class="ic"><Icon name={t.icon} size={18} /></span><span>{t.label}</span>
+        </button>
+      {/each}
+    </div>
+    {#if page && rail.size < 1}
+      <div class="rail" aria-hidden="true"><i style:left="{rail.at * 100}%" style:width="{rail.size * 100}%"></i></div>
+    {/if}
   </div>
   <div class="body">
   {#snippet pdfPages()}
     <section>
       <h3>PDF</h3>
+      <div class="row">
+        <div class="row-head"><span>Pages</span></div>
+        <div class="aligns pdf-layouts">
+          {#each PDF_LAYOUTS as l}
+            <button
+              class="align"
+              class:active={settings.pdfLayout === l.id}
+              onclick={() => updateSettings({ pdfLayout: l.id })}
+              aria-pressed={settings.pdfLayout === l.id}
+            >
+              {l.label}
+            </button>
+          {/each}
+        </div>
+      </div>
       <label class="switch">
         <span>Dark pages (invert colours)</span>
         <input
@@ -155,9 +231,50 @@
       </label>
     </section>
   {/snippet}
+  {#snippet cssFields()}
+      <p class="note">Your own styles. Add <code>!important</code> to override the theme.</p>
+      <label>
+        <span>Book pages</span>
+        <textarea
+          rows="5"
+          spellcheck="false"
+          autocapitalize="off"
+          autocomplete="off"
+          placeholder="p {'{'} letter-spacing: 0.02em !important; {'}'}"
+          value={settings.bookCss}
+          oninput={(e) => typeCss('bookCss', e.currentTarget.value)}
+        ></textarea>
+      </label>
+      <label>
+        <span>App</span>
+        <textarea
+          rows="5"
+          spellcheck="false"
+          autocapitalize="off"
+          autocomplete="off"
+          placeholder={'.panel { border-radius: 4px; }'}
+          value={settings.appCss}
+          oninput={(e) => typeCss('appCss', e.currentTarget.value)}
+        ></textarea>
+      </label>
+  {/snippet}
+  {#snippet customCss()}
+    <details class="css">
+      <summary>Custom CSS</summary>
+      {@render cssFields()}
+    </details>
+  {/snippet}
+
+  {#key active}
+  {#if page}
+    <header class="heading" bind:this={heading}>
+      <h2>{current.label}</h2>
+      {#if current.about}<p>{current.about}</p>{/if}
+    </header>
+  {/if}
+
+  {#if !page && pdf && show('pdf')}{@render pdfPages()}{/if}
   {#if show('theme')}
-  {#if placement === 'page'}<p class="note">These apply to every book you read.</p>{/if}
-  {#if pdf}{@render pdfPages()}{/if}
   <section>
     <h3>Theme</h3>
     <div class="themes">
@@ -194,36 +311,10 @@
       </div>
     {/if}
 
-    <details class="css">
-      <summary>Custom CSS</summary>
-      <p class="note">Your own styles. Add <code>!important</code> to override the theme.</p>
-      <label>
-        <span>Book pages</span>
-        <textarea
-          rows="5"
-          spellcheck="false"
-          autocapitalize="off"
-          autocomplete="off"
-          placeholder="p {'{'} letter-spacing: 0.02em !important; {'}'}"
-          value={settings.bookCss}
-          oninput={(e) => typeCss('bookCss', e.currentTarget.value)}
-        ></textarea>
-      </label>
-      <label>
-        <span>App</span>
-        <textarea
-          rows="5"
-          spellcheck="false"
-          autocapitalize="off"
-          autocomplete="off"
-          placeholder={'.panel { border-radius: 4px; }'}
-          value={settings.appCss}
-          oninput={(e) => typeCss('appCss', e.currentTarget.value)}
-        ></textarea>
-      </label>
-    </details>
+    {#if !page && show('css')}{@render customCss()}{/if}
   </section>
-
+  {/if}
+  {#if show('highlights')}
     <section>
       <h3>Highlight colours</h3>
       <div class="palettes">
@@ -249,11 +340,8 @@
     </section>
   {/if}
 
-  <!-- Under the themes on the settings page; a PDF being read has it first. -->
-  {#if placement === 'page' && show('theme')}{@render pdfPages()}{/if}
-
   {#if !fixedLayout}
-    {#if show('text')}
+    {#if show('font')}
     <section>
       <h3>Font</h3>
       <div class="fonts">
@@ -266,7 +354,6 @@
             aria-pressed={settings.font === f.id}
           >
             {f.label}
-            {#if settings.font === f.id}<Icon name="check" size={14} />{/if}
           </button>
         {/each}
       </div>
@@ -298,6 +385,8 @@
         <span class="px">{settings.fontSize} px</span>
       </div>
     </section>
+    {/if}
+    {#if show('spacing')}
     <section>
       <h3>Spacing</h3>
       {@render slider('Line spacing', settings.lineHeight, LINE_HEIGHT, (n) => n.toFixed(2), (v) => updateSettings({ lineHeight: v }))}
@@ -320,7 +409,6 @@
       </div>
     </section>
     {/if}
-
     {#if show('layout')}
     <section>
       <h3>Layout</h3>
@@ -338,25 +426,11 @@
         {/each}
       </div>
     </section>
-
-    {#if isMobile}
-      <section>
-        <h3>Buttons</h3>
-        <label class="switch">
-          <span>Turn pages with the volume buttons</span>
-          <input
-            type="checkbox"
-            role="switch"
-            checked={settings.volumeKeys}
-            onchange={(e) => updateSettings({ volumeKeys: e.currentTarget.checked })}
-          />
-        </label>
-      </section>
     {/if}
-
+    {#if show('turn')}
     <section>
       <h3>Page turn animation</h3>
-      {#if !settings.animations}<p class="note">All animations are off, under More.</p>{/if}
+      {#if !settings.animations}<p class="note">All animations are off, under Screen.</p>{/if}
       <div class="aligns turns">
         {#each PAGE_TURNS as p}
           <button
@@ -370,7 +444,8 @@
         {/each}
       </div>
     </section>
-
+    {/if}
+    {#if show('margins')}
     <section>
       <h3>Margins</h3>
       <StopSlider
@@ -382,11 +457,24 @@
       />
     </section>
     {/if}
-
+    {#if show('buttons') && isMobile}
+      <section>
+        <h3>Buttons</h3>
+        <label class="switch">
+          <span>Turn pages with the volume buttons</span>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={settings.volumeKeys}
+            onchange={(e) => updateSettings({ volumeKeys: e.currentTarget.checked })}
+          />
+        </label>
+      </section>
+    {/if}
   {/if}
+  {#if page && show('pdf')}{@render pdfPages()}{/if}
 
-  {#if show('more')}
-  {#if placement === 'page'}
+  {#if show('library')}
     <section>
       <h3>Library</h3>
       <label class="switch">
@@ -400,22 +488,40 @@
       </label>
     </section>
   {/if}
+  {#if show('reminder') && reminders}<ReminderSection />{/if}
+  {#if show('sync')}<SyncSection />{/if}
 
-  {#if placement === 'page' && reminders}<ReminderSection />{/if}
-
+  {#if show('brightness')}
   <section>
-    <h3>Motion</h3>
+    <h3>Brightness</h3>
+    <div class="row">
+      <div class="row-head">
+        <span>While you read</span>
+        <span class="px">{settings.brightness === null ? 'System' : `${Math.round(settings.brightness * 100)}%`}</span>
+      </div>
+      <input
+        type="range"
+        min={BRIGHTNESS.min}
+        max={BRIGHTNESS.max}
+        step={BRIGHTNESS.step}
+        value={settings.brightness ?? 1}
+        aria-label="Brightness"
+        oninput={(e) => updateSettings({ brightness: +e.currentTarget.value })}
+      />
+    </div>
     <label class="switch">
-      <span>Animations</span>
+      <span>Follow the system</span>
       <input
         type="checkbox"
         role="switch"
-        checked={settings.animations}
-        onchange={(e) => updateSettings({ animations: e.currentTarget.checked })}
+        checked={settings.brightness === null}
+        onchange={(e) => updateSettings({ brightness: e.currentTarget.checked ? null : 0.6 })}
       />
     </label>
+    <p class="note">{isMobile ? 'Only while a book is open; your phone goes back to its own brightness after.' : 'A computer dims the window while a book is open; it cannot change the monitor itself.'}</p>
   </section>
-
+  {/if}
+  {#if show('awake')}
   <section>
     <h3>Keep screen on</h3>
     <StopSlider
@@ -433,7 +539,8 @@
           : `It turns off after ${settings.keepAwake} minutes without a touch, key or page turn.`}
     </p>
   </section>
-
+  {/if}
+  {#if show('fullscreen')}
   <section>
     <h3>Full screen</h3>
     {#if !isMobile}
@@ -453,9 +560,31 @@
       />
     </label>
   </section>
+  {/if}
+  {#if show('motion')}
+  <section>
+    <h3>Motion</h3>
+    <label class="switch">
+      <span>Animations</span>
+      <input
+        type="checkbox"
+        role="switch"
+        checked={settings.animations}
+        onchange={(e) => updateSettings({ animations: e.currentTarget.checked })}
+      />
+    </label>
+  </section>
+  {/if}
 
-  <UpdateSection />
+  {#if page && show('css')}
+    <section class="css">
+      <h3>Custom CSS</h3>
+      {@render cssFields()}
+    </section>
+  {/if}
 
+  {#if show('update')}<UpdateSection />{/if}
+  {#if show('about')}
   <section>
     <h3>About</h3>
     <button class="fs" onclick={() => (aboutOpen = true)}>
@@ -464,8 +593,7 @@
     </button>
   </section>
   {/if}
-
-  {#if show('sync') && placement === 'page'}<SyncSection />{/if}
+  {/key}
   </div>
 </div>
 
@@ -496,25 +624,30 @@
   .shades { display: flex; justify-content: space-between; gap: 0.4rem; }
   .shades input { flex: 1; min-width: 0; height: 36px; padding: 2px; border: none; border-radius: 8px; background: transparent; cursor: pointer; }
 
-  /* A panel of one fixed height (it does not grow or shrink from tab to tab) with tabs along its top;
-     only the chosen tab's settings scroll inside it. */
-  .panel { overflow: hidden; padding: 0; gap: 0; height: min(58dvh, 440px); max-height: none; }
-  .panel .body { flex: 1; min-height: 0; overflow-y: auto; padding: 0.8rem 0.9rem 1rem; }
+  /* A panel of one fixed height (it does not grow or shrink from tab to tab) with tabs along its top, an icon over
+     each name; only the chosen tab's settings scroll inside it, each group on a card of its own. */
+  .panel { width: 352px; overflow: hidden; padding: 0; gap: 0; height: min(64dvh, 500px); max-height: none; }
+  .panel .body { flex: 1; min-height: 0; overflow-y: auto; gap: 0.6rem; padding: 0.7rem 0.7rem 0.9rem; }
+  .tabbar { display: contents; }
   .tabs {
-    position: relative; display: flex; flex-shrink: 0; /* the tabs share the width: no sideways scrolling */
-    margin: 0.3rem 0.5rem 0; border-bottom: 1px solid color-mix(in srgb, var(--muted) 20%, transparent);
+    display: flex; flex-shrink: 0; gap: 2px; padding: 0.45rem 0.4rem 0.4rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--muted) 18%, transparent);
   }
   .tabs button {
-    flex: 1 1 0; min-width: 0; padding: 0.55rem 0 0.65rem; border: none; border-radius: 10px; background: transparent;
-    color: var(--muted); font-size: 0.85rem; font-weight: 600; transition: color 200ms ease;
+    flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 0.2rem 0 0.15rem; border: none; border-radius: 10px; background: transparent;
+    color: var(--muted); font-size: 0.7rem; font-weight: 600; transition: color 200ms ease;
   }
+  .tabs button > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tabs .ic { display: grid; place-items: center; width: 44px; height: 26px; border-radius: 13px; transition: background 220ms ease, color 220ms ease; }
   .tabs button:hover { color: var(--fg); }
+  .tabs button:hover .ic { background: color-mix(in srgb, var(--fg) 7%, transparent); }
   .tabs button.active { color: var(--fg); }
-  .marker {
-    position: absolute; left: 0; bottom: -2px; display: flex; justify-content: center; pointer-events: none;
-    transition: translate 300ms cubic-bezier(0.3, 0.9, 0.2, 1);
+  .tabs button.active .ic { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+  .panel .body :global(section) { padding: 0.8rem 0.85rem; border-radius: 12px; background: color-mix(in srgb, var(--fg) 4.5%, transparent); }
+  .panel .font:not(.active), .panel .align:not(.active), .panel .layout:not(.active), .panel .palette:not(.active) {
+    background: color-mix(in srgb, var(--fg) 7%, transparent);
   }
-  .marker::after { content: ''; width: 26px; height: 3px; border-radius: 3px; background: var(--accent); }
   /* A tab's settings ease in as it is chosen. */
   .body > :global(*) { animation: tab-in 200ms ease-out; }
   @keyframes tab-in { from { opacity: 0; translate: 0 6px; } }
@@ -539,6 +672,15 @@
     margin: 0 0 0.75rem; font-size: 0.85rem; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted);
   }
   button { border: 1px solid transparent; }
+  /* Choosing: the ring and the tint fade in, the choice gives a small bounce, and a press sinks it a little. */
+  .palette, .align, .layout, .font, .theme, .swatch {
+    transition: border-color 200ms ease, background-color 200ms ease, color 200ms ease, outline-color 200ms ease,
+      outline-offset 200ms ease, transform 120ms ease;
+  }
+  /* Only the one just clicked: a tab or the panel opening shows the choices as they are. */
+  .palette:global(.picked), .align:global(.picked), .layout:global(.picked), .theme:global(.picked) .swatch { animation: pick 260ms ease-out; }
+  @keyframes pick { 0% { transform: scale(0.94); } 60% { transform: scale(1.03); } 100% { transform: none; } }
+  .palette:active, .align:active, .layout:active, .theme:active .swatch { transform: scale(0.96); }
 
   .themes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem; }
   .colors { display: flex; gap: 0.6rem; margin-top: 0.6rem; }
@@ -547,8 +689,15 @@
     width: 100%; height: 34px; padding: 0; border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
     border-radius: 8px; background: transparent; cursor: pointer;
   }
-  .css { margin-top: 0.7rem; }
-  .css summary { cursor: pointer; font-size: 0.85rem; padding: 0.2rem 0; }
+  .css { margin-top: 0.7rem; interpolate-size: allow-keywords; }
+  .css summary { cursor: pointer; font-size: 0.85rem; padding: 0.2rem 0; user-select: none; -webkit-user-select: none; }
+  /* Opening grows the section to its height and fades it in; closing shrinks it back. */
+  .css::details-content {
+    block-size: 0; overflow: hidden; opacity: 0;
+    transition: block-size 240ms ease, opacity 240ms ease, content-visibility 240ms allow-discrete;
+  }
+  .css[open]::details-content { block-size: auto; opacity: 1; }
+  :global(html.no-motion) .css::details-content { transition: none; }
   .css .note { margin: 0.4rem 0; }
   .css label { display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.5rem; font-size: 0.75rem; color: var(--muted); }
   .css textarea {
@@ -566,7 +715,9 @@
   .theme.active { color: var(--accent); }
   /* The other of your light and dark themes, which the page's corner switches to: a faint tint. */
   .theme.paired { background: color-mix(in srgb, var(--accent) 14%, transparent); }
-  .theme.active .swatch { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* The ring closes in on the colour as it is chosen. */
+  .theme .swatch { outline: 2px solid transparent; outline-offset: 7px; }
+  .theme.active .swatch { outline-color: var(--accent); outline-offset: 2px; }
   .theme:hover { color: var(--accent); }
 
   .fonts { display: flex; flex-direction: column; gap: 0.1rem; margin-bottom: 0.7rem; }
@@ -596,6 +747,7 @@
   .row input[type='range'] { width: 100%; accent-color: var(--accent); }
   .aligns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.3rem; }
   .aligns.turns { grid-template-columns: repeat(4, 1fr); }
+  .aligns.pdf-layouts { grid-template-columns: repeat(3, 1fr); }
   .align { padding: 0.4rem 0; border-radius: 8px; font-size: 0.8rem; background: color-mix(in srgb, var(--fg) 5%, transparent); }
   .align:hover { color: var(--accent); }
   .align.active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
@@ -631,19 +783,52 @@
   :global(html.mobile) .layout { padding: 0.8rem 0.2rem; font-size: 0.95rem; }
   /* Phones: shorter than the full sheet, so the page above it can be seen. */
   :global(html.mobile) .panel { padding: 0; gap: 0; height: min(46dvh, 380px); max-height: none; font-size: 1rem; }
-  :global(html.mobile) .panel .body { gap: 1.2rem; padding: 0.9rem 1rem 1.2rem; }
-  :global(html.mobile) .tabs button { padding: 0.55rem 0; font-size: 0.95rem; }
+  :global(html.mobile) .tabs button { padding: 0.3rem 0 0.2rem; font-size: 0.78rem; }
+  :global(html.mobile) .tabs .ic { width: 52px; height: 30px; border-radius: 15px; }
+  :global(html.mobile) .panel .body { gap: 0.7rem; padding: 0.8rem 0.8rem 1.1rem; }
 
   /* As a page: no box, and the page scrolls rather than something inside it. Last, to win over the rules above. */
   .panel.page, :global(html.mobile) .panel.page {
     position: static; width: auto; height: auto; max-height: none; overflow: visible;
     border: none; border-radius: 0; box-shadow: none; background: transparent;
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; align-items: start; font-size: 0.9rem;
   }
-  /* As a page, every group of settings is a card. */
-  .panel.page .tabs { margin: 0; }
-  .panel.page .body, :global(html.mobile) .panel.page .body { gap: 0.8rem; overflow: visible; padding: 1rem 0 0; }
-  .panel.page .body > .note { padding: 0 0.3rem; }
-  .panel.page .body :global(section) { padding: 1.1rem; border-radius: 18px; background: color-mix(in srgb, var(--fg) 4.5%, transparent); }
+  /* The tabs in a row at the top, just under the title bar, staying there while the settings scroll. */
+  .panel.page .tabbar {
+    /* Up into the page's top padding, so they rest and stay right against the title bar and never move. */
+    display: block; position: sticky; top: -1.5rem; z-index: 2; margin-top: -1.5rem; padding-bottom: 0.3rem; background: var(--bg);
+  }
+  .panel.page .tabs {
+    flex-direction: row; gap: 0.35rem; margin: 0; padding: 0.5rem 0 0.4rem; border: none; overflow-x: auto; scrollbar-width: none;
+  }
+  /* Where in the row of tabs you are. */
+  .panel.page .rail { position: relative; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--fg) 8%, transparent); }
+  .panel.page .rail i { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: color-mix(in srgb, var(--fg) 35%, transparent); }
+  .panel.page .tabs::-webkit-scrollbar { display: none; }
+  /* Scrolled to on a tab switch: clear of the tabs stuck above it. */
+  .panel.page .heading { scroll-margin-top: 4rem; }
+  .panel.page .tabs button {
+    flex: none; display: flex; flex-direction: row; justify-content: flex-start; align-items: center; gap: 0.5rem; white-space: nowrap;
+    padding: 0.5rem 0.9rem; border-radius: 999px;
+    font-size: 0.92rem; font-weight: 500; text-align: left; color: var(--muted);
+    transition: background 160ms ease, color 160ms ease;
+  }
+  .panel.page .tabs button:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 5%, transparent); }
+  .panel.page .tabs button.active { color: var(--fg); font-weight: 600; background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .panel.page .tabs button > span:last-child { overflow: visible; }
+  .panel.page .tabs .ic, .panel.page .tabs button:hover .ic, .panel.page .tabs button.active .ic { width: auto; height: auto; background: none; }
+  .panel.page .tabs button :global(svg) { flex-shrink: 0; opacity: 0.8; }
+  .panel.page .tabs button.active :global(svg) { color: var(--accent); opacity: 1; }
+
+  .panel.page .body, :global(html.mobile) .panel.page .body { gap: 0.9rem; overflow: visible; padding: 0; }
+  .heading { margin: 0.2rem 0 0.4rem; scroll-margin-top: 1rem; }
+  .heading h2 { margin: 0; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.01em; }
+  .heading p { margin: 0.3rem 0 0; color: var(--muted); font-size: 0.92rem; }
+  /* Every group of settings is a card. */
+  .panel.page .body :global(section) { padding: 1.15rem 1.2rem; border-radius: 16px; background: color-mix(in srgb, var(--fg) 4.5%, transparent); }
+  .panel.page .body :global(section h3) { margin: 0 0 0.85rem; font-size: 0.98rem; font-weight: 600; color: var(--fg); letter-spacing: 0; text-transform: none; }
+  .panel.page .css h3 { margin-bottom: 0.3rem; }
+  .panel.page .css textarea { min-height: 8rem; }
   /* On a card the chips and choices need a touch more colour to stand out from it. */
   .panel.page .font:not(.active), :global(html.mobile) .panel.page .font:not(.active),
   .panel.page .align:not(.active), .panel.page .layout:not(.active), .panel.page .palette:not(.active) {
@@ -651,8 +836,16 @@
   }
   .panel.page .fs { margin: 0 0 0.6rem; padding: 0.7rem 0.85rem; border: none; border-radius: 12px; font-size: 0.95rem; background: color-mix(in srgb, var(--fg) 7%, transparent); }
   .panel.page .fs:last-child { margin-bottom: 0; }
-  /* A phone has little width to spare: the cards reach closer to the edges than the rest of the page. */
-  :global(html.mobile) .panel.page { margin: 0 -1.25rem; }
+  /* Six palettes in one row when there is room for them. */
+  @media (min-width: 761px) { .panel.page .palettes { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+  /* Narrow windows and phones: the tabs become a row along the top that scrolls sideways. */
+  :global(html.mobile) .panel.page { grid-template-columns: minmax(0, 1fr); gap: 0.8rem; margin: 0 -1.25rem; }
+  :global(html.mobile) .panel.page .tabs { gap: 0.4rem; padding: 0.4rem 1rem; }
+  :global(html.mobile) .panel.page .rail { margin: 0 1rem; }
+  :global(html.mobile) .panel.page .tabs button { padding: 0.6rem 1rem; border-radius: 999px; white-space: nowrap; font-size: 0.98rem; }
+  :global(html.mobile) .panel.page .heading { padding: 0 1.25rem; }
+  :global(html.mobile) .panel.page .heading h2 { font-size: 1.4rem; }
 
   /* Sliders: a thin rounded track with a round handle, the same over a book and on the page. */
   .panel input[type='range'] { appearance: none; -webkit-appearance: none; height: 28px; margin: 0; background: transparent; cursor: pointer; }

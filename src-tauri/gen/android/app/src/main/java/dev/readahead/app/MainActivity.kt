@@ -3,9 +3,18 @@ package dev.readahead.app
 import android.app.Activity
 import android.content.ClipData
 import android.content.Intent
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
+import android.graphics.BitmapFactory
+import android.graphics.drawable.Icon
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
+import android.util.Base64
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice
 import android.view.KeyEvent
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
@@ -14,10 +23,13 @@ import androidx.activity.enableEdgeToEdge
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.content.FileProvider
 import java.io.File
+import java.util.Locale
 import org.json.JSONArray
+import org.json.JSONObject
 
 class MainActivity : TauriActivity() {
   private var page: WebView? = null
+  private val speech by lazy { Speech(this) }
 
   /** The reader wants the volume buttons for turning pages (set by the page, see `Keys`). */
   @Volatile var volumeTurnsPages = false
@@ -26,12 +38,16 @@ class MainActivity : TauriActivity() {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
     // Not when Android rebuilds the activity or reopens it from the recent apps: that book was opened already.
-    if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) Opened.take(intent)
+    if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
+      Opened.take(intent)
+      Asks.take(intent)
+    }
   }
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     if (Opened.take(intent)) page?.evaluateJavascript("window.dispatchEvent(new Event('readahead-open'))", null)
+    if (Asks.take(intent)) page?.evaluateJavascript("window.dispatchEvent(new Event('readahead-asks'))", null)
   }
 
   override fun onWebViewCreate(webView: WebView) {
@@ -42,6 +58,19 @@ class MainActivity : TauriActivity() {
     webView.addJavascriptInterface(Reminders(this), "ReadaheadReminder")
     webView.addJavascriptInterface(Keys(this), "ReadaheadKeys")
     webView.addJavascriptInterface(Screen(this), "ReadaheadScreen")
+    webView.addJavascriptInterface(speech, "ReadaheadSpeech")
+    webView.addJavascriptInterface(Shortcuts(this), "ReadaheadShortcuts")
+    webView.addJavascriptInterface(ContinueWidget.Bridge(applicationContext), "ReadaheadWidget")
+  }
+
+  /** Run a line of script in the page (from any thread). */
+  fun tell(script: String) {
+    runOnUiThread { page?.evaluateJavascript(script, null) }
+  }
+
+  override fun onDestroy() {
+    speech.shutdown()
+    super.onDestroy()
   }
 
   /** Volume down is the next page, volume up the one before. Both halves of the press are taken, so no volume bar. */
@@ -74,6 +103,87 @@ class Keys(private val activity: MainActivity) {
   }
 }
 
+/**
+ * Reading aloud with Android's text to speech (the page's speech.ts): the voices there are, and a paragraph's sentences
+ * said one after another. Each sentence's start and end go back to the page as a "readahead-speech" event, so it can
+ * mark the sentence and fetch the next paragraph.
+ */
+class Speech(private val activity: MainActivity) : TextToSpeech.OnInitListener {
+  private val tts = TextToSpeech(activity.applicationContext, this)
+  @Volatile private var ready = false
+
+  override fun onInit(status: Int) {
+    ready = status == TextToSpeech.SUCCESS
+    if (!ready) return
+    tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+      override fun onStart(id: String) = send("start", id)
+      override fun onDone(id: String) = send("done", id)
+      @Deprecated("Deprecated in Java")
+      override fun onError(id: String) = send("error", id, "The voice could not say it")
+      override fun onError(id: String, code: Int) = send("error", id, "The voice could not say it ($code)")
+    })
+  }
+
+  private fun send(type: String, id: String, message: String? = null) {
+    val detail = JSONObject().put("type", type).put("id", id)
+    if (message != null) detail.put("message", message)
+    activity.tell("window.dispatchEvent(new CustomEvent('readahead-speech', { detail: $detail }))")
+  }
+
+  /** The voices, as a JSON list; "null" while the engine is still starting. */
+  @JavascriptInterface
+  fun voices(): String {
+    if (!ready) return "null"
+    val default = tts.defaultVoice?.name
+    val list = JSONArray()
+    for (v in tts.voices.orEmpty().sortedWith(compareBy<Voice>({ it.locale.toLanguageTag() }, { -it.quality }, { it.name }))) {
+      if (v.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) == true) continue
+      list.put(
+        JSONObject()
+          .put("id", v.name)
+          .put("name", nameOf(v))
+          .put("lang", v.locale.toLanguageTag())
+          .put("isDefault", v.name == default)
+          .put("online", v.isNetworkConnectionRequired)
+          .put("natural", v.quality >= Voice.QUALITY_VERY_HIGH),
+      )
+    }
+    return list.toString()
+  }
+
+  /** Google's voice names ("ru-ru-x-ruf-network") as something to read: the language and the voice's letters. */
+  private fun nameOf(v: Voice): String {
+    val code = Regex("-x-([a-z]+)").find(v.name)?.groupValues?.get(1)?.uppercase()
+    val language = v.locale.getDisplayName(Locale.getDefault())
+    return if (code != null) "$language $code" else v.name
+  }
+
+  /** Say the sentences in `json` ([{id, text}]) in place of what is being said. */
+  @JavascriptInterface
+  fun speak(json: String, rate: Float, pitch: Float, voice: String, lang: String) {
+    if (!ready) return send("error", "", "The voice is not ready yet")
+    val chosen = tts.voices.orEmpty().firstOrNull { it.name == voice }
+    if (chosen != null) tts.voice = chosen
+    else if (lang.isNotEmpty()) tts.language = Locale.forLanguageTag(lang)
+    tts.setSpeechRate(rate)
+    tts.setPitch(pitch)
+    val lines = JSONArray(json)
+    for (i in 0 until lines.length()) {
+      val line = lines.getJSONObject(i)
+      tts.speak(line.getString("text"), if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, line.getString("id"))
+    }
+  }
+
+  @JavascriptInterface
+  fun stop() {
+    if (ready) tts.stop()
+  }
+
+  fun shutdown() {
+    tts.shutdown()
+  }
+}
+
 /** Keeps the screen from turning off while a book is read (the page decides when, see keepAwake.ts). */
 class Screen(private val activity: Activity) {
   @JavascriptInterface
@@ -83,6 +193,85 @@ class Screen(private val activity: Activity) {
       else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
   }
+
+  /** This window's brightness, 0..1, while a book is open; below 0 gives it back to the system. */
+  @JavascriptInterface
+  fun brightness(level: Float) {
+    activity.runOnUiThread {
+      val attrs = activity.window.attributes
+      attrs.screenBrightness = if (level < 0f) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE else level.coerceIn(0.01f, 1f)
+      activity.window.attributes = attrs
+    }
+  }
+}
+
+/** What the app icon's shortcuts asked for ("book:<id>" or "add"), until the page takes it (jumpList.ts). */
+object Asks {
+  const val OPEN_BOOK = "dev.readahead.app.OPEN_BOOK"
+  const val ADD_BOOKS = "dev.readahead.app.ADD_BOOKS"
+  private val waiting = mutableListOf<String>()
+
+  @Synchronized
+  fun take(intent: Intent?): Boolean {
+    val ask = when (intent?.action) {
+      OPEN_BOOK -> intent.getStringExtra("book")?.let { "book:$it" }
+      ADD_BOOKS -> "add"
+      else -> null
+    } ?: return false
+    waiting.add(ask)
+    return true
+  }
+
+  @Synchronized
+  fun drain(): List<String> = waiting.toList().also { waiting.clear() }
+}
+
+/**
+ * Holding the app's icon on the home screen: the books read last, with their covers, and "Open a book". The page sends
+ * the list whenever it changes (jumpList.ts); a shortcut opens the app with an action that `Asks` takes.
+ */
+class Shortcuts(private val activity: Activity) {
+  @JavascriptInterface
+  fun set(json: String) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+    val manager = activity.getSystemService(ShortcutManager::class.java) ?: return
+    val data = JSONObject(json)
+    val icon = { base64: String? ->
+      base64?.let { Base64.decode(it, Base64.DEFAULT) }
+        ?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+        ?.let { Icon.createWithAdaptiveBitmap(it) }
+    }
+    val open = { action: String -> Intent(activity, MainActivity::class.java).setAction(action) }
+    val list = mutableListOf<ShortcutInfo>()
+    val books = data.optJSONArray("books") ?: JSONArray()
+    val room = (manager.maxShortcutCountPerActivity - 1).coerceAtLeast(0)
+    for (i in 0 until minOf(books.length(), room)) {
+      val book = books.getJSONObject(i)
+      val title = book.getString("title").ifBlank { "Book" }
+      list += ShortcutInfo.Builder(activity, "book-" + book.getString("id"))
+        .setShortLabel(if (title.length > 24) title.take(23) + "…" else title)
+        .setLongLabel(if (title.length > 40) title.take(39) + "…" else title)
+        .setIcon(icon(book.optString("icon").ifEmpty { null }) ?: Icon.createWithResource(activity, R.mipmap.ic_launcher))
+        .setIntent(open(Asks.OPEN_BOOK).putExtra("book", book.getString("id")))
+        .setRank(i + 1)
+        .build()
+    }
+    list += ShortcutInfo.Builder(activity, "add")
+      .setShortLabel("Open a book")
+      .setLongLabel("Open a book…")
+      .setIcon(icon(data.optString("add").ifEmpty { null }) ?: Icon.createWithResource(activity, R.mipmap.ic_launcher))
+      .setIntent(open(Asks.ADD_BOOKS))
+      .setRank(0)
+      .build()
+    try {
+      manager.setDynamicShortcuts(list)
+    } catch (e: Exception) {
+      // Android limits how often an app in the background may change them; the next change tries again.
+    }
+  }
+
+  @JavascriptInterface
+  fun asks(): String = JSONArray(Asks.drain()).toString()
 }
 
 /** Books other apps asked this one to open, until the page takes them. */

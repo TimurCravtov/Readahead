@@ -10,7 +10,9 @@
  * exactly, as browsers do.
  */
 
-const WHEEL_STEP = 30 // wheel delta per step (a mouse notch is 100, so about 3 steps)
+const WHEEL_STEP = 100 // wheel delta per step: a mouse notch is 100, so one step (a page grows by about a twentieth)
+const PINCH_STEP_WHEEL = 30 // wheel delta per step of a trackpad pinch
+const PINCH_MOST = 50 // a trackpad pinch moves the wheel by less than this at a time; a mouse notch by more
 const PINCH_STEP = 1.12 // finger spread ratio per step
 
 export interface ZoomPoint {
@@ -58,10 +60,11 @@ export function attachZoom(
     w.preventDefault() // otherwise the webview zooms the whole page
     at = toWindow(w.clientX, w.clientY)
     const px = w.deltaMode === 1 ? w.deltaY * 33 : w.deltaMode === 2 ? w.deltaY * 400 : w.deltaY
-    // A trackpad pinch comes as Ctrl + wheel in fractions (a wheel notch is whole): browsers turn the fingers' spread s
-    // into deltaY = -100·ln(s).
-    const pinch = w.deltaMode === 0 && !Number.isInteger(w.deltaY) ? Math.exp(-w.deltaY / 100) : undefined
-    push(-px / WHEEL_STEP, pinch) // wheel up zooms in
+    // A trackpad pinch comes as Ctrl + wheel in small fractions: browsers turn the fingers' spread s into
+    // deltaY = -100·ln(s), and the page follows the fingers. A mouse notch is whole steps, and may come in fractions too
+    // (with the screen scaled): those go by how far the wheel went, or one turn of it would zoom a page to the full.
+    const pinch = w.deltaMode === 0 && !Number.isInteger(w.deltaY) && Math.abs(w.deltaY) < PINCH_MOST
+    push(-px / (pinch ? PINCH_STEP_WHEEL : WHEEL_STEP), pinch ? Math.exp(-w.deltaY / 100) : undefined) // wheel up zooms in
   }
 
   let last = 0 // finger distance at the last move; 0 when not pinching
