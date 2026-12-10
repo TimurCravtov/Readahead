@@ -394,6 +394,16 @@
   // Ctrl+A picks every book shown, Esc lets them all go. Not while typing, nor over a dialog or a menu.
   function selectionKeys(e: KeyboardEvent) {
     if (page !== 'library' || dialog || bookMenu.id) return
+    // Ctrl+F: to the library's search, its text picked so typing replaces it.
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f') {
+      const find = document.querySelector<HTMLInputElement>('input[type="search"][aria-label="Search title, author or tag"]')
+      if (find && !document.querySelector('[aria-modal="true"]')) {
+        e.preventDefault()
+        find.focus()
+        find.select()
+      }
+      return
+    }
     const typing = (e.target as HTMLElement | null)?.closest?.('input, textarea, [contenteditable="true"]')
     if (typing || document.querySelector('[aria-modal="true"]')) return
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
