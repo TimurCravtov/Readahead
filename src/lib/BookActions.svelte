@@ -1,5 +1,6 @@
 <script lang="ts">
   import { canShare, type Book } from './library'
+  import { pick } from './selection.svelte'
   import Icon, { type IconName } from './Icon.svelte'
   import { ago } from './sync.svelte'
   import { menuAction as act } from './bookMenu.svelte'
@@ -50,6 +51,9 @@
   </button>
   <button role="menuitem" onclick={act(() => onTags(book))}>
     <Icon name="tag" size={14} /> Tags…
+  </button>
+  <button role="menuitem" onclick={act(() => pick(book.id, [], false))}>
+    <Icon name="check" size={14} /> Select
   </button>
   {#if canShare}
     <button role="menuitem" onclick={act(() => onShare(book))}>

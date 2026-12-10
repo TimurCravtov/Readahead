@@ -41,7 +41,9 @@
   import PullToSync from './PullToSync.svelte'
   import { sync, autoSync, syncNow, loadSyncStatus } from './sync.svelte'
   import { settings, updateSettings } from './settings.svelte'
-  import { pins } from './pins.svelte'
+  import { pins, isPinned, togglePin } from './pins.svelte'
+  import { selection, clearSelection, isSelected } from './selection.svelte'
+  import SelectionBar from './SelectionBar.svelte'
   import FolderBar from './FolderBar.svelte'
   import TagFilter from './TagFilter.svelte'
   import FolderNameDialog from './FolderNameDialog.svelte'
@@ -88,6 +90,7 @@
     | { kind: 'group'; books: string[]; parent: string | null; name: string }
     /** `everywhere` unset: the choice is the reader's (when the book is synced). */
     | { kind: 'remove'; book: Book; everywhere?: boolean }
+    | { kind: 'moveMany' | 'tagMany' | 'removeMany'; books: Book[] }
     | null
   >(null)
   let loaded = $state(false)
@@ -340,6 +343,68 @@
     if (picked?.length) await importPaths(picked)
   }
 
+  // Picked books (selection.svelte.ts): only those still shown count; another folder, a search or a page lets go.
+  const picked = $derived(shown.filter((b) => isSelected(b.id)))
+  $effect(() => {
+    const keep = page === 'library' ? selection.ids.filter((id) => shown.some((b) => b.id === id)) : []
+    if (keep.length !== untrack(() => selection.ids.length)) {
+      selection.ids = keep
+      if (!keep.length) selection.anchor = null
+    }
+  })
+
+  function pinPicked() {
+    const all = picked.every((b) => isPinned(b.id))
+    for (const b of picked) if (isPinned(b.id) === all) togglePin(b.id)
+  }
+
+  async function syncPicked() {
+    const on = !picked.every((b) => b.syncEnabled)
+    const books = picked.filter((b) => b.syncEnabled !== on)
+    for (const b of books) await setBookSync(b.id, on)
+    await refresh()
+    const n = books.length === 1 ? '1 book' : `${books.length} books`
+    say(on ? `${n} will sync` : `${n} stay on this device only`)
+    if (on) syncNow()
+  }
+
+  /** Tags for many books: those all of them have can be taken off, and any can be added to all. */
+  function tagMany(books: Book[], common: string[], tags: string[]) {
+    const dropped = common.filter((t) => !hasTag(tags, t))
+    return Promise.all(
+      books.map((b) => {
+        const kept = b.tags.filter((t) => !hasTag(dropped, t))
+        return setBookTags(b.id, [...kept, ...tags.filter((t) => !hasTag(kept, t))])
+      }),
+    )
+  }
+
+  async function removeMany(books: Book[], everywhere: boolean) {
+    dialog = null
+    const synced = syncOn && books.some((b) => b.syncEnabled)
+    for (const b of books) await removeBook(b.id, everywhere)
+    clearSelection()
+    await refresh()
+    if (synced && !everywhere) loadSyncStatus()
+    const n = books.length === 1 ? '1 book' : `${books.length} books`
+    say(everywhere ? `Deleted ${n} everywhere` : `Removed ${n}`)
+    if (everywhere && syncOn) syncNow()
+  }
+
+  // Ctrl+A picks every book shown, Esc lets them all go. Not while typing, nor over a dialog or a menu.
+  function selectionKeys(e: KeyboardEvent) {
+    if (page !== 'library' || dialog || bookMenu.id) return
+    const typing = (e.target as HTMLElement | null)?.closest?.('input, textarea, [contenteditable="true"]')
+    if (typing || document.querySelector('[aria-modal="true"]')) return
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+      e.preventDefault()
+      selection.ids = shown.map((b) => b.id)
+    } else if (e.key === 'Escape' && selection.ids.length) {
+      e.preventDefault()
+      clearSelection()
+    }
+  }
+
   /** Whether a sync service is set up: books then have a sync status and sync actions. */
   const syncOn = $derived(!!sync.status?.provider)
 
@@ -456,7 +521,7 @@
   {/snippet}
 </TitleBar>
 
-<svelte:window onkeydown={onEscape} />
+<svelte:window onkeydown={(e) => (onEscape(e), selectionKeys(e))} />
 
 <div class="home">
   {#if isMobile && page === 'library'}<PullToSync {say} />{/if}
@@ -541,6 +606,24 @@
 </div>
 
 {#if page === 'library'}<BookDrag onFolder={dropOnFolder} onBook={dropOnBook} onRemove={dropOnBin} />{/if}
+
+
+{#if page === 'library' && picked.length}
+  <SelectionBar
+    count={picked.length}
+    total={shown.length}
+    allPinned={picked.every((b) => isPinned(b.id))}
+    allSynced={picked.every((b) => b.syncEnabled)}
+    {syncOn}
+    onPin={pinPicked}
+    onMove={() => (dialog = { kind: 'moveMany', books: picked })}
+    onTags={() => (dialog = { kind: 'tagMany', books: picked })}
+    onSync={syncPicked}
+    onRemove={() => (dialog = { kind: 'removeMany', books: picked })}
+    onAll={() => (selection.ids = shown.map((b) => b.id))}
+    onClear={clearSelection}
+  />
+{/if}
 
 {#if bookMenu.id === 'add'}
   <Menu>
@@ -635,6 +718,49 @@
     onSave={(tags) => organise(setBookTags(book.id, tags))}
     onCancel={() => (dialog = null)}
   />
+{:else if dialog?.kind === 'moveMany'}
+  {@const books = dialog.books}
+  {@const first = books[0]?.folderId ?? null}
+  <MoveDialog
+    title="Move {books.length === 1 ? `“${books[0]!.title}”` : `${books.length} books`} to"
+    {folders}
+    current={books.every((b) => b.folderId === first) ? first : undefined}
+    onPick={(to) => organise(Promise.all(books.map((b) => setBookFolder(b.id, to))))}
+    onCancel={() => (dialog = null)}
+  />
+{:else if dialog?.kind === 'tagMany'}
+  {@const books = dialog.books}
+  {@const common = books[0]?.tags.filter((t) => books.every((b) => hasTag(b.tags, t))) ?? []}
+  <TagsDialog
+    title="Tags for {books.length === 1 ? `“${books[0]!.title}”` : `${books.length} books`}"
+    tags={common}
+    known={tagsOf(books)}
+    onSave={(tags) => organise(tagMany(books, common, tags))}
+    onCancel={() => (dialog = null)}
+  />
+{:else if dialog?.kind === 'removeMany'}
+  {@const d = dialog}
+  {@const n = d.books.length === 1 ? `“${d.books[0]!.title}”` : `${d.books.length} books`}
+  {@const synced = syncOn && d.books.some((b) => b.syncEnabled)}
+  {#if synced}
+    <ConfirmDialog
+      title="Remove {n}"
+      message="Some of these are synced. Delete them everywhere: they are removed from all your devices and from sync, along with their reading progress, highlights and bookmarks. Or remove them from this device only: synced ones stay in sync and on your other devices."
+      confirmLabel="Remove everywhere"
+      altLabel="Remove from device"
+      onConfirm={() => removeMany(d.books, true)}
+      onAlt={() => removeMany(d.books, false)}
+      onCancel={() => (dialog = null)}
+    />
+  {:else}
+    <ConfirmDialog
+      title="Remove {n}"
+      message="Remove {n} from your library? Their reading progress will be lost."
+      confirmLabel="Remove"
+      onConfirm={() => removeMany(d.books, false)}
+      onCancel={() => (dialog = null)}
+    />
+  {/if}
 {:else if dialog?.kind === 'remove'}
   {@const d = dialog}
   {@const synced = syncOn && d.book.syncEnabled}

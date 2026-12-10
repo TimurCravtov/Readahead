@@ -5,6 +5,7 @@
   import { bookMenu, openMenuAtPointer, toggleMenuAtButton } from './bookMenu.svelte'
   import BookActions from './BookActions.svelte'
   import { isPinned } from './pins.svelte'
+  import { isSelected, selection } from './selection.svelte'
 
   let {
     book,
@@ -17,6 +18,7 @@
     onMove,
     onTags,
     onShare,
+    onPick,
   }: {
     book: Book
     layout?: 'grid' | 'list'
@@ -31,7 +33,20 @@
     onMove: (b: Book) => void
     onTags: (b: Book) => void
     onShare: (b: Book) => void
+    /** Picked for acting on with others; `range` with Shift. */
+    onPick: (b: Book, range: boolean) => void
   } = $props()
+
+  const picked = $derived(isSelected(book.id))
+  const picking = $derived(selection.ids.length > 0)
+
+  // With Ctrl (⌘) or Shift, or while some are picked, a click picks the book instead of opening its page.
+  function click(e: MouseEvent) {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || picking) onPick(book, e.shiftKey)
+    else onView(book)
+  }
+  // Shift + click would select the text between the two books.
+  const noTextPick = (e: MouseEvent) => e.shiftKey && e.preventDefault()
 
   const cover = $derived(coverUrl(book))
   const pinned = $derived(isPinned(book.id))
@@ -56,8 +71,8 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<article class="card {layout}" data-book={book.id} oncontextmenu={(e) => openMenuAtPointer(book.id, e)}>
-  <button class="cover" onclick={() => onView(book)} title="About {book.title}">
+<article class="card {layout}" class:picked class:picking data-book={book.id} oncontextmenu={(e) => openMenuAtPointer(book.id, e)}>
+  <button class="cover" onclick={click} onmousedown={noTextPick} title={picking ? undefined : `About ${book.title}`} aria-pressed={picking ? picked : undefined}>
     {#if cover}
       <img src={cover} alt="" loading="lazy" class:page={book.format === 'pdf'} />
     {:else}
@@ -65,13 +80,17 @@
         <span>{book.title}</span>
       </div>
     {/if}
-    {#if syncOn}
-      <span class="badge" class:off={!book.syncEnabled} title={sync.long} aria-label={sync.long}>
-        <Icon name={sync.icon} size={layout === 'grid' ? 14 : 11} />
+    {#if syncOn || pinned}
+      <span class="chips">
+        {#if syncOn}
+          <span class="badge" class:off={!book.syncEnabled} title={sync.long} aria-label={sync.long}>
+            <Icon name={sync.icon} size={layout === 'grid' ? 14 : 11} />
+          </span>
+        {/if}
+        {#if pinned}
+          <span class="pin" title="Pinned" aria-label="Pinned"><Icon name="pin" size={layout === 'grid' ? 13 : 10} filled /></span>
+        {/if}
       </span>
-    {/if}
-    {#if pinned}
-      <span class="pin" title="Pinned" aria-label="Pinned"><Icon name="pin" size={layout === 'grid' ? 13 : 10} filled /></span>
     {/if}
     {#if book.progress > 0}
       <div class="bar"><div style="width: {Math.max(2, pct)}%"></div></div>
@@ -79,7 +98,7 @@
   </button>
 
   <div class="meta">
-    <button class="title" onclick={() => onView(book)}>{book.title}</button>
+    <button class="title" onclick={click} onmousedown={noTextPick}>{book.title}</button>
     <div class="author">{book.author || 'Unknown author'}</div>
     {#if book.tags.length}
       <div class="tags" title={book.tags.join(', ')}>
@@ -105,6 +124,9 @@
       </div>
     </div>
   </div>
+  <button class="tick" onclick={() => onPick(book, false)} aria-label={picked ? `Unselect ${book.title}` : `Select ${book.title}`} aria-pressed={picked}>
+    <Icon name="check" size={layout === 'grid' ? 14 : 11} />
+  </button>
 </article>
 
 {#if open}
@@ -176,20 +198,42 @@
     color: var(--muted); background: color-mix(in srgb, var(--fg) 7%, transparent);
   }
 
-  /* Sync status chip on the cover. */
+  /* The sync status and the pin, side by side in the cover's top left corner; the top right one is for picking. */
+  .chips { position: absolute; top: 6px; left: 6px; display: flex; gap: 4px; }
+  .list .chips { top: 3px; left: 3px; flex-direction: column; gap: 2px; }
   .badge {
-    position: absolute; top: 6px; left: 6px; display: grid; place-items: center;
+    display: grid; place-items: center;
     width: 24px; height: 24px; border-radius: 50%;
     background: rgb(0 0 0 / 0.55); color: #fff; backdrop-filter: blur(4px);
   }
-  .list .badge { top: 3px; left: 3px; width: 18px; height: 18px; }
+  .list .badge { width: 18px; height: 18px; }
   .badge.off { background: rgb(0 0 0 / 0.4); color: rgb(255 255 255 / 0.75); }
-  /* Pinned books are first in the library; the pin sits on the opposite corner from the sync chip. */
   .pin {
-    position: absolute; top: 6px; right: 6px; display: grid; place-items: center;
+    display: grid; place-items: center;
     width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff;
   }
-  .list .pin { top: 3px; right: 3px; width: 18px; height: 18px; }
+  .list .pin { width: 18px; height: 18px; }
+
+  /* Picking: a round tick on the cover's top right corner, shown on hover and while any book is picked;
+     filled for the picked ones, whose cover gets a ring and sinks back a little. */
+  .tick {
+    position: absolute; top: 6px; right: 6px; z-index: 1; display: grid; place-items: center;
+    width: 24px; height: 24px; padding: 0; border-radius: 50%;
+    border: 2px solid #fff; background: rgb(0 0 0 / 0.35); color: transparent;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+    opacity: 0; scale: 0.8; transition: opacity 140ms ease, scale 160ms ease, background 140ms ease, color 140ms ease;
+  }
+  /* In a list, on the small cover's right edge, halfway down. */
+  .list .tick { top: 50%; right: auto; left: calc(0.6rem + 52px - 9px); translate: 0 -50%; width: 18px; height: 18px; border-width: 1.5px; }
+  @media (hover: hover) { .card:hover .tick { opacity: 1; scale: 1; } }
+  .card.picking .tick { opacity: 1; scale: 1; }
+  .tick:hover { background: rgb(0 0 0 / 0.55); color: rgb(255 255 255 / 0.7); }
+  .card.picked .tick { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .cover { outline: 3px solid transparent; outline-offset: 2px; transition: transform 160ms ease, box-shadow 160ms ease, outline-color 140ms ease, scale 160ms ease; }
+  .card.picked .cover { outline-color: var(--accent); scale: 0.94; }
+  .list .cover { outline-width: 2px; }
+  .card.list.picked { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  .card.picking .cover:hover { transform: none; }
   .syncstate { display: inline-flex; align-items: center; gap: 0.25rem; }
   .syncstate.off { opacity: 0.8; }
 </style>

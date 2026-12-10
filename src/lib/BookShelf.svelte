@@ -7,6 +7,7 @@
   import Icon from './Icon.svelte'
   import type { Book } from './library'
   import type { Layout } from './libraryView'
+  import { pick } from './selection.svelte'
 
   let {
     books,
@@ -67,7 +68,10 @@
   <div class="books {layout}">
     {#each books as book (book.id)}
       <div class="slot" animate:move in:appear out:appear>
-        <BookCard {book} {layout} {syncOn} {onOpen} {onView} {onRemove} {onSync} {onMove} {onTags} {onShare} />
+        <BookCard
+          {book} {layout} {syncOn} {onOpen} {onView} {onRemove} {onSync} {onMove} {onTags} {onShare}
+          onPick={(b, range) => pick(b.id, books.map((x) => x.id), range)}
+        />
       </div>
     {/each}
     {#if canAdd}

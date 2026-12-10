@@ -11,6 +11,8 @@ each with a list.
 
 ### New
 
+- Pick several books to pin, move, tag, sync or remove them together: Ctrl or Shift + click, the tick on a cover,
+  or Select in a book's menu on a phone.
 - On Windows, right-click Readahead on the taskbar for the books you read last, with their covers, and to open a new one.
 - PDFs can scroll like in a browser, with all pages in one column, or show one page at a time, centred, instead of two
   side by side (Settings, Theme, PDF).
