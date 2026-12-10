@@ -703,6 +703,10 @@
     if (hovering || scrub !== null || settingsOpen) return
     hideTimer = setTimeout(() => (controlsVisible = false), hoverShown ? HOVER_HIDE_MS : HIDE_AFTER_MS)
   }
+  // Opening the contents or the notes takes the bottom bar away; the title bar stays for them.
+  $effect(() => {
+    if (tocOpen || drawer) untrack(hideControls)
+  })
   function showControls() {
     controlsVisible = true
     hoverShown = false
@@ -1057,6 +1061,7 @@
 
   /** Pointer position in window coordinates, whether it came from the page or its iframe. */
   function onPoint(x: number, y: number) {
+    if (tocOpen || drawer) return // a side panel is open: the bottom bar would cover its foot, and the title bar is up
     const r = stage.getBoundingClientRect()
     if (x < r.left || x > r.right) return
     if (y > r.bottom - EDGE_BOTTOM || y < r.top + EDGE_TOP) {
