@@ -33,7 +33,7 @@
     onRead: (b: Book, at?: string) => void
     onTags: (b: Book) => void
     onMove: (b: Book) => void
-    onRemove: (b: Book, everywhere: boolean) => void
+    onRemove: (b: Book, everywhere?: boolean) => void
     onSync: (b: Book, enabled: boolean) => void
     onShare: (b: Book) => void
     /** There is another tag in the library to merge with. */

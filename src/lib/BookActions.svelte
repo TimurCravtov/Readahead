@@ -20,7 +20,8 @@
     book: Book
     syncOn?: boolean
     onOpen: (b: Book) => void
-    onRemove: (b: Book, everywhere: boolean) => void
+    /** Without `everywhere`, the dialog asks. */
+    onRemove: (b: Book, everywhere?: boolean) => void
     onSync: (b: Book, enabled: boolean) => void
     onMove: (b: Book) => void
     onTags: (b: Book) => void
@@ -57,41 +58,24 @@
   {/if}
 
   {#if syncOn}
-    <hr />
-    <div class="state" class:off={!book.syncEnabled}><Icon name={sync.icon} size={14} /> {sync.long}</div>
-    {#if book.syncEnabled}
-      <button role="menuitem" onclick={act(() => onSync(book, false))}>
-        <Icon name="cloudOff" size={14} /> Stop syncing this book
-      </button>
-    {:else}
-      <button role="menuitem" onclick={act(() => onSync(book, true))}>
-        <Icon name="cloud" size={14} /> Sync this book
-      </button>
-    {/if}
-    <hr />
-    {#if book.syncEnabled}
-      <button role="menuitem" onclick={act(() => onRemove(book, false))}>
-        <Icon name="trash" size={14} /> Remove from this device only
-      </button>
-      <button role="menuitem" class="danger" onclick={act(() => onRemove(book, true))}>
-        <Icon name="trash" size={14} /> Delete everywhere
-      </button>
-    {:else}
-      <button role="menuitem" class="danger" onclick={act(() => onRemove(book, false))}>
-        <Icon name="trash" size={14} /> Remove from library
-      </button>
-    {/if}
-  {:else}
-    <hr />
-    <button role="menuitem" class="danger" onclick={act(() => onRemove(book, false))}>
-      <Icon name="trash" size={14} /> Remove from library
+    <!-- The toggle, with where the book stands under it. -->
+    <button role="menuitem" class="two" onclick={act(() => onSync(book, !book.syncEnabled))}>
+      <Icon name={book.syncEnabled ? 'cloudOff' : 'cloud'} size={14} />
+      <span class="lines">
+        <span>{book.syncEnabled ? 'Stop syncing this book' : 'Sync this book'}</span>
+        <small>{sync.long}</small>
+      </span>
     </button>
   {/if}
+  <hr />
+  <!-- Asks where from: this device only, or everywhere when the book is synced. -->
+  <button role="menuitem" class="danger" onclick={act(() => onRemove(book))}>
+    <Icon name="trash" size={14} /> Remove…
+  </button>
 </Menu>
 
 <style>
-  /* Where the book stands with sync, among the items. */
-  .state { display: flex; align-items: center; gap: 0.65rem; padding: 0.35rem 0.65rem; font-size: 0.78rem; color: var(--muted); }
-  :global(html.mobile) .state { gap: 0.8rem; font-size: 0.88rem; }
-  .state:not(.off) { color: #3a9a5b; }
+  .lines { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
+  .lines small { font-size: 0.75rem; color: var(--muted); }
+  :global(html.mobile) .lines small { font-size: 0.85rem; }
 </style>

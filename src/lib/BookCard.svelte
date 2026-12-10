@@ -26,7 +26,7 @@
     onOpen: (b: Book) => void
     /** The book's page, from its cover or title. */
     onView: (b: Book) => void
-    onRemove: (b: Book, everywhere: boolean) => void
+    onRemove: (b: Book, everywhere?: boolean) => void
     onSync: (b: Book, enabled: boolean) => void
     onMove: (b: Book) => void
     onTags: (b: Book) => void
