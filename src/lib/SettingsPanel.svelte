@@ -293,7 +293,6 @@
             aria-pressed={settings.font === f.id}
           >
             {f.label}
-            {#if settings.font === f.id}<Icon name="check" size={14} />{/if}
           </button>
         {/each}
       </div>
