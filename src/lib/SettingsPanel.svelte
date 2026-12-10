@@ -105,6 +105,16 @@
     single: 'layoutSingle',
     double: 'layoutDouble',
   }
+
+  /** A choice clicked gives a small bounce; marking it here, not by its being chosen, keeps the others still. */
+  function markPicked(e: MouseEvent) {
+    const b = (e.target as Element).closest<HTMLElement>('.palette, .align, .layout, .theme')
+    if (!b) return
+    b.classList.remove('picked')
+    void b.offsetWidth // start the bounce again on a second click
+    b.classList.add('picked')
+    b.addEventListener('animationend', () => b.classList.remove('picked'), { once: true })
+  }
 </script>
 
 <!-- A slider whose null value means "Book" (leave the book's own spacing alone). -->
@@ -133,7 +143,8 @@
   </div>
 {/snippet}
 
-<div class="panel" class:page={placement === 'page'} role={placement === 'page' ? 'region' : 'dialog'} aria-label="Appearance">
+<!-- svelte-ignore a11y_click_events_have_key_events (only marks the button clicked, for its bounce) -->
+<div class="panel" class:page={placement === 'page'} role={placement === 'page' ? 'region' : 'dialog'} aria-label="Appearance" onclick={markPicked}>
   <div class="tabs" role="tablist">
     {#each tabs as t}
       <button role="tab" aria-selected={active === t.id} class:active={active === t.id} onclick={() => (tab = t.id)}>{t.label}</button>
@@ -560,7 +571,8 @@
     transition: border-color 200ms ease, background-color 200ms ease, color 200ms ease, outline-color 200ms ease,
       outline-offset 200ms ease, transform 120ms ease;
   }
-  .palette.active, .align.active, .layout.active, .theme.active .swatch { animation: pick 260ms ease-out; }
+  /* Only the one just clicked: a tab or the panel opening shows the choices as they are. */
+  .palette:global(.picked), .align:global(.picked), .layout:global(.picked), .theme:global(.picked) .swatch { animation: pick 260ms ease-out; }
   @keyframes pick { 0% { transform: scale(0.94); } 60% { transform: scale(1.03); } 100% { transform: none; } }
   .palette:active, .align:active, .layout:active, .theme:active .swatch { transform: scale(0.96); }
 
