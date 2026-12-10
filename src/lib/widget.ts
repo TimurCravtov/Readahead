@@ -1,9 +1,12 @@
-// Android's Continue reading widget (ContinueWidget.kt): the book read last, its cover and how far you are.
+// Android's widgets (ContinueWidget.kt): Continue reading shows the book read last, its cover and how far you are;
+// A book shows one picked from the whole library, which is sent along without covers (the widget reads their files).
 import { coverUrl, type Book } from './library'
 
 interface AndroidWidget {
   /** {id, title, author, progress, status, cover} with the cover as base64 PNG, or {} for no book. */
   set(json: string): void
+  /** Every book, newest first: [{id, title, author, progress, status, cover as a file path}]. */
+  books(json: string): void
 }
 const bridge = (window as unknown as { ReadaheadWidget?: AndroidWidget }).ReadaheadWidget
 let last = ''
@@ -68,6 +71,24 @@ async function cover(book: Book): Promise<string | null> {
   return blob ? base64(new Uint8Array(await blob.arrayBuffer())) : null
 }
 
+const status = (book: Book) => {
+  const percent = Math.round(book.progress * 100)
+  return book.page && book.totalPages ? `${percent}% · page ${book.page} of ${book.totalPages}` : `${percent}% read`
+}
+
+let lastList = ''
+/** The library for the A book widgets: to pick from, and to keep their progress up to date. Sent when it changed. */
+export function listForWidgets(books: Book[]) {
+  if (!bridge?.books) return
+  const list = [...books]
+    .sort((a, b) => (b.lastReadAt ?? b.addedAt) - (a.lastReadAt ?? a.addedAt))
+    .map((b) => ({ id: b.id, title: b.title, author: b.author, progress: b.progress, status: status(b), cover: b.coverPath ?? '' }))
+  const now = JSON.stringify(list)
+  if (now === lastList) return
+  lastList = now
+  bridge.books(now)
+}
+
 /** Show this book on the widget (none: the "Open a book" state). Only sent when something shown changed. */
 export async function showInWidget(book: Book | undefined) {
   if (!bridge) return
@@ -79,7 +100,5 @@ export async function showInWidget(book: Book | undefined) {
   if (!book) return bridge.set('{}')
   const picture = await cover(book)
   if (now !== last) return // it changed again meanwhile
-  const percent = Math.round(book.progress * 100)
-  const status = book.page && book.totalPages ? `${percent}% · page ${book.page} of ${book.totalPages}` : `${percent}% read`
-  bridge.set(JSON.stringify({ id: book.id, title: book.title, author: book.author, progress: book.progress, status, cover: picture }))
+  bridge.set(JSON.stringify({ id: book.id, title: book.title, author: book.author, progress: book.progress, status: status(book), cover: picture }))
 }

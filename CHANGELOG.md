@@ -12,7 +12,8 @@ each with a list.
 ### New
 
 - A Continue reading widget for the Android home screen: the book you're reading, its cover and how far you are, one
-  tap from your page. It comes in three sizes.
+  tap from your page. A second widget, A book, shows a book you pick. Resize either one: down to one cell, it
+  shows just the cover.
 - Sync can be turned off for a while without signing out (Settings → Sync), and back on with nothing to set up again.
 - Read aloud: the book is read with your device's voices from the page you're on, marking each sentence and turning
   pages, with speed, pitch, voice and a sleep timer. Select text to read from there.

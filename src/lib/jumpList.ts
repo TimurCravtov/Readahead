@@ -4,7 +4,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { coverUrl, listBooks, type Book } from './library'
-import { base64, showInWidget } from './widget'
+import { base64, listForWidgets, showInWidget } from './widget'
 
 interface AndroidShortcuts {
   /** {books: [{id, title, icon}], add} with the icons as base64 PNG. */
@@ -84,6 +84,7 @@ export async function showRecentBooks(books: Book[]) {
     .sort((a, b) => b.lastReadAt! - a.lastReadAt!)
     .slice(0, SHOWN)
   showInWidget(recent[0]).catch(console.warn)
+  listForWidgets(books)
   const dark = matchMedia('(prefers-color-scheme: dark)').matches
   const now = JSON.stringify([dark, recent.map((b) => [b.id, b.title, b.coverPath])])
   if (now === last) return
