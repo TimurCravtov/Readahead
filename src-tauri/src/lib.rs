@@ -108,6 +108,7 @@ pub fn run() {
             sync::sync_use_folder,
             sync::sync_connect_gdrive,
             sync::sync_disconnect,
+            sync::sync_set_paused,
             sync::sync_cancel_sign_in,
             sync::sync_restore_excluded,
             sync::sync_now,

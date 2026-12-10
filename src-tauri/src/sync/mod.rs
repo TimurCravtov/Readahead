@@ -587,6 +587,8 @@ pub struct SyncStatus {
     /// Books deleted from this device only, which syncing therefore skips.
     excluded: i64,
     last_sync: Option<i64>,
+    /// Turned off for now: still set up (signed in, folder kept), but nothing syncs until it is turned on again.
+    paused: bool,
 }
 
 #[tauri::command]
@@ -599,7 +601,15 @@ pub async fn sync_status(lib: State<'_, Library>) -> Result<SyncStatus, String> 
         gdrive_builtin: builtin_client().is_some(),
         excluded: db.query_row("SELECT COUNT(*) FROM excluded", [], |r| r.get(0)).unwrap_or(0),
         last_sync: meta_get(&db, "sync.last").and_then(|s| s.parse().ok()),
+        paused: meta_get(&db, "sync.paused").is_some(),
     })
+}
+
+/// Turn syncing off for now, or on again. Unlike disconnecting, the sign-in and the folder are kept.
+#[tauri::command]
+pub async fn sync_set_paused(lib: State<'_, Library>, paused: bool) -> Result<(), String> {
+    let db = lib.db.lock().map_err(err)?;
+    meta_set(&db, "sync.paused", paused.then_some("1"))
 }
 
 /// Sync through a folder (for example one that Dropbox, OneDrive or Syncthing keeps in step).
@@ -667,7 +677,7 @@ pub async fn sync_disconnect(lib: State<'_, Library>) -> Result<(), String> {
     secret_clear(&lib, REFRESH_TOKEN);
     secret_clear(&lib, CLIENT_SECRET);
     let db = lib.db.lock().map_err(err)?;
-    for key in ["sync.provider", "sync.folder", "sync.gdrive.client_id", "sync.last"] {
+    for key in ["sync.provider", "sync.folder", "sync.gdrive.client_id", "sync.last", "sync.paused"] {
         meta_set(&db, key, None)?;
     }
     Ok(())
@@ -688,6 +698,9 @@ pub async fn sync_now(lib: State<'_, Library>) -> Result<SyncReport, String> {
         return Err("A sync is already running".into());
     }
     let _running = Running;
+    if meta_get(&*lib.db.lock().map_err(err)?, "sync.paused").is_some() {
+        return Err("Sync is turned off".into());
+    }
     let provider = provider(&lib)?;
     run(&lib, provider.as_ref()).await
 }

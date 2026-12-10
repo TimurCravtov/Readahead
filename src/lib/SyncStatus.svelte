@@ -24,7 +24,7 @@
   )
 </script>
 
-{#if sync.status?.provider === 'gdrive'}
+{#if sync.status?.provider === 'gdrive' && !sync.status.paused}
   <button
     class="ghost nav sync"
     class:error={phase === 'error'}

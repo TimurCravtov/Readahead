@@ -11,6 +11,7 @@ each with a list.
 
 ### New
 
+- Sync can be turned off for a while without signing out (Settings → Sync), and back on with nothing to set up again.
 - Read aloud: the book is read with your device's voices from the page you're on, marking each sentence and turning
   pages, with speed, pitch, voice and a sleep timer. Select text to read from there.
 - Pick several books to pin, move, tag, sync or remove them together: Ctrl or Shift + click, the tick on a cover,

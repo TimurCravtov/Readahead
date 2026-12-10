@@ -7,6 +7,7 @@
     connectGoogleDrive,
     cancelSignIn,
     disconnectSync,
+    setSyncPaused,
     loadSyncStatus,
     restoreExcluded,
     ago,
@@ -62,14 +63,28 @@
       <span class="badge"><Icon name={st.provider === 'folder' ? 'folder' : 'cloud'} size={22} /></span>
       <span class="who">
         <strong>{label}</strong>
-        <span class="sub">{st.lastSync ? `Synced ${ago(st.lastSync)}` : 'Not synced yet'}{sync.summary ? ` · ${sync.summary}` : ''}</span>
+        <span class="sub">
+          {#if st.paused}Sync is off{:else}{st.lastSync ? `Synced ${ago(st.lastSync)}` : 'Not synced yet'}{sync.summary ? ` · ${sync.summary}` : ''}{/if}
+        </span>
         {#if st.provider === 'folder'}<span class="sub path" title={st.folder}>{st.folder}</span>{/if}
       </span>
     </div>
-    <p class="note">
-      Your books, reading position, highlights and bookmarks follow you between devices; a book removed here is removed
-      everywhere. A book’s ⋯ menu can keep it on this device only.
-    </p>
+    <label class="line">
+      <span>Sync</span>
+      <input type="checkbox" role="switch" checked={!st.paused} disabled={sync.busy}
+        onchange={(e) => setSyncPaused(!e.currentTarget.checked)} />
+    </label>
+    {#if st.paused}
+      <p class="note">
+        Nothing syncs while this is off: changes stay on this device. You stay {st.provider === 'gdrive' ? 'signed in' : 'set up'},
+        so turning it back on catches up at once.
+      </p>
+    {:else}
+      <p class="note">
+        Your books, reading position, highlights and bookmarks follow you between devices; a book removed here is removed
+        everywhere. A book’s ⋯ menu can keep it on this device only.
+      </p>
+    {/if}
     {#if st.excluded}
       <p class="note">
         {st.excluded} {st.excluded === 1 ? 'book was' : 'books were'} removed from this device only.
@@ -77,7 +92,9 @@
       </p>
     {/if}
     <div class="actions">
-      <button class="primary" onclick={syncNow} disabled={sync.busy}>{sync.busy ? 'Syncing…' : 'Sync now'}</button>
+      {#if !st.paused}
+        <button class="primary" onclick={syncNow} disabled={sync.busy}>{sync.busy ? 'Syncing…' : 'Sync now'}</button>
+      {/if}
       <button onclick={disconnectSync} disabled={sync.busy}>Disconnect</button>
     </div>
   {:else if choosing === 'own'}
@@ -135,6 +152,7 @@
 <style>
   p { margin: 0 0 0.8rem; }
   .note { color: var(--muted); font-size: 0.82rem; line-height: 1.5; }
+  .line { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 2.4rem; margin-bottom: 0.4rem; cursor: pointer; }
   .account { display: flex; align-items: center; gap: 0.85rem; margin-bottom: 0.9rem; }
   .badge {
     flex-shrink: 0; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;

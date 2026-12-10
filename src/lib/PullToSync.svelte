@@ -65,6 +65,7 @@
 
   async function run() {
     if (!sync.status?.provider) return say('Sync is not set up yet: Settings → Sync.')
+    if (sync.status.paused) return say('Sync is off: turn it on in Settings → Sync.')
     working = true
     // One may be running already (the app syncs by itself): wait for that one.
     if (sync.busy) while (sync.busy) await new Promise((r) => setTimeout(r, 200))
