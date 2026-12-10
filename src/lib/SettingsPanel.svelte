@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  type Tab = 'theme' | 'text' | 'layout' | 'more' | 'pages' | 'library' | 'sync' | 'screen' | 'advanced' | 'about'
+  type Tab = 'theme' | 'text' | 'pages' | 'highlights' | 'library' | 'sync' | 'screen' | 'advanced' | 'about'
   /** The tab used last, over a book and on the page, so each opens where you left it. */
   const lastTab: Record<'above' | 'page', Tab> = { above: 'theme', page: 'theme' }
 </script>
@@ -51,10 +51,11 @@
     | 'library' | 'reminder' | 'sync' | 'awake' | 'fullscreen' | 'motion' | 'update' | 'about'
   interface TabInfo { id: Tab; label: string; icon: IconName; about?: string; sections: Section[] }
   const PANEL_TABS: TabInfo[] = [
-    { id: 'theme', label: 'Theme', icon: 'palette', sections: ['pdf', 'theme', 'highlights', 'css'] },
+    { id: 'theme', label: 'Theme', icon: 'palette', sections: ['theme', 'css'] },
     { id: 'text', label: 'Text', icon: 'font', sections: ['font', 'spacing'] },
-    { id: 'layout', label: 'Layout', icon: 'layoutDouble', sections: ['layout', 'buttons', 'turn', 'margins'] },
-    { id: 'more', label: 'More', icon: 'sliders', sections: ['awake', 'fullscreen', 'motion', 'update', 'about'] },
+    { id: 'pages', label: 'Pages', icon: 'layoutDouble', sections: ['pdf', 'layout', 'turn', 'margins', 'buttons'] },
+    { id: 'highlights', label: 'Highlights', icon: 'marker', sections: ['highlights'] },
+    { id: 'screen', label: 'Screen', icon: 'screen', sections: ['awake', 'fullscreen', 'motion'] },
   ]
   const PAGE_TABS: TabInfo[] = [
     { id: 'theme', label: 'Appearance', icon: 'palette', about: 'Colours for every book you read.', sections: ['theme', 'highlights'] },
@@ -67,9 +68,9 @@
     { id: 'about', label: 'About', icon: 'info', sections: ['update', 'about'] },
   ]
   const page = $derived(placement === 'page')
-  /** Fixed-layout books (comics) have no text to reflow: only Theme and More. */
+  /** Fixed-layout books (PDFs, comics) have no text to reflow: no Text tab, and Pages only for a PDF's own choices. */
   const tabs = $derived(
-    page ? PAGE_TABS : PANEL_TABS.filter((t) => !fixedLayout || t.id === 'theme' || t.id === 'more'),
+    page ? PAGE_TABS : PANEL_TABS.filter((t) => !fixedLayout || (t.id === 'pages' ? pdf : t.id !== 'text')),
   )
   // svelte-ignore state_referenced_locally (a panel never changes its placement)
   let tab = $state<Tab>(lastTab[placement])
@@ -172,13 +173,9 @@
   <div class="tabs" role="tablist" aria-orientation={page ? 'vertical' : 'horizontal'}>
     {#each tabs as t (t.id)}
       <button role="tab" aria-selected={active === t.id} class:active={active === t.id} onclick={() => choose(t.id)}>
-        {#if page}<Icon name={t.icon} size={18} />{/if}<span>{t.label}</span>
+        <span class="ic"><Icon name={t.icon} size={18} /></span><span>{t.label}</span>
       </button>
     {/each}
-    {#if !page}
-      <!-- The marker under the chosen tab; the tabs are all one width, so it moves by whole tabs. -->
-      <i class="marker" style="width: {100 / tabs.length}%; translate: {tabs.findIndex((t) => t.id === active) * 100}% 0"></i>
-    {/if}
   </div>
   <div class="body">
   {#snippet pdfPages()}
@@ -409,7 +406,7 @@
     {#if show('turn')}
     <section>
       <h3>Page turn animation</h3>
-      {#if !settings.animations}<p class="note">All animations are off, under {page ? 'Screen' : 'More'}.</p>{/if}
+      {#if !settings.animations}<p class="note">All animations are off, under Screen.</p>{/if}
       <div class="aligns turns">
         {#each PAGE_TURNS as p}
           <button
@@ -573,25 +570,29 @@
   .shades { display: flex; justify-content: space-between; gap: 0.4rem; }
   .shades input { flex: 1; min-width: 0; height: 36px; padding: 2px; border: none; border-radius: 8px; background: transparent; cursor: pointer; }
 
-  /* A panel of one fixed height (it does not grow or shrink from tab to tab) with tabs along its top;
-     only the chosen tab's settings scroll inside it. */
-  .panel { overflow: hidden; padding: 0; gap: 0; height: min(58dvh, 440px); max-height: none; }
-  .panel .body { flex: 1; min-height: 0; overflow-y: auto; padding: 0.8rem 0.9rem 1rem; }
+  /* A panel of one fixed height (it does not grow or shrink from tab to tab) with tabs along its top, an icon over
+     each name; only the chosen tab's settings scroll inside it, each group on a card of its own. */
+  .panel { width: 352px; overflow: hidden; padding: 0; gap: 0; height: min(64dvh, 500px); max-height: none; }
+  .panel .body { flex: 1; min-height: 0; overflow-y: auto; gap: 0.6rem; padding: 0.7rem 0.7rem 0.9rem; }
   .tabs {
-    position: relative; display: flex; flex-shrink: 0; /* the tabs share the width: no sideways scrolling */
-    margin: 0.3rem 0.5rem 0; border-bottom: 1px solid color-mix(in srgb, var(--muted) 20%, transparent);
+    display: flex; flex-shrink: 0; gap: 2px; padding: 0.45rem 0.4rem 0.4rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--muted) 18%, transparent);
   }
   .tabs button {
-    flex: 1 1 0; min-width: 0; padding: 0.55rem 0 0.65rem; border: none; border-radius: 10px; background: transparent;
-    color: var(--muted); font-size: 0.85rem; font-weight: 600; transition: color 200ms ease;
+    flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 0.2rem 0 0.15rem; border: none; border-radius: 10px; background: transparent;
+    color: var(--muted); font-size: 0.7rem; font-weight: 600; transition: color 200ms ease;
   }
+  .tabs button > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tabs .ic { display: grid; place-items: center; width: 44px; height: 26px; border-radius: 13px; transition: background 220ms ease, color 220ms ease; }
   .tabs button:hover { color: var(--fg); }
+  .tabs button:hover .ic { background: color-mix(in srgb, var(--fg) 7%, transparent); }
   .tabs button.active { color: var(--fg); }
-  .marker {
-    position: absolute; left: 0; bottom: -2px; display: flex; justify-content: center; pointer-events: none;
-    transition: translate 300ms cubic-bezier(0.3, 0.9, 0.2, 1);
+  .tabs button.active .ic { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+  .panel .body :global(section) { padding: 0.8rem 0.85rem; border-radius: 12px; background: color-mix(in srgb, var(--fg) 4.5%, transparent); }
+  .panel .font:not(.active), .panel .align:not(.active), .panel .layout:not(.active), .panel .palette:not(.active) {
+    background: color-mix(in srgb, var(--fg) 7%, transparent);
   }
-  .marker::after { content: ''; width: 26px; height: 3px; border-radius: 3px; background: var(--accent); }
   /* A tab's settings ease in as it is chosen. */
   .body > :global(*) { animation: tab-in 200ms ease-out; }
   @keyframes tab-in { from { opacity: 0; translate: 0 6px; } }
@@ -727,8 +728,9 @@
   :global(html.mobile) .layout { padding: 0.8rem 0.2rem; font-size: 0.95rem; }
   /* Phones: shorter than the full sheet, so the page above it can be seen. */
   :global(html.mobile) .panel { padding: 0; gap: 0; height: min(46dvh, 380px); max-height: none; font-size: 1rem; }
-  :global(html.mobile) .panel .body { gap: 1.2rem; padding: 0.9rem 1rem 1.2rem; }
-  :global(html.mobile) .tabs button { padding: 0.55rem 0; font-size: 0.95rem; }
+  :global(html.mobile) .tabs button { padding: 0.3rem 0 0.2rem; font-size: 0.78rem; }
+  :global(html.mobile) .tabs .ic { width: 52px; height: 30px; border-radius: 15px; }
+  :global(html.mobile) .panel .body { gap: 0.7rem; padding: 0.8rem 0.8rem 1.1rem; }
 
   /* As a page: no box, and the page scrolls rather than something inside it. Last, to win over the rules above. */
   .panel.page, :global(html.mobile) .panel.page {
@@ -747,6 +749,8 @@
   }
   .panel.page .tabs button:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 5%, transparent); }
   .panel.page .tabs button.active { color: var(--fg); font-weight: 600; background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .panel.page .tabs button > span:last-child { overflow: visible; }
+  .panel.page .tabs .ic, .panel.page .tabs button:hover .ic, .panel.page .tabs button.active .ic { width: auto; height: auto; background: none; }
   .panel.page .tabs button :global(svg) { flex-shrink: 0; opacity: 0.8; }
   .panel.page .tabs button.active :global(svg) { color: var(--accent); opacity: 1; }
 
