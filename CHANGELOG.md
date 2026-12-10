@@ -15,6 +15,7 @@ each with a list.
   side by side (Settings, Theme, PDF).
 - Search can match capital letters and whole words only (the Aa and ab buttons in the search field).
 - On a computer, hold the right mouse button and move to drag a PDF around.
+- PDFs have zoom buttons at the top on a computer: minus, the size (click it to fit the page again) and plus.
 
 ### Fixed
 

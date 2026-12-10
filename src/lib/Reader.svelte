@@ -1216,6 +1216,7 @@
 
   // On a phone, or in a narrow window, there is no room for anything beside the search.
   const narrow = new MediaQuery('max-width: 720px')
+  const tiny = new MediaQuery('max-width: 520px') // no room for the zoom buttons in the title bar
   const searchFillsBar = $derived(searchOpen && (isMobile || narrow.current))
   /** The title bar is up with the controls and panels, and while searching, since the search is in it. */
   const titleUp = $derived(controlsVisible || tocOpen || !!drawer || searchOpen)
@@ -1311,6 +1312,7 @@
     releasePage()
     relayout()
     if (handles) placeHandles()
+    if (pageZoom != null) notePageZoom() // the fit changed with the window
   }
 
   /** Screen counts depend on the layout: remeasure everything. */
@@ -1407,6 +1409,17 @@
   // Either way the zoom is toward the pointer: the text (or the spot of the page)
   // under it stays under it.
   let pageZoom: number | null = null // null: fit the page
+  let zoomPercent = $state(100) // the page's size against fitting it, shown by the zoom buttons
+  /** Note the zoom for the buttons, once a frame at most. */
+  let zoomNoted = 0
+  function notePageZoom() {
+    zoomNoted ||= requestAnimationFrame(() => {
+      zoomNoted = 0
+      const v = view
+      const fit = v && pageZoom != null ? fitZoom(v) : 0
+      zoomPercent = fit ? Math.round((pageZoom! / fit) * 100) : 100
+    })
+  }
   const ZOOM_STEP = 1.06 // per step of a fixed page; a wheel notch is about three steps
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
   // One zoom at a time: each waits for the previous layout to settle. Steps that
@@ -1573,6 +1586,7 @@
   function fitPage(v: FoliateView) {
     pageZoom = null
     v.renderer.setAttribute('zoom', 'fit-page')
+    notePageZoom()
   }
 
   /** Show the page at `zoom`, keeping the spot under `at` where it is. */
@@ -1581,6 +1595,7 @@
       pageZoom = zoom
       v.renderer.setAttribute('zoom', String(zoom))
     })
+    notePageZoom()
   }
 
   /** Change the zoom with `change`, keeping the spot of the page under `at` where it is. */
@@ -1979,6 +1994,17 @@
   {/snippet}
   {#snippet actions()}
     {#if !searchFillsBar}
+    {#if fixedLayout && !isMobile && !searchOpen && !tiny.current}
+      <div class="zoom" role="group" aria-label="Zoom">
+        <button class="ghost nav" onclick={() => zoomSteps(-3)} title="Zoom out (Ctrl+−)" aria-label="Zoom out">
+          <Icon name="minus" size={18} />
+        </button>
+        <button class="ghost pct" onclick={resetZoom} title="Fit the page (Ctrl+0)" aria-label="Fit the page">{zoomPercent}%</button>
+        <button class="ghost nav" onclick={() => zoomSteps(3)} title="Zoom in (Ctrl++)" aria-label="Zoom in">
+          <Icon name="plus" size={18} />
+        </button>
+      </div>
+    {/if}
     {#if searchOpen}
       {@render searchLine()}
     {:else}
@@ -2213,6 +2239,13 @@
   /* overflow: hidden keeps the off-screen controls from making the page scrollable. */
   :global(.ghost.nav) { width: 36px; padding: 0; justify-content: center; }
   :global(.ghost.nav.on) { color: var(--accent); }
+  /* The zoom buttons: minus, the size (a click fits the page again), plus. */
+  .zoom { display: flex; align-items: center; margin-right: 0.35rem; }
+  .zoom .pct {
+    min-width: 3.4rem; height: 30px; padding: 0 0.3rem; border-radius: 8px; font-size: 0.8rem;
+    font-variant-numeric: tabular-nums; color: var(--muted);
+  }
+  .zoom .pct:hover { color: var(--fg); }
   /* The chapter name above the page and the status line under it each take --footer-h, so the margin above the text and
      below it come out equal. */
   .stage { --footer-h: 28px; flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; overflow: hidden; }
