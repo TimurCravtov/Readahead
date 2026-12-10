@@ -60,6 +60,7 @@ class MainActivity : TauriActivity() {
     webView.addJavascriptInterface(Screen(this), "ReadaheadScreen")
     webView.addJavascriptInterface(speech, "ReadaheadSpeech")
     webView.addJavascriptInterface(Shortcuts(this), "ReadaheadShortcuts")
+    webView.addJavascriptInterface(ContinueWidget.Bridge(applicationContext), "ReadaheadWidget")
   }
 
   /** Run a line of script in the page (from any thread). */

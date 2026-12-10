@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Continue reading widget (ContinueWidget.kt), in the app's paper and accent colours. -->
+<resources>
+    <color name="widget_surface">#2B2B30</color>
+    <color name="widget_text">#F1EDE4</color>
+    <color name="widget_muted">#A8A299</color>
+    <color name="widget_track">#44434A</color>
+    <color name="widget_accent">#D8434F</color>
+    <color name="widget_ring">#6D6A72</color>
+</resources>
