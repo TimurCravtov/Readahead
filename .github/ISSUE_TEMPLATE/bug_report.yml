@@ -1,5 +1,5 @@
 name: Bug report
-description: Something doesn't work as it should
+description: Something in the app doesn't work as it should
 labels: [bug]
 body:
   - type: textarea
@@ -33,7 +33,7 @@ body:
     id: version
     attributes:
       label: Readahead version
-      description: In Settings, under More, About Readahead
+      description: In Settings, under About
     validations:
       required: true
   - type: input
