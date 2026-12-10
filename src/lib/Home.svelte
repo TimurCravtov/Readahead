@@ -486,10 +486,10 @@
 {/snippet}
 
 {#snippet back()}
-  <button class="ghost nav" onclick={goUp} title="Back (Esc)" aria-label="Back">
+  <!-- The arrow and the page's name are one button back: no box around it, the arrow nudges left on hover. -->
+  <button class="bar-back" onclick={goUp} title="Back (Esc)">
     <Icon name="back" />
-  </button>
-  <h1 class="bar-title" data-tauri-drag-region>
+    <span class="bar-title">
     {#if page === 'notes'}
       Notes {#if noteCount}<span class="bar-count">{noteCount}</span>{/if}
     {:else if page === 'book'}
@@ -499,7 +499,8 @@
     {:else}
       Settings
     {/if}
-  </h1>
+    </span>
+  </button>
 {/snippet}
 
 <TitleBar brand={false} divider={false} leading={page === 'library' ? undefined : back} middle={barBrand ? brand : undefined}>
@@ -821,7 +822,16 @@
 {/if}
 
 <style>
-  .bar-title { margin: 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 1.05rem; font-weight: 600; animation: from-right 240ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .bar-back {
+    display: flex; align-items: center; gap: 0.25rem; min-width: 0; height: 36px; padding: 0 0.5rem 0 0.35rem;
+    border: none; background: none; color: var(--fg); cursor: pointer;
+  }
+  .bar-back:hover { background: none; border: none; color: var(--fg); }
+  .bar-back > :global(svg) { flex-shrink: 0; transition: translate 160ms ease; }
+  .bar-back:hover > :global(svg) { translate: -3px 0; }
+  .bar-back:active { opacity: 0.7; }
+  :global(html.mobile) .bar-back { height: 44px; }
+  .bar-title { display: block; margin: 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 1.05rem; font-weight: 600; animation: from-right 240ms cubic-bezier(0.2, 0.8, 0.2, 1); }
   .bar-count { color: var(--muted); font-size: 0.85rem; font-family: system-ui, sans-serif; font-variant-numeric: tabular-nums; }
   /* The scrollbar's room is always reserved, so the page does not shift sideways when it grows tall enough to need one. */
   .home { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; padding: 1.5rem 2rem 3rem; overflow-x: hidden; }
