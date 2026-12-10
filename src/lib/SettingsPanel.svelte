@@ -555,6 +555,14 @@
     margin: 0 0 0.75rem; font-size: 0.85rem; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted);
   }
   button { border: 1px solid transparent; }
+  /* Choosing: the ring and the tint fade in, the choice gives a small bounce, and a press sinks it a little. */
+  .palette, .align, .layout, .font, .theme, .swatch {
+    transition: border-color 200ms ease, background-color 200ms ease, color 200ms ease, outline-color 200ms ease,
+      outline-offset 200ms ease, transform 120ms ease;
+  }
+  .palette.active, .align.active, .layout.active, .theme.active .swatch { animation: pick 260ms ease-out; }
+  @keyframes pick { 0% { transform: scale(0.94); } 60% { transform: scale(1.03); } 100% { transform: none; } }
+  .palette:active, .align:active, .layout:active, .theme:active .swatch { transform: scale(0.96); }
 
   .themes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem; }
   .colors { display: flex; gap: 0.6rem; margin-top: 0.6rem; }
@@ -589,7 +597,9 @@
   .theme.active { color: var(--accent); }
   /* The other of your light and dark themes, which the page's corner switches to: a faint tint. */
   .theme.paired { background: color-mix(in srgb, var(--accent) 14%, transparent); }
-  .theme.active .swatch { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* The ring closes in on the colour as it is chosen. */
+  .theme .swatch { outline: 2px solid transparent; outline-offset: 7px; }
+  .theme.active .swatch { outline-color: var(--accent); outline-offset: 2px; }
   .theme:hover { color: var(--accent); }
 
   .fonts { display: flex; flex-direction: column; gap: 0.1rem; margin-bottom: 0.7rem; }
