@@ -736,15 +736,20 @@
   .panel.page, :global(html.mobile) .panel.page {
     position: static; width: auto; height: auto; max-height: none; overflow: visible;
     border: none; border-radius: 0; box-shadow: none; background: transparent;
-    display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 2.25rem; align-items: start; font-size: 0.9rem;
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; align-items: start; font-size: 0.9rem;
   }
-  /* The tabs down the side, staying in view while the settings scroll. */
+  /* The tabs in a row at the top, just under the title bar, staying there while the settings scroll. */
   .panel.page .tabs {
-    position: sticky; top: 0; flex-direction: column; gap: 2px; margin: 0; padding: 0.25rem 0; border: none;
+    /* Up into the page's top padding, so they rest and stay right against the title bar and never move. */
+    position: sticky; top: -1.5rem; z-index: 2; flex-direction: row; gap: 0.35rem; margin: -1.5rem 0 0; padding: 0.5rem 0;
+    border: none; overflow-x: auto; scrollbar-width: none; background: var(--bg);
   }
+  .panel.page .tabs::-webkit-scrollbar { display: none; }
+  /* Scrolled to on a tab switch: clear of the tabs stuck above it. */
+  .panel.page .heading { scroll-margin-top: 4rem; }
   .panel.page .tabs button {
-    flex: none; display: flex; flex-direction: row; justify-content: flex-start; align-items: center; gap: 0.75rem;
-    padding: 0.6rem 0.85rem; border-radius: 10px;
+    flex: none; display: flex; flex-direction: row; justify-content: flex-start; align-items: center; gap: 0.5rem; white-space: nowrap;
+    padding: 0.5rem 0.9rem; border-radius: 999px;
     font-size: 0.92rem; font-weight: 500; text-align: left; color: var(--muted);
     transition: background 160ms ease, color 160ms ease;
   }
@@ -775,19 +780,9 @@
   @media (min-width: 761px) { .panel.page .palettes { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 
   /* Narrow windows and phones: the tabs become a row along the top that scrolls sideways. */
-  @media (max-width: 760px) {
-    .panel.page { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
-    .panel.page .tabs {
-      top: 0; z-index: 2; flex-direction: row; gap: 0.35rem; overflow-x: auto; scrollbar-width: none;
-      padding: 0.4rem 0; background: var(--bg);
-    }
-    .panel.page .tabs::-webkit-scrollbar { display: none; }
-    .panel.page .tabs button { padding: 0.5rem 0.85rem; border-radius: 999px; white-space: nowrap; }
-    .panel.page .tabs button :global(svg) { width: 16px; height: 16px; }
-  }
   :global(html.mobile) .panel.page { grid-template-columns: minmax(0, 1fr); gap: 0.8rem; margin: 0 -1.25rem; }
   :global(html.mobile) .panel.page .tabs {
-    top: 0; z-index: 2; flex-direction: row; gap: 0.4rem; overflow-x: auto; scrollbar-width: none;
+    top: -1.5rem; margin-top: -1.5rem; z-index: 2; flex-direction: row; gap: 0.4rem; overflow-x: auto; scrollbar-width: none;
     padding: 0.4rem 1rem; background: var(--bg);
   }
   :global(html.mobile) .panel.page .tabs button { padding: 0.6rem 1rem; border-radius: 999px; white-space: nowrap; font-size: 0.98rem; }
