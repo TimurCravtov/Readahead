@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte'
   import Icon from './Icon.svelte'
+  import { sidePanel } from './sidePanel'
   import type { TocItem } from './foliate'
 
   let {
@@ -49,7 +50,7 @@
   })
 </script>
 
-<aside class="panel" aria-label="Table of contents">
+<aside class="panel" aria-label="Table of contents" transition:sidePanel={{ from: 'left' }}>
   <header>
     <span class="title">Contents</span>
     <button class="close" aria-label="Close" onclick={onClose}><Icon name="close" size={16} /></button>
@@ -94,9 +95,7 @@
     display: flex; flex-direction: column; background: var(--bg);
     border-right: 1px solid color-mix(in srgb, var(--muted) 28%, transparent);
     box-shadow: 12px 0 32px rgb(0 0 0 / 0.14);
-    animation: slide 150ms ease-out;
   }
-  @keyframes slide { from { transform: translateX(-24px); opacity: 0; } }
 
   header { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.6rem 0.5rem 0.9rem; border-bottom: 1px solid color-mix(in srgb, var(--muted) 22%, transparent); }
   .title { flex: 1; font-size: 0.85rem; font-weight: 600; }
