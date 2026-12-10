@@ -1830,6 +1830,14 @@
     void settings.pdfLayout
     untrack(fitScrollArea)
   })
+  // The bars change height with the window (the controls take two rows in a narrow one).
+  $effect(() => {
+    if (!controlsEl || !host) return
+    const watch = new ResizeObserver(() => fitScrollArea())
+    watch.observe(controlsEl)
+    watch.observe(host)
+    return () => watch.disconnect()
+  })
 
   // The phone's volume buttons, when wanted, turn pages; with a panel or the search open they set the volume again.
   const volumeKeys = (window as unknown as { ReadaheadKeys?: { volumeTurnsPages(on: boolean): void } }).ReadaheadKeys
@@ -2324,5 +2332,12 @@
   /* A narrow window: the arrow alone. */
   @media (max-width: 800px) {
     :global(html:not(.mobile)) .to-library span { display: none; }
+  }
+  /* A narrow window has no room for three parts side by side: the progress line gets a row of its own, as on a phone. */
+  @media (max-width: 640px) {
+    :global(html:not(.mobile)) .labels { display: flex; flex-wrap: wrap; height: auto; gap: 0 0.6rem; padding: 0.15rem 0 0.25rem; }
+    :global(html:not(.mobile)) .side { display: contents; }
+    :global(html:not(.mobile)) .track-slot { order: -1; flex: 1 1 100%; }
+    :global(html:not(.mobile)) .hist { margin-right: 0; }
   }
 </style>
