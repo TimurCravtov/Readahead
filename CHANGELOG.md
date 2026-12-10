@@ -14,6 +14,7 @@ each with a list.
 - PDFs can scroll like in a browser, with all pages in one column, or show one page at a time, centred, instead of two
   side by side (Settings, Theme, PDF).
 - Search can match capital letters and whole words only (the Aa and ab buttons in the search field).
+- On a computer, hold the right mouse button and move to drag a PDF around.
 
 ### Fixed
 

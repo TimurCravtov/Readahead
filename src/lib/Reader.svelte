@@ -762,6 +762,46 @@
     startDrag(doc, { node: at.startContainer, offset: at.startOffset })
   }
 
+  // On a computer, holding the right button and moving drags a fixed page (PDF) about, like a hand. Screen coordinates,
+  // as the page moves under the pointer and the pointer goes from one page's frame to another's.
+  let pan: { x: number; y: number; moved: boolean } | null = null
+  let panned = false // the right button's menu, which comes as it is let go, is not wanted after a drag
+  function panStart(ev: MouseEvent) {
+    if (isMobile || ev.button !== 2 || !view?.isFixedLayout) return
+    pan = { x: ev.screenX, y: ev.screenY, moved: false }
+  }
+  function panMove(ev: MouseEvent) {
+    if (!pan || !view) return
+    if (!(ev.buttons & 2)) return panEnd()
+    const dx = ev.screenX - pan.x
+    const dy = ev.screenY - pan.y
+    if (!pan.moved) {
+      if (Math.hypot(dx, dy) < 4) return // a right-click that wobbled
+      pan.moved = true
+      panCursor(true)
+    }
+    view.renderer.scrollLeft -= dx
+    view.renderer.scrollTop -= dy
+    pan.x = ev.screenX
+    pan.y = ev.screenY
+  }
+  function panEnd() {
+    if (!pan) return
+    if (pan.moved) {
+      panned = true
+      setTimeout(() => (panned = false), 300)
+      panCursor(false)
+    }
+    pan = null
+  }
+  function panMenu(ev: MouseEvent) {
+    if (pan?.moved || panned) ev.preventDefault()
+  }
+  function panCursor(on: boolean) {
+    const docs = [document, ...(view?.renderer.getContents?.() ?? []).map((c) => c.doc)]
+    for (const d of docs) d.documentElement.style.cursor = on ? 'grabbing' : ''
+  }
+
   function endDrag() {
     if (!drag) return
     clearInterval(drag.timer)
@@ -1672,6 +1712,10 @@
       doc.addEventListener('mousedown', (ev) => {
         if (ev.button === 0) onSelectStart(doc, ev)
       })
+      doc.addEventListener('mousedown', panStart)
+      doc.addEventListener('mousemove', panMove)
+      doc.addEventListener('mouseup', (ev) => ev.button === 2 && panEnd())
+      doc.addEventListener('contextmenu', panMenu)
       doc.addEventListener('dragend', endDrag)
       doc.addEventListener('blur', endDrag)
       // A phone: no Copy/Share menu from Android over a selection, as the highlight bar (which has Copy) stands in for it.
@@ -1866,13 +1910,17 @@
   onfocusin={holdPage}
   onfocusout={() => setTimeout(releasePage, 300)}
   onresize={onResize}
+  onmousedown={(e) => host?.contains(e.target as Node) && panStart(e)}
+  oncontextmenu={panMenu}
   onmousemove={(e) => {
+    panMove(e)
     if (drag) {
       pointer = { x: e.clientX, y: e.clientY } // the drag has left the book's frame
       if (e.buttons === 1) updateSelection()
     }
   }}
   onmouseup={(e) => {
+    if (e.button === 2) panEnd()
     endDrag() // a selection drag that ended outside the book
     if (e.button === 3 || e.button === 4) {
       e.preventDefault()
