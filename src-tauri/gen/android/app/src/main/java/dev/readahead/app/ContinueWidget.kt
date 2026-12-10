@@ -243,16 +243,21 @@ class BookPicker : Activity() {
     if (widget == AppWidgetManager.INVALID_APPWIDGET_ID) return finish()
 
     val books = Widgets.books(this)
+    // The widget's own paper and ink colours (light or dark with the phone), set here rather than left to the theme.
+    val ink = getColor(R.color.widget_text)
+    val muted = getColor(R.color.widget_muted)
+    window.setBackgroundDrawableResource(R.drawable.widget_bg)
     val dp = { v: Int -> TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt() }
     val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(20), 0, dp(8)) }
     root.addView(TextView(this).apply {
       text = getString(R.string.widget_choose)
+      setTextColor(ink)
       textSize = 20f
       setTypeface(typeface, Typeface.BOLD)
       setPadding(dp(24), 0, dp(24), dp(12))
     })
     if (books.isEmpty()) {
-      root.addView(TextView(this).apply { text = getString(R.string.widget_no_books); setPadding(dp(24), 0, dp(24), dp(20)) })
+      root.addView(TextView(this).apply { text = getString(R.string.widget_no_books); setTextColor(muted); setPadding(dp(24), 0, dp(24), dp(20)) })
       setContentView(root)
       return
     }
@@ -271,8 +276,8 @@ class BookPicker : Activity() {
             addView(ImageView(this@BookPicker), LinearLayout.LayoutParams(dp(40), dp(60)).apply { marginEnd = dp(14) })
             addView(LinearLayout(this@BookPicker).apply {
               orientation = LinearLayout.VERTICAL
-              addView(TextView(this@BookPicker).apply { textSize = 16f; maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
-              addView(TextView(this@BookPicker).apply { textSize = 13f; alpha = 0.65f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+              addView(TextView(this@BookPicker).apply { setTextColor(ink); textSize = 16f; maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
+              addView(TextView(this@BookPicker).apply { setTextColor(muted); textSize = 13f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
           }
           val book = books[i]
@@ -293,5 +298,7 @@ class BookPicker : Activity() {
     }
     root.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(440)))
     setContentView(root)
+    // A dialog is as wide as its content otherwise, which leaves the titles no room.
+    window.setLayout((resources.displayMetrics.widthPixels * 0.9).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
   }
 }
