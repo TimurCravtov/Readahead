@@ -1084,6 +1084,12 @@
   /** Pointer position in window coordinates, whether it came from the page or its iframe. */
   function onPoint(x: number, y: number) {
     if (tocOpen || drawer) return // a side panel is open: the bottom bar would cover its foot, and the title bar is up
+    // Near the read aloud player the bottom bar would take its place just as the pointer reaches it.
+    const player = aloud ? stage.querySelector('.aloud')?.getBoundingClientRect() : null
+    if (player && x > player.left - 48 && x < player.right + 48 && y > player.top - 64) {
+      if (controlsVisible && hoverShown) armHide()
+      return
+    }
     const r = stage.getBoundingClientRect()
     if (x < r.left || x > r.right) return
     if (y > r.bottom - EDGE_BOTTOM || y < r.top + EDGE_TOP) {
