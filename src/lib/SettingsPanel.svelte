@@ -84,9 +84,27 @@
   const show = (s: Section) => current.sections.includes(s)
 
   let heading = $state<HTMLElement | null>(null)
+
+  // On the page, a thin line under the tabs shows where in the row you are, so it reads as one that scrolls sideways.
+  let tabRow = $state<HTMLElement | null>(null)
+  let rail = $state({ at: 0, size: 1 })
+  function measureTabs() {
+    if (!tabRow) return
+    const { scrollLeft, scrollWidth, clientWidth } = tabRow
+    rail = scrollWidth > clientWidth + 1 ? { at: scrollLeft / scrollWidth, size: clientWidth / scrollWidth } : { at: 0, size: 1 }
+  }
+  $effect(() => {
+    if (!tabRow || !page) return
+    measureTabs()
+    const watch = new ResizeObserver(measureTabs)
+    watch.observe(tabRow)
+    return () => watch.disconnect()
+  })
   /** On the page, a tab chosen far down starts at its top. */
   function choose(t: Tab) {
     tab = t
+    // A tab half out of the row comes fully into it.
+    if (page) tabRow?.querySelector(`[data-tab="${t}"]`)?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' })
     if (page) requestAnimationFrame(() => heading?.scrollIntoView({ block: 'nearest' }))
   }
 
@@ -170,12 +188,17 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events (only marks the button clicked, for its bounce) -->
 <div class="panel" class:page role={page ? 'region' : 'dialog'} aria-label="Settings" onclick={markPicked}>
-  <div class="tabs" role="tablist" aria-orientation={page ? 'vertical' : 'horizontal'}>
-    {#each tabs as t (t.id)}
-      <button role="tab" aria-selected={active === t.id} class:active={active === t.id} onclick={() => choose(t.id)}>
-        <span class="ic"><Icon name={t.icon} size={18} /></span><span>{t.label}</span>
-      </button>
-    {/each}
+  <div class="tabbar">
+    <div class="tabs" role="tablist" aria-orientation="horizontal" bind:this={tabRow} onscroll={measureTabs}>
+      {#each tabs as t (t.id)}
+        <button role="tab" data-tab={t.id} aria-selected={active === t.id} class:active={active === t.id} onclick={() => choose(t.id)}>
+          <span class="ic"><Icon name={t.icon} size={18} /></span><span>{t.label}</span>
+        </button>
+      {/each}
+    </div>
+    {#if page && rail.size < 1}
+      <div class="rail" aria-hidden="true"><i style:left="{rail.at * 100}%" style:width="{rail.size * 100}%"></i></div>
+    {/if}
   </div>
   <div class="body">
   {#snippet pdfPages()}
@@ -574,6 +597,7 @@
      each name; only the chosen tab's settings scroll inside it, each group on a card of its own. */
   .panel { width: 352px; overflow: hidden; padding: 0; gap: 0; height: min(64dvh, 500px); max-height: none; }
   .panel .body { flex: 1; min-height: 0; overflow-y: auto; gap: 0.6rem; padding: 0.7rem 0.7rem 0.9rem; }
+  .tabbar { display: contents; }
   .tabs {
     display: flex; flex-shrink: 0; gap: 2px; padding: 0.45rem 0.4rem 0.4rem;
     border-bottom: 1px solid color-mix(in srgb, var(--muted) 18%, transparent);
@@ -739,11 +763,16 @@
     display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; align-items: start; font-size: 0.9rem;
   }
   /* The tabs in a row at the top, just under the title bar, staying there while the settings scroll. */
-  .panel.page .tabs {
+  .panel.page .tabbar {
     /* Up into the page's top padding, so they rest and stay right against the title bar and never move. */
-    position: sticky; top: -1.5rem; z-index: 2; flex-direction: row; gap: 0.35rem; margin: -1.5rem 0 0; padding: 0.5rem 0;
-    border: none; overflow-x: auto; scrollbar-width: none; background: var(--bg);
+    display: block; position: sticky; top: -1.5rem; z-index: 2; margin-top: -1.5rem; padding-bottom: 0.3rem; background: var(--bg);
   }
+  .panel.page .tabs {
+    flex-direction: row; gap: 0.35rem; margin: 0; padding: 0.5rem 0 0.4rem; border: none; overflow-x: auto; scrollbar-width: none;
+  }
+  /* Where in the row of tabs you are. */
+  .panel.page .rail { position: relative; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--fg) 8%, transparent); }
+  .panel.page .rail i { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: color-mix(in srgb, var(--fg) 35%, transparent); }
   .panel.page .tabs::-webkit-scrollbar { display: none; }
   /* Scrolled to on a tab switch: clear of the tabs stuck above it. */
   .panel.page .heading { scroll-margin-top: 4rem; }
@@ -781,10 +810,8 @@
 
   /* Narrow windows and phones: the tabs become a row along the top that scrolls sideways. */
   :global(html.mobile) .panel.page { grid-template-columns: minmax(0, 1fr); gap: 0.8rem; margin: 0 -1.25rem; }
-  :global(html.mobile) .panel.page .tabs {
-    top: -1.5rem; margin-top: -1.5rem; z-index: 2; flex-direction: row; gap: 0.4rem; overflow-x: auto; scrollbar-width: none;
-    padding: 0.4rem 1rem; background: var(--bg);
-  }
+  :global(html.mobile) .panel.page .tabs { gap: 0.4rem; padding: 0.4rem 1rem; }
+  :global(html.mobile) .panel.page .rail { margin: 0 1rem; }
   :global(html.mobile) .panel.page .tabs button { padding: 0.6rem 1rem; border-radius: 999px; white-space: nowrap; font-size: 0.98rem; }
   :global(html.mobile) .panel.page .heading { padding: 0 1.25rem; }
   :global(html.mobile) .panel.page .heading h2 { font-size: 1.4rem; }
