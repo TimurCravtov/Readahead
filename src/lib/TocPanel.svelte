@@ -23,16 +23,18 @@
     label: string
     href: string
     depth: number
+    /** Its place in the whole list: two chapters may point to the same spot (as in some PDFs), so not the href. */
+    id: number
   }
 
-  const flatten = (items: TocItem[] | null | undefined, depth = 0): Row[] =>
-    (items ?? []).flatMap((i) => [
+  const flatten = (items: TocItem[] | null | undefined, depth = 0): Omit<Row, 'id'>[] =>
+    (items ?? []).flatMap((i): Omit<Row, 'id'>[] => [
       ...(i.href ? [{ label: i.label.trim(), href: i.href, depth }] : []),
       ...flatten(i.subitems, depth + 1),
     ])
 
   let filter = $state('')
-  const rows = $derived(flatten(toc))
+  const rows = $derived(flatten(toc).map((r, id) => ({ ...r, id })))
   const shown = $derived.by(() => {
     const n = filter.trim().toLowerCase()
     // While filtering, depth means little: list the matches flat.
@@ -63,7 +65,7 @@
 
     {#if shown.length}
       <ul>
-        {#each shown as r (r.href)}
+        {#each shown as r (r.id)}
           <li>
             <button
               class="item"

@@ -20,6 +20,7 @@ each with a list.
 ### Fixed
 
 - Ctrl and the mouse wheel zoom in small steps; a high-resolution wheel no longer zooms all the way in at once.
+- The contents open for books where two chapters point to the same place (some PDFs).
 
 ## 0.7.0 — 2026-12-09
 
