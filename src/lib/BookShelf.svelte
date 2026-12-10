@@ -1,5 +1,9 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
+  import { flip } from 'svelte/animate'
+  import { cubicOut } from 'svelte/easing'
   import BookCard from './BookCard.svelte'
+  import { settings } from './settings.svelte'
   import Icon from './Icon.svelte'
   import type { Book } from './library'
   import type { Layout } from './libraryView'
@@ -32,12 +36,39 @@
     onShare: (b: Book) => void
     onAdd: (e: MouseEvent) => void
   } = $props()
+
+  // Sorting, filtering, searching, adding or removing a book: the covers glide to their new places, a book that goes
+  // fades out and one that comes fades in. Not as the shelf first shows, nor when no book stays (another folder): that
+  // is a new shelf, not the same one moving.
+  let shown = false
+  let calm = true
+  let before = new Set<string>()
+  onMount(() => {
+    requestAnimationFrame(() => (shown = true))
+  })
+  $effect.pre(() => {
+    const now = new Set(books.map((b) => b.id))
+    let kept = 0
+    for (const id of before) if (now.has(id)) kept++
+    calm = !shown || !settings.animations || (before.size > 0 && kept === 0)
+    before = now
+  })
+  const time = (ms: number) => (calm ? 0 : ms)
+  const move = (node: Element, fromTo: { from: DOMRect; to: DOMRect }) =>
+    flip(node, fromTo, { duration: time(280), easing: cubicOut })
+  const appear = (_node: Element) => ({
+    duration: time(200),
+    easing: cubicOut,
+    css: (t: number) => `opacity: ${t}; scale: ${0.9 + 0.1 * t}`, // not transform: a book going is held in place by one
+  })
 </script>
 
 {#if books.length || canAdd}
   <div class="books {layout}">
     {#each books as book (book.id)}
-      <BookCard {book} {layout} {syncOn} {onOpen} {onView} {onRemove} {onSync} {onMove} {onTags} {onShare} />
+      <div class="slot" animate:move in:appear out:appear>
+        <BookCard {book} {layout} {syncOn} {onOpen} {onView} {onRemove} {onSync} {onMove} {onTags} {onShare} />
+      </div>
     {/each}
     {#if canAdd}
       <button class="add-tile" onclick={onAdd} title="Add books" aria-label="Add books">
@@ -53,6 +84,7 @@
 <style>
   .books.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 1.5rem 1rem; }
   .books.list { display: flex; flex-direction: column; gap: 0.15rem; max-width: 900px; }
+  .slot { min-width: 0; }
 
   /* The add tile is a cover with just an outline and a +, in neutral colours. */
   .add-tile { display: flex; min-width: 0; padding: 0; border: none; background: transparent; color: var(--muted); }
