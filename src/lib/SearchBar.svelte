@@ -8,6 +8,7 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte'
   import Icon from './Icon.svelte'
+  import { dropDown } from './motion'
 
   // Searching a book: a line in the title bar that stays while you go through what it found, with the list of matches
   // under it when wanted. With a mouse it grows out of the search button; on a phone it takes the whole bar.
@@ -137,7 +138,7 @@
   </div>
 
   {#if listOpen && query}
-    <div class="list" bind:this={list}>
+    <div class="list" bind:this={list} transition:dropDown>
       {#if query.length < 2}
         <p class="empty">Type at least two letters.</p>
       {:else}
