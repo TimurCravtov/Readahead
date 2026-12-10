@@ -743,7 +743,8 @@
     position: sticky; top: 0.5rem; flex-direction: column; gap: 2px; margin: 0; padding: 0.25rem 0; border: none;
   }
   .panel.page .tabs button {
-    flex: none; display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0.85rem; border-radius: 10px;
+    flex: none; display: flex; flex-direction: row; justify-content: flex-start; align-items: center; gap: 0.75rem;
+    padding: 0.6rem 0.85rem; border-radius: 10px;
     font-size: 0.92rem; font-weight: 500; text-align: left; color: var(--muted);
     transition: background 160ms ease, color 160ms ease;
   }
