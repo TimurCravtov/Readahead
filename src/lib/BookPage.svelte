@@ -59,7 +59,7 @@
     if (!el) return
     const header = el.closest('header')!
     const watch = new ResizeObserver(() => {
-      const read = header.querySelector('.actions.cover')
+      const read = header.querySelector('.actions.wide')
       const room = read && getComputedStyle(read).display !== 'none' ? read.getBoundingClientRect().bottom - el.getBoundingClientRect().top : 0
       lines = Math.max(6, Math.floor(room / parseFloat(getComputedStyle(el).lineHeight)) || 6)
       if (!uncut) overflows = el.scrollHeight > el.clientHeight + 1
@@ -144,7 +144,7 @@
 
 <!-- Wide: Read under the cover. Narrow: across the page under cover and title (the other one is hidden). -->
 <!-- Read, and beside it the same menu as the book's card in the library. -->
-{#snippet readButton(where: 'cover' | 'row')}
+{#snippet readButton(where: 'wide' | 'row')}
   <div class="actions {where}">
     <button class="read" onclick={() => onRead(book)}>
       <Icon name="play" size={18} /> {book.lastReadAt ? 'Continue' : 'Read'}
@@ -178,7 +178,7 @@
         <div class="progress" aria-label="{pct}% read"><div style="width: {Math.max(2, pct)}%"></div></div>
         <p class="at">{book.progress >= 0.995 ? 'Finished' : `${pct}% read`}</p>
       {/if}
-      {@render readButton('cover')}
+      {@render readButton('wide')}
     </div>
     <div class="head">
       <h2>{book.title}</h2>
@@ -286,7 +286,7 @@
   .progress div { height: 100%; border-radius: 3px; background: var(--accent); }
   .at { margin: 0.3rem 0 0; font-size: 0.8rem; color: var(--muted); }
   .actions { display: flex; gap: 0.4rem; }
-  .actions.cover { margin-top: 0.9rem; }
+  .actions.wide { margin-top: 0.9rem; }
   .actions.row { display: none; }
   .read, .more {
     display: flex; align-items: center; justify-content: center; gap: 0.5rem; height: 44px; padding: 0 1.8rem;
@@ -332,7 +332,7 @@
     .head { align-self: center; }
     .art { grid-row: auto; }
     h2 { font-size: 1.2rem; }
-    .actions.cover { display: none; }
+    .actions.wide { display: none; }
     .actions.row { display: flex; grid-column: 1 / -1; }
     .actions.row .read, .actions.row .more { height: 50px; }
     .actions.row .more { width: 50px; }
