@@ -62,7 +62,14 @@ export interface ReaderSettings {
   pdfLayout: PdfLayoutName
   /** Keep the screen on while a book is open: for this long without a touch, key or page turn. See KEEP_AWAKE. */
   keepAwake: KeepAwakeName
+  /** Reading aloud: how fast, 1 being the voice's own pace. See SPEECH_RATES. */
+  speechRate: number
+  /** Reading aloud: the voice picked for each language ("ru", "en"), by its id. */
+  speechVoices: Record<string, string>
 }
+
+/** The speeds reading aloud steps through. */
+export const SPEECH_RATES = [0.75, 1, 1.25, 1.5, 1.75, 2]
 
 export const FONT_SIZE_MIN = 12
 export const FONT_SIZE_MAX = 36
@@ -257,6 +264,8 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   pdfInvert: false,
   pdfLayout: 'pages',
   keepAwake: 'system',
+  speechRate: 1,
+  speechVoices: {},
   // A system set to reduce motion starts with them off.
   animations: !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
 }
@@ -290,6 +299,10 @@ function load(): ReaderSettings {
     if (PDF_LAYOUTS.some((l) => l.id === saved.pdfLayout)) s.pdfLayout = saved.pdfLayout!
     if (KEEP_AWAKE.some((k) => k.id === saved.keepAwake)) s.keepAwake = saved.keepAwake!
     if (PAGE_TURNS.some((p) => p.id === saved.pageTurn)) s.pageTurn = saved.pageTurn!
+    if (SPEECH_RATES.includes(saved.speechRate as number)) s.speechRate = saved.speechRate!
+    const picked = saved.speechVoices
+    if (picked && typeof picked === 'object')
+      s.speechVoices = Object.fromEntries(Object.entries(picked).filter(([k, v]) => typeof k === 'string' && typeof v === 'string'))
     s.lineHeight = clampOrNull(saved.lineHeight, LINE_HEIGHT)
     s.paragraphSpacing = clampOrNull(saved.paragraphSpacing, PARAGRAPH_SPACING)
     s.indent = clampOrNull(saved.indent, INDENT)

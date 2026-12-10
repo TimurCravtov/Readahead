@@ -24,6 +24,7 @@
   import TocPanel from './TocPanel.svelte'
   import AnnotationsPanel, { type PanelTab } from './AnnotationsPanel.svelte'
   import SearchBar, { type SearchGroup } from './SearchBar.svelte'
+  import ReadAloud from './ReadAloud.svelte'
   import NoteDialog from './NoteDialog.svelte'
   import { deleteBookmark, listBookmarks, renameBookmark, saveBookmark, type Bookmark } from './bookmarks'
   import BookmarkCorner from './BookmarkCorner.svelte'
@@ -439,6 +440,9 @@
 
   // Search the whole book. The line stays up, and the matches marked in the text, until it is closed.
   let searchOpen = $state(false)
+  /** The read aloud player is up (ReadAloud.svelte). */
+  let aloud = $state(false)
+  const openView = () => view
   let listOpen = $state(false)
   let searchQuery = $state('')
   let searching = $state(false)
@@ -1326,7 +1330,7 @@
   }
 
   /** Push the theme, font and layout settings into the open book. */
-  function applySettings(s: Omit<ReaderSettings, 'lightTheme' | 'darkTheme' | 'highlightStyle' | 'fullscreenInfo' | 'showContinue' | 'marginsChosen' | 'customTheme' | 'appCss' | 'highlightColors' | 'volumeKeys' | 'pdfInvert' | 'pdfLayout' | 'keepAwake'>) {
+  function applySettings(s: Omit<ReaderSettings, 'lightTheme' | 'darkTheme' | 'highlightStyle' | 'fullscreenInfo' | 'showContinue' | 'marginsChosen' | 'customTheme' | 'appCss' | 'highlightColors' | 'volumeKeys' | 'pdfInvert' | 'pdfLayout' | 'keepAwake' | 'speechRate' | 'speechVoices'>) {
     const r = view?.renderer
     if (!view || !r) return
     r.setStyles?.(bookCSS(s))
@@ -2025,6 +2029,16 @@
     {/if}
     <button
       class="ghost nav"
+      class:on={aloud}
+      aria-pressed={aloud}
+      onclick={() => (aloud = !aloud)}
+      title="Read aloud"
+      aria-label="Read aloud"
+    >
+      <Icon name="listen" />
+    </button>
+    <button
+      class="ghost nav"
       class:on={drawer === 'notes'}
       aria-pressed={drawer === 'notes'}
       onclick={() => toggleDrawer('notes')}
@@ -2078,6 +2092,7 @@
     class="reader"
     bind:this={bookArea}
     class:settling={!pulling}
+    class:aloud
     style:flex={held ? 'none' : undefined}
     style:height={held ? `${held.height}px` : undefined}
     style:transform={pull ? `translateY(${pull}px)` : undefined}
@@ -2122,6 +2137,9 @@
       onDeleteHighlight={removeHighlightAt}
       onEditNote={(cfi) => (noting = highlights.find((h) => h.cfi === cfi) ?? null)}
     />
+  {/if}
+  {#if aloud && openView()}
+    <div class="aloud-slot" class:raised={controlsVisible}><ReadAloud view={openView()!} onClose={() => (aloud = false)} /></div>
   {/if}
   <div class="note" class:open={!!note} class:raised={controlsVisible} aria-hidden={!note} role="region" aria-label="Note">
     <div class="note-head">
@@ -2273,6 +2291,8 @@
     background: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   }
   .host { position: absolute; inset: 0; }
+  /* The read aloud player gets a strip of its own under the page, so it never covers the line being read. */
+  .reader.aloud { margin-bottom: 52px; }
   .reader.settling { transition: transform 0.2s ease-out; }
   /* What a pull down on the page will do, in the space it opens above the page. */
   .pull {
@@ -2300,6 +2320,10 @@
   }
   .note.open { visibility: visible; opacity: 1; transform: none; transition-delay: 0s; }
   .note.raised { bottom: 72px; } /* stay clear of the controls bar */
+  /* The read aloud player floats above the page numbers, and above the controls bar when that is up. */
+  .aloud-slot { position: absolute; left: 0; right: 0; bottom: calc(var(--footer-h) - 4px); z-index: 30; pointer-events: none; transition: bottom 200ms ease; }
+  .aloud-slot.raised { bottom: calc(var(--controls-h, 72px) + 0.75rem); }
+  .aloud-slot :global(.aloud) { pointer-events: auto; }
   .note-head { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.75rem 0.1rem 1rem; }
   .note-label { flex: 1; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
   .note-head .close {
