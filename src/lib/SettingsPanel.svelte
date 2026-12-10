@@ -740,7 +740,7 @@
   }
   /* The tabs down the side, staying in view while the settings scroll. */
   .panel.page .tabs {
-    position: sticky; top: 0.5rem; flex-direction: column; gap: 2px; margin: 0; padding: 0.25rem 0; border: none;
+    position: sticky; top: 0; flex-direction: column; gap: 2px; margin: 0; padding: 0.25rem 0; border: none;
   }
   .panel.page .tabs button {
     flex: none; display: flex; flex-direction: row; justify-content: flex-start; align-items: center; gap: 0.75rem;
