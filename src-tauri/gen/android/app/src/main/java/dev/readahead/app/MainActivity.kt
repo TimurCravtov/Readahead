@@ -3,9 +3,15 @@ package dev.readahead.app
 import android.app.Activity
 import android.content.ClipData
 import android.content.Intent
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
+import android.graphics.BitmapFactory
+import android.graphics.drawable.Icon
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
+import android.util.Base64
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
@@ -32,12 +38,16 @@ class MainActivity : TauriActivity() {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
     // Not when Android rebuilds the activity or reopens it from the recent apps: that book was opened already.
-    if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) Opened.take(intent)
+    if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
+      Opened.take(intent)
+      Asks.take(intent)
+    }
   }
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     if (Opened.take(intent)) page?.evaluateJavascript("window.dispatchEvent(new Event('readahead-open'))", null)
+    if (Asks.take(intent)) page?.evaluateJavascript("window.dispatchEvent(new Event('readahead-asks'))", null)
   }
 
   override fun onWebViewCreate(webView: WebView) {
@@ -49,6 +59,7 @@ class MainActivity : TauriActivity() {
     webView.addJavascriptInterface(Keys(this), "ReadaheadKeys")
     webView.addJavascriptInterface(Screen(this), "ReadaheadScreen")
     webView.addJavascriptInterface(speech, "ReadaheadSpeech")
+    webView.addJavascriptInterface(Shortcuts(this), "ReadaheadShortcuts")
   }
 
   /** Run a line of script in the page (from any thread). */
@@ -181,6 +192,75 @@ class Screen(private val activity: Activity) {
       else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
   }
+}
+
+/** What the app icon's shortcuts asked for ("book:<id>" or "add"), until the page takes it (jumpList.ts). */
+object Asks {
+  const val OPEN_BOOK = "dev.readahead.app.OPEN_BOOK"
+  const val ADD_BOOKS = "dev.readahead.app.ADD_BOOKS"
+  private val waiting = mutableListOf<String>()
+
+  @Synchronized
+  fun take(intent: Intent?): Boolean {
+    val ask = when (intent?.action) {
+      OPEN_BOOK -> intent.getStringExtra("book")?.let { "book:$it" }
+      ADD_BOOKS -> "add"
+      else -> null
+    } ?: return false
+    waiting.add(ask)
+    return true
+  }
+
+  @Synchronized
+  fun drain(): List<String> = waiting.toList().also { waiting.clear() }
+}
+
+/**
+ * Holding the app's icon on the home screen: the books read last, with their covers, and "Open a book". The page sends
+ * the list whenever it changes (jumpList.ts); a shortcut opens the app with an action that `Asks` takes.
+ */
+class Shortcuts(private val activity: Activity) {
+  @JavascriptInterface
+  fun set(json: String) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+    val manager = activity.getSystemService(ShortcutManager::class.java) ?: return
+    val data = JSONObject(json)
+    val icon = { base64: String? ->
+      base64?.let { Base64.decode(it, Base64.DEFAULT) }
+        ?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+        ?.let { Icon.createWithAdaptiveBitmap(it) }
+    }
+    val open = { action: String -> Intent(activity, MainActivity::class.java).setAction(action) }
+    val list = mutableListOf<ShortcutInfo>()
+    val books = data.optJSONArray("books") ?: JSONArray()
+    val room = (manager.maxShortcutCountPerActivity - 1).coerceAtLeast(0)
+    for (i in 0 until minOf(books.length(), room)) {
+      val book = books.getJSONObject(i)
+      val title = book.getString("title").ifBlank { "Book" }
+      list += ShortcutInfo.Builder(activity, "book-" + book.getString("id"))
+        .setShortLabel(if (title.length > 24) title.take(23) + "…" else title)
+        .setLongLabel(if (title.length > 40) title.take(39) + "…" else title)
+        .setIcon(icon(book.optString("icon").ifEmpty { null }) ?: Icon.createWithResource(activity, R.mipmap.ic_launcher))
+        .setIntent(open(Asks.OPEN_BOOK).putExtra("book", book.getString("id")))
+        .setRank(i + 1)
+        .build()
+    }
+    list += ShortcutInfo.Builder(activity, "add")
+      .setShortLabel("Open a book")
+      .setLongLabel("Open a book…")
+      .setIcon(icon(data.optString("add").ifEmpty { null }) ?: Icon.createWithResource(activity, R.mipmap.ic_launcher))
+      .setIntent(open(Asks.ADD_BOOKS))
+      .setRank(0)
+      .build()
+    try {
+      manager.setDynamicShortcuts(list)
+    } catch (e: Exception) {
+      // Android limits how often an app in the background may change them; the next change tries again.
+    }
+  }
+
+  @JavascriptInterface
+  fun asks(): String = JSONArray(Asks.drain()).toString()
 }
 
 /** Books other apps asked this one to open, until the page takes them. */

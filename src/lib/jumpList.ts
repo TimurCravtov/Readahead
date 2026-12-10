@@ -1,16 +1,44 @@
-// Windows: right-clicking Readahead on the taskbar lists the books read last, and "Open a book…" (jumplist.rs).
+// The books read last, and "Open a book…", one press from the app's icon:
+// - Windows: right-clicking Readahead on the taskbar (jumplist.rs);
+// - Android: holding the app's icon on the home screen (Shortcuts in MainActivity.kt).
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { coverUrl, listBooks, type Book } from './library'
 
-const SHOWN = 5
-const windows = /Windows/i.test(navigator.userAgent)
+interface AndroidShortcuts {
+  /** {books: [{id, title, icon}], add} with the icons as base64 PNG. */
+  set(json: string): void
+  /** What a shortcut asked for since the last time, as a JSON list ("book:<id>", "add"). */
+  asks(): string
+}
+const android = (window as unknown as { ReadaheadShortcuts?: AndroidShortcuts }).ReadaheadShortcuts
+const windows = !android && /Windows/i.test(navigator.userAgent)
+/** A taskbar list has room for five; a home screen menu shows four in all, "Open a book" being one. */
+const SHOWN = android ? 3 : 5
 let last = ''
 
-const ICON = 64
+/**
+ * Windows: 64px, the cover centred with the sides left clear. Android: an adaptive icon, 216px, which the home screen
+ * cuts to its own shape, so the cover sits small in the middle of a paper coloured square.
+ */
+const SIZE = android ? 216 : 64
 
-/** The cover as a square PNG: the whole cover, centred, the sides left clear. Null when there is none. */
-async function icon(book: Book): Promise<number[] | null> {
+async function png(draw: (ctx: CanvasRenderingContext2D) => void): Promise<Uint8Array | null> {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = SIZE
+  const ctx = canvas.getContext('2d')!
+  ctx.imageSmoothingQuality = 'high'
+  if (android) {
+    ctx.fillStyle = '#f3efe6'
+    ctx.fillRect(0, 0, SIZE, SIZE)
+  }
+  draw(ctx)
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'))
+  return blob ? new Uint8Array(await blob.arrayBuffer()) : null
+}
+
+/** The cover as an icon. Null when there is none. */
+async function icon(book: Book): Promise<Uint8Array | null> {
   const url = coverUrl(book)
   if (!url) return null
   try {
@@ -18,42 +46,44 @@ async function icon(book: Book): Promise<number[] | null> {
     img.crossOrigin = 'anonymous'
     img.src = url
     await img.decode()
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = ICON
-    const scale = ICON / Math.max(img.naturalWidth, img.naturalHeight)
+    // An adaptive icon's middle two thirds are always shown.
+    const room = android ? SIZE * 0.58 : SIZE
+    const scale = room / Math.max(img.naturalWidth, img.naturalHeight)
     const w = img.naturalWidth * scale
     const h = img.naturalHeight * scale
-    const ctx = canvas.getContext('2d')!
-    ctx.imageSmoothingQuality = 'high'
-    ctx.drawImage(img, (ICON - w) / 2, (ICON - h) / 2, w, h)
-    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'))
-    return blob ? [...new Uint8Array(await blob.arrayBuffer())] : null
+    return await png((ctx) => ctx.drawImage(img, (SIZE - w) / 2, (SIZE - h) / 2, w, h))
   } catch {
     return null
   }
 }
 
-/** A plus for "Open a book…", in the colour of the list's text (it follows Windows' light or dark mode). */
-async function plusIcon(): Promise<number[] | null> {
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = ICON
-  const ctx = canvas.getContext('2d')!
-  ctx.strokeStyle = matchMedia('(prefers-color-scheme: dark)').matches ? '#ffffff' : '#1a1a1a'
-  ctx.lineWidth = ICON / 10
-  ctx.lineCap = 'round'
-  ctx.beginPath()
-  ctx.moveTo(ICON / 2, ICON * 0.2)
-  ctx.lineTo(ICON / 2, ICON * 0.8)
-  ctx.moveTo(ICON * 0.2, ICON / 2)
-  ctx.lineTo(ICON * 0.8, ICON / 2)
-  ctx.stroke()
-  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'))
-  return blob ? [...new Uint8Array(await blob.arrayBuffer())] : null
+/** A plus for "Open a book…": on Windows in the colour of the list's text (it follows light or dark mode). */
+function plusIcon() {
+  return png((ctx) => {
+    const dark = matchMedia('(prefers-color-scheme: dark)').matches
+    ctx.strokeStyle = android ? '#1a1a1a' : dark ? '#ffffff' : '#1a1a1a'
+    ctx.lineWidth = SIZE / (android ? 18 : 10)
+    ctx.lineCap = 'round'
+    const [a, b] = android ? [0.36, 0.64] : [0.2, 0.8]
+    ctx.beginPath()
+    ctx.moveTo(SIZE / 2, SIZE * a)
+    ctx.lineTo(SIZE / 2, SIZE * b)
+    ctx.moveTo(SIZE * a, SIZE / 2)
+    ctx.lineTo(SIZE * b, SIZE / 2)
+    ctx.stroke()
+  })
+}
+
+function base64(bytes: Uint8Array | null) {
+  if (!bytes) return null
+  let text = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(text)
 }
 
 /** Keep the list to the books read last, newest first, with their covers. Only sent when it changed. */
 export async function showRecentBooks(books: Book[]) {
-  if (!windows) return
+  if (!windows && !android) return
   const recent = books
     .filter((b) => b.lastReadAt)
     .sort((a, b) => b.lastReadAt! - a.lastReadAt!)
@@ -62,9 +92,16 @@ export async function showRecentBooks(books: Book[]) {
   const now = JSON.stringify([dark, recent.map((b) => [b.id, b.title, b.coverPath])])
   if (now === last) return
   last = now
-  const listed = await Promise.all(recent.map(async (b) => ({ id: b.id, title: b.title, icon: await icon(b) })))
-  const addIcon = await plusIcon()
-  if (now === last) invoke('set_recent_books', { books: listed, addIcon }).catch(console.warn)
+  const icons = await Promise.all(recent.map(icon))
+  const add = await plusIcon()
+  if (now !== last) return // the list changed again meanwhile
+  if (android) {
+    const books = recent.map((b, i) => ({ id: b.id, title: b.title, icon: base64(icons[i]!) }))
+    android.set(JSON.stringify({ books, add: base64(add) }))
+  } else {
+    const books = recent.map((b, i) => ({ id: b.id, title: b.title, icon: icons[i] ? [...icons[i]!] : null }))
+    invoke('set_recent_books', { books, addIcon: add ? [...add] : null }).catch(console.warn)
+  }
 }
 
 /**
@@ -72,9 +109,8 @@ export async function showRecentBooks(books: Book[]) {
  * it was running already. Returns how to stop listening.
  */
 export function onJumpList(open: (b: Book) => void, add: () => void): () => void {
-  if (!windows) return () => {}
-  const check = async () => {
-    for (const ask of (await invoke<string[] | null>('take_asks')) ?? []) {
+  const handle = async (asks: string[]) => {
+    for (const ask of asks) {
       if (ask === 'add') add()
       else if (ask.startsWith('book:')) {
         const book = (await listBooks()).find((b) => b.id === ask.slice(5))
@@ -82,6 +118,14 @@ export function onJumpList(open: (b: Book) => void, add: () => void): () => void
       }
     }
   }
+  if (android) {
+    const check = () => handle(JSON.parse(android.asks()) as string[]).catch(console.error)
+    check()
+    addEventListener('readahead-asks', check)
+    return () => removeEventListener('readahead-asks', check)
+  }
+  if (!windows) return () => {}
+  const check = async () => handle((await invoke<string[] | null>('take_asks')) ?? [])
   check().catch(console.error)
   const off = listen('open-asks', () => check().catch(console.error))
   return () => off.then((stop) => stop(), console.error)

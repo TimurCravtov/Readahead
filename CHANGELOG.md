@@ -16,7 +16,8 @@ each with a list.
   pages, with speed, pitch, voice and a sleep timer. Select text to read from there.
 - Pick several books to pin, move, tag, sync or remove them together: Ctrl or Shift + click, the tick on a cover,
   or Select in a book's menu on a phone.
-- On Windows, right-click Readahead on the taskbar for the books you read last, with their covers, and to open a new one.
+- Right-click Readahead on the Windows taskbar, or hold its icon on an Android home screen, for the books you read
+  last, with their covers, and to open a new one.
 - PDFs can scroll like in a browser, with all pages in one column, or show one page at a time, centred, instead of two
   side by side (Settings, Theme, PDF).
 - Search can match capital letters and whole words only (the Aa and ab buttons in the search field).

@@ -78,6 +78,7 @@
     })
     return () => {
       stopOpening()
+      stopJumpList()
       listener.then((l) => l.unregister())
       signIn.then((off) => off())
     }
