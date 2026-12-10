@@ -473,6 +473,9 @@
               onRead={onOpen}
               onTags={(book) => (dialog = { kind: 'tags', book })}
               onMove={(book) => (dialog = { kind: 'moveBook', book })}
+              onRemove={remove}
+              onSync={setSync}
+              onShare={share}
               canMerge={tagsOf(books).length > 1}
               onTag={tagAction}
             />

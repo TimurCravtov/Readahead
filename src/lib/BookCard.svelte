@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { canShare, coverUrl, type Book } from './library'
+  import { coverUrl, type Book } from './library'
   import Icon, { type IconName } from './Icon.svelte'
   import { ago } from './sync.svelte'
-  import { bookMenu, menuAction as act, openMenuAtPointer, toggleMenuAtButton } from './bookMenu.svelte'
-  import Menu from './Menu.svelte'
-  import { isPinned, togglePin } from './pins.svelte'
+  import { bookMenu, openMenuAtPointer, toggleMenuAtButton } from './bookMenu.svelte'
+  import BookActions from './BookActions.svelte'
+  import { isPinned } from './pins.svelte'
 
   let {
     book,
@@ -108,57 +108,7 @@
 </article>
 
 {#if open}
-  <Menu>
-    <button role="menuitem" onclick={act(() => onOpen(book))}>
-      <Icon name="play" size={14} /> {book.lastReadAt ? 'Continue reading' : 'Start reading'}
-    </button>
-    <button role="menuitem" onclick={act(() => togglePin(book.id))}>
-      <Icon name="pin" size={14} /> {pinned ? 'Unpin' : 'Pin to top'}
-    </button>
-    <button role="menuitem" onclick={act(() => onMove(book))}>
-      <Icon name="folder" size={14} /> Move to folder…
-    </button>
-    <button role="menuitem" onclick={act(() => onTags(book))}>
-      <Icon name="tag" size={14} /> Tags…
-    </button>
-    {#if canShare}
-      <button role="menuitem" onclick={act(() => onShare(book))}>
-        <Icon name="share" size={14} /> Share…
-      </button>
-    {/if}
-
-    {#if syncOn}
-      <hr />
-      <div class="state" class:off={!book.syncEnabled}><Icon name={sync.icon} size={14} /> {sync.long}</div>
-      {#if book.syncEnabled}
-        <button role="menuitem" onclick={act(() => onSync(book, false))}>
-          <Icon name="cloudOff" size={14} /> Stop syncing this book
-        </button>
-      {:else}
-        <button role="menuitem" onclick={act(() => onSync(book, true))}>
-          <Icon name="cloud" size={14} /> Sync this book
-        </button>
-      {/if}
-      <hr />
-      {#if book.syncEnabled}
-        <button role="menuitem" onclick={act(() => onRemove(book, false))}>
-          <Icon name="trash" size={14} /> Remove from this device only
-        </button>
-        <button role="menuitem" class="danger" onclick={act(() => onRemove(book, true))}>
-          <Icon name="trash" size={14} /> Delete everywhere
-        </button>
-      {:else}
-        <button role="menuitem" class="danger" onclick={act(() => onRemove(book, false))}>
-          <Icon name="trash" size={14} /> Remove from library
-        </button>
-      {/if}
-    {:else}
-      <hr />
-      <button role="menuitem" class="danger" onclick={act(() => onRemove(book, false))}>
-        <Icon name="trash" size={14} /> Remove from library
-      </button>
-    {/if}
-  </Menu>
+  <BookActions {book} {syncOn} {onOpen} {onRemove} {onSync} {onMove} {onTags} {onShare} />
 {/if}
 
 <style>
@@ -225,9 +175,6 @@
     padding: 0 0.4rem; border-radius: 999px; font-size: 0.68rem; line-height: 1.5;
     color: var(--muted); background: color-mix(in srgb, var(--fg) 7%, transparent);
   }
-  .state { display: flex; align-items: center; gap: 0.65rem; padding: 0.35rem 0.65rem; font-size: 0.78rem; color: var(--muted); }
-  :global(html.mobile) .state { gap: 0.8rem; font-size: 0.88rem; }
-  .state:not(.off) { color: #3a9a5b; }
 
   /* Sync status chip on the cover. */
   .badge {

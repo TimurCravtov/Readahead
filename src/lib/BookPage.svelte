@@ -2,7 +2,8 @@
   import { onMount, tick } from 'svelte'
   import Icon from './Icon.svelte'
   import TagMenu from './TagMenu.svelte'
-  import { bookMenu, openMenuAtPointer } from './bookMenu.svelte'
+  import BookActions from './BookActions.svelte'
+  import { bookMenu, openMenuAtPointer, toggleMenuAtButton } from './bookMenu.svelte'
   import type { TagAction } from './folders'
   import { coverUrl, readDetails, type Book, type BookDetails } from './library'
   import { listBookmarks, type Bookmark } from './bookmarks'
@@ -18,6 +19,9 @@
     onRead,
     onTags,
     onMove,
+    onRemove,
+    onSync,
+    onShare,
     canMerge,
     onTag,
   }: {
@@ -29,6 +33,9 @@
     onRead: (b: Book, at?: string) => void
     onTags: (b: Book) => void
     onMove: (b: Book) => void
+    onRemove: (b: Book, everywhere: boolean) => void
+    onSync: (b: Book, enabled: boolean) => void
+    onShare: (b: Book) => void
     /** There is another tag in the library to merge with. */
     canMerge: boolean
     onTag: (action: TagAction, tag: string) => void
@@ -161,9 +168,25 @@
       {@render readButton('cover')}
     </div>
     <div class="head">
-      <h2>{book.title}</h2>
+      <div class="title-row">
+        <h2>{book.title}</h2>
+        <!-- The same menu as the book's card in the library. -->
+        <button
+          class="more"
+          aria-label="More actions"
+          title="More actions"
+          aria-haspopup="menu"
+          aria-expanded={bookMenu.id === book.id}
+          onclick={(e) => toggleMenuAtButton(book.id, e)}
+        >
+          <Icon name="more" />
+        </button>
+      </div>
       <p class="author">{book.author || 'Unknown author'}</p>
     </div>
+    {#if bookMenu.id === book.id}
+      <BookActions {book} {syncOn} onOpen={(b) => onRead(b)} {onRemove} {onSync} {onMove} {onTags} {onShare} />
+    {/if}
     {@render readButton('row')}
     <!-- Wide: beside the cover, right under the title and author. -->
     <div class="desc">
@@ -258,6 +281,13 @@
   }
   .head { min-width: 0; }
   h2 { margin: 0; font-size: 1.5rem; line-height: 1.25; overflow-wrap: anywhere; }
+  .title-row { display: flex; align-items: flex-start; gap: 0.5rem; }
+  .title-row h2 { flex: 1; min-width: 0; }
+  .more {
+    display: grid; place-items: center; flex-shrink: 0; width: 34px; height: 34px; padding: 0; margin: -2px -6px 0 0;
+    border: none; border-radius: 10px; color: var(--muted);
+  }
+  .more:hover, .more[aria-expanded='true'] { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
   .author { margin: 0.35rem 0 0; color: var(--muted); }
   .progress { height: 5px; margin-top: 0.9rem; border-radius: 3px; background: color-mix(in srgb, var(--fg) 10%, transparent); }
   .progress div { height: 100%; border-radius: 3px; background: var(--accent); }
