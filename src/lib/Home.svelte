@@ -2,6 +2,7 @@
   import { onMount, untrack } from 'svelte'
   import { open, ask } from '@tauri-apps/plugin-dialog'
   import { getCurrentWebview } from '@tauri-apps/api/webview'
+  import { getCurrentWindow } from '@tauri-apps/api/window'
   import {
     listBooks,
     importBook,
@@ -392,6 +393,33 @@
   }
 
   // Ctrl+A picks every book shown, Esc lets them all go. Not while typing, nor over a dialog or a menu.
+  // The back button is also where one grabs the title bar: pressed and moved, it drags the window instead.
+  let dragged = false
+  function backPress(e: PointerEvent) {
+    if (e.button !== 0 || e.pointerType === 'touch') return
+    dragged = false
+    const x = e.clientX
+    const y = e.clientY
+    const move = (m: PointerEvent) => {
+      if (Math.hypot(m.clientX - x, m.clientY - y) < 4) return
+      dragged = true
+      stop()
+      getCurrentWindow().startDragging().catch(console.warn)
+    }
+    const stop = () => {
+      removeEventListener('pointermove', move)
+      removeEventListener('pointerup', stop)
+    }
+    addEventListener('pointermove', move)
+    addEventListener('pointerup', stop)
+  }
+  /** A click that ends a drag is not a click (one from the keyboard, detail 0, always is). */
+  function backClick(e: MouseEvent) {
+    const wasDrag = dragged && e.detail > 0
+    dragged = false
+    if (!wasDrag) goUp()
+  }
+
   function selectionKeys(e: KeyboardEvent) {
     if (page !== 'library' || dialog || bookMenu.id) return
     // Ctrl+F: to the library's search, its text picked so typing replaces it.
@@ -487,7 +515,7 @@
 
 {#snippet back()}
   <!-- The arrow and the page's name are one button back: no box around it, the arrow nudges left on hover. -->
-  <button class="bar-back" onclick={goUp} title="Back (Esc)">
+  <button class="bar-back" onclick={backClick} onpointerdown={backPress} title="Back (Esc)">
     <Icon name="back" />
     <span class="bar-title">
     {#if page === 'notes'}
