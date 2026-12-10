@@ -564,7 +564,7 @@
     border-radius: 8px; background: transparent; cursor: pointer;
   }
   .css { margin-top: 0.7rem; interpolate-size: allow-keywords; }
-  .css summary { cursor: pointer; font-size: 0.85rem; padding: 0.2rem 0; }
+  .css summary { cursor: pointer; font-size: 0.85rem; padding: 0.2rem 0; user-select: none; -webkit-user-select: none; }
   /* Opening grows the section to its height and fades it in; closing shrinks it back. */
   .css::details-content {
     block-size: 0; overflow: hidden; opacity: 0;
