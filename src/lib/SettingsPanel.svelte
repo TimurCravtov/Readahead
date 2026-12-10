@@ -23,6 +23,7 @@
     INDENT,
     MARGIN_MIN,
     MARGIN_MAX,
+    BRIGHTNESS,
     currentPalette,
     customPalette,
     type CustomColors,
@@ -48,14 +49,14 @@
   // for more, each with a heading, and for what is about the library rather than one book (sync, the reminder).
   type Section =
     | 'pdf' | 'theme' | 'highlights' | 'css' | 'font' | 'spacing' | 'layout' | 'buttons' | 'turn' | 'margins'
-    | 'library' | 'reminder' | 'sync' | 'awake' | 'fullscreen' | 'motion' | 'update' | 'about'
+    | 'library' | 'reminder' | 'sync' | 'brightness' | 'awake' | 'fullscreen' | 'motion' | 'update' | 'about'
   interface TabInfo { id: Tab; label: string; icon: IconName; about?: string; sections: Section[] }
   const PANEL_TABS: TabInfo[] = [
     { id: 'theme', label: 'Theme', icon: 'palette', sections: ['theme', 'css'] },
     { id: 'text', label: 'Text', icon: 'font', sections: ['font', 'spacing'] },
     { id: 'pages', label: 'Pages', icon: 'layoutDouble', sections: ['pdf', 'layout', 'turn', 'margins', 'buttons'] },
     { id: 'highlights', label: 'Highlights', icon: 'marker', sections: ['highlights'] },
-    { id: 'screen', label: 'Screen', icon: 'screen', sections: ['awake', 'fullscreen', 'motion'] },
+    { id: 'screen', label: 'Screen', icon: 'screen', sections: ['brightness', 'awake', 'fullscreen', 'motion'] },
   ]
   const PAGE_TABS: TabInfo[] = [
     { id: 'theme', label: 'Appearance', icon: 'palette', about: 'Colours for every book you read.', sections: ['theme', 'highlights'] },
@@ -63,7 +64,7 @@
     { id: 'pages', label: 'Pages', icon: 'layoutDouble', about: 'How a book is laid out and how you move through it.', sections: ['layout', 'turn', 'margins', 'buttons', 'pdf'] },
     { id: 'library', label: 'Library', icon: 'book', about: 'Your books, and a nudge to read them.', sections: ['library', 'reminder'] },
     { id: 'sync', label: 'Sync', icon: 'cloud', about: 'Your books, places and notes on all your devices.', sections: ['sync'] },
-    { id: 'screen', label: 'Screen', icon: 'screen', about: 'What the screen does while you read.', sections: ['awake', 'fullscreen', 'motion'] },
+    { id: 'screen', label: 'Screen', icon: 'screen', about: 'What the screen does while you read.', sections: ['brightness', 'awake', 'fullscreen', 'motion'] },
     { id: 'advanced', label: 'Advanced', icon: 'code', about: 'Your own styles, for the books and for the app.', sections: ['css'] },
     { id: 'about', label: 'About', icon: 'info', sections: ['update', 'about'] },
   ]
@@ -490,6 +491,36 @@
   {#if show('reminder') && reminders}<ReminderSection />{/if}
   {#if show('sync')}<SyncSection />{/if}
 
+  {#if show('brightness')}
+  <section>
+    <h3>Brightness</h3>
+    <div class="row">
+      <div class="row-head">
+        <span>While you read</span>
+        <span class="px">{settings.brightness === null ? 'System' : `${Math.round(settings.brightness * 100)}%`}</span>
+      </div>
+      <input
+        type="range"
+        min={BRIGHTNESS.min}
+        max={BRIGHTNESS.max}
+        step={BRIGHTNESS.step}
+        value={settings.brightness ?? 1}
+        aria-label="Brightness"
+        oninput={(e) => updateSettings({ brightness: +e.currentTarget.value })}
+      />
+    </div>
+    <label class="switch">
+      <span>Follow the system</span>
+      <input
+        type="checkbox"
+        role="switch"
+        checked={settings.brightness === null}
+        onchange={(e) => updateSettings({ brightness: e.currentTarget.checked ? null : 0.6 })}
+      />
+    </label>
+    <p class="note">{isMobile ? 'Only while a book is open; your phone goes back to its own brightness after.' : 'A computer dims the window while a book is open; it cannot change the monitor itself.'}</p>
+  </section>
+  {/if}
   {#if show('awake')}
   <section>
     <h3>Keep screen on</h3>

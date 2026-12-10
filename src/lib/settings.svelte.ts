@@ -68,12 +68,15 @@ export interface ReaderSettings {
   speechPitch: number
   /** Reading aloud: the voice picked for each language ("ru", "en"), by its id. */
   speechVoices: Record<string, string>
+  /** How bright the screen is while a book is open, 0.05..1; null leaves it to the system. See BRIGHTNESS. */
+  brightness: number | null
 }
 
 /** How fast reading aloud may go, and the speeds offered with one tap. */
 export const SPEECH_RATE = { min: 0.5, max: 3, step: 0.05 }
 export const SPEECH_RATE_PRESETS = [0.8, 1, 1.25, 1.5, 2]
 export const SPEECH_PITCH = { min: 0.5, max: 1.5, step: 0.05 }
+export const BRIGHTNESS = { min: 0.05, max: 1, step: 0.01 }
 
 export const FONT_SIZE_MIN = 12
 export const FONT_SIZE_MAX = 36
@@ -271,6 +274,7 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   speechRate: 1,
   speechPitch: 1,
   speechVoices: {},
+  brightness: null,
   // A system set to reduce motion starts with them off.
   animations: !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
 }
@@ -306,6 +310,7 @@ function load(): ReaderSettings {
     if (PAGE_TURNS.some((p) => p.id === saved.pageTurn)) s.pageTurn = saved.pageTurn!
     s.speechRate = clampOrNull(saved.speechRate, SPEECH_RATE) ?? 1
     s.speechPitch = clampOrNull(saved.speechPitch, SPEECH_PITCH) ?? 1
+    s.brightness = clampOrNull(saved.brightness, BRIGHTNESS)
     const picked = saved.speechVoices
     if (picked && typeof picked === 'object')
       s.speechVoices = Object.fromEntries(Object.entries(picked).filter(([k, v]) => typeof k === 'string' && typeof v === 'string'))

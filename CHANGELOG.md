@@ -14,6 +14,7 @@ each with a list.
 - A Continue reading widget for the Android home screen: the book you're reading, its cover and how far you are, one
   tap from your page. A second widget, A book, shows a book you pick. Resize either one: down to one cell, it
   shows just the cover.
+- Set the screen's brightness while you read (Settings → Screen). On a computer the window dims itself.
 - Sync can be turned off for a while without signing out (Settings → Sync), and back on with nothing to set up again.
 - Read aloud: the book is read with your device's voices from the page you're on, marking each sentence and turning
   pages, with speed, pitch, voice and a sleep timer. Select text to read from there.
@@ -22,7 +23,7 @@ each with a list.
 - Right-click Readahead on the Windows taskbar, or hold its icon on an Android home screen, for the books you read
   last, with their covers, and to open a new one.
 - PDFs can scroll like in a browser, with all pages in one column, or show one page at a time, centred, instead of two
-  side by side (Settings, Theme, PDF).
+  side by side (Settings → Pages).
 - Search can match capital letters and whole words only (the Aa and ab buttons in the search field).
 - On a computer, hold the right mouse button and move to drag a PDF around.
 - PDFs have zoom buttons at the top on a computer: minus, the size (click it to fit the page again) and plus.

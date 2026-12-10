@@ -13,6 +13,7 @@
   import { openLink } from './links'
   import { remindAbout } from './reminder'
   import { keepScreenOn, userActive } from './keepAwake'
+  import { screenBrightness } from './brightness'
   import { bookShown } from './openBook'
   import TitleBar from './TitleBar.svelte'
   import Icon from './Icon.svelte'
@@ -1355,7 +1356,7 @@
   }
 
   /** Push the theme, font and layout settings into the open book. */
-  function applySettings(s: Omit<ReaderSettings, 'lightTheme' | 'darkTheme' | 'highlightStyle' | 'fullscreenInfo' | 'showContinue' | 'marginsChosen' | 'customTheme' | 'appCss' | 'highlightColors' | 'volumeKeys' | 'pdfInvert' | 'pdfLayout' | 'keepAwake' | 'speechRate' | 'speechPitch' | 'speechVoices'>) {
+  function applySettings(s: Omit<ReaderSettings, 'lightTheme' | 'darkTheme' | 'highlightStyle' | 'fullscreenInfo' | 'showContinue' | 'marginsChosen' | 'customTheme' | 'appCss' | 'highlightColors' | 'volumeKeys' | 'pdfInvert' | 'pdfLayout' | 'keepAwake' | 'speechRate' | 'speechPitch' | 'speechVoices' | 'brightness'>) {
     const r = view?.renderer
     if (!view || !r) return
     r.setStyles?.(bookCSS(s))
@@ -1855,6 +1856,7 @@
 
   // The screen stays on while a book is open, as long as the setting says.
   $effect(() => keepScreenOn(KEEP_AWAKE.find((k) => k.id === settings.keepAwake)?.minutes ?? 0))
+  $effect(() => screenBrightness(settings.brightness))
 
   // A PDF scrolling on a computer: its scrollbar is never under the title bar or the controls. The scrolling area always
   // leaves their room (making way only while they were up moved the scrollbar under the pointer, which hid them again),

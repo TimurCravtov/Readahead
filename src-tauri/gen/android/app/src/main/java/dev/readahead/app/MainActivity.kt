@@ -193,6 +193,16 @@ class Screen(private val activity: Activity) {
       else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
   }
+
+  /** This window's brightness, 0..1, while a book is open; below 0 gives it back to the system. */
+  @JavascriptInterface
+  fun brightness(level: Float) {
+    activity.runOnUiThread {
+      val attrs = activity.window.attributes
+      attrs.screenBrightness = if (level < 0f) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE else level.coerceIn(0.01f, 1f)
+      activity.window.attributes = attrs
+    }
+  }
 }
 
 /** What the app icon's shortcuts asked for ("book:<id>" or "add"), until the page takes it (jumpList.ts). */
