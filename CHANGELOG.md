@@ -33,6 +33,7 @@ each with a list.
 
 - Ctrl and the mouse wheel zoom in small steps; a high-resolution wheel no longer zooms all the way in at once.
 - The contents open for books where two chapters point to the same place (some PDFs).
+- In a narrow window, the reader's progress line no longer covers the buttons in its bottom bar.
 
 ## 0.7.0 — 2026-12-09
 
