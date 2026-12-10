@@ -821,7 +821,7 @@
 {/if}
 
 <style>
-  .bar-title { margin: 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 1.2rem; font-family: Georgia, 'Times New Roman', serif; animation: from-right 240ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .bar-title { margin: 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 1.05rem; font-weight: 600; animation: from-right 240ms cubic-bezier(0.2, 0.8, 0.2, 1); }
   .bar-count { color: var(--muted); font-size: 0.85rem; font-family: system-ui, sans-serif; font-variant-numeric: tabular-nums; }
   /* The scrollbar's room is always reserved, so the page does not shift sideways when it grows tall enough to need one. */
   .home { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; padding: 1.5rem 2rem 3rem; overflow-x: hidden; }
