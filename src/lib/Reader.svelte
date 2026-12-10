@@ -1216,7 +1216,6 @@
 
   // On a phone, or in a narrow window, there is no room for anything beside the search.
   const narrow = new MediaQuery('max-width: 720px')
-  const tiny = new MediaQuery('max-width: 520px') // no room for the zoom buttons in the title bar
   const searchFillsBar = $derived(searchOpen && (isMobile || narrow.current))
   /** The title bar is up with the controls and panels, and while searching, since the search is in it. */
   const titleUp = $derived(controlsVisible || tocOpen || !!drawer || searchOpen)
@@ -1994,7 +1993,7 @@
   {/snippet}
   {#snippet actions()}
     {#if !searchFillsBar}
-    {#if fixedLayout && !isMobile && !searchOpen && !tiny.current}
+    {#if fixedLayout && !isMobile && !searchOpen}
       <div class="zoom" role="group" aria-label="Zoom">
         <button class="ghost nav" onclick={() => zoomSteps(-3)} title="Zoom out (Ctrl+−)" aria-label="Zoom out">
           <Icon name="minus" size={18} />
@@ -2242,10 +2241,17 @@
   /* The zoom buttons: minus, the size (a click fits the page again), plus. */
   .zoom { display: flex; align-items: center; margin-right: 0.35rem; }
   .zoom .pct {
+    display: grid; place-items: center; text-align: center;
     min-width: 3.4rem; height: 30px; padding: 0 0.3rem; border-radius: 8px; font-size: 0.8rem;
     font-variant-numeric: tabular-nums; color: var(--muted);
   }
   .zoom .pct:hover { color: var(--fg); }
+  /* A narrow window (down to the smallest, 480 px): the same, closer together. */
+  @media (max-width: 720px) {
+    .zoom { margin-right: 0.15rem; }
+    .zoom :global(.ghost.nav) { width: 28px; padding: 0; }
+    .zoom .pct { min-width: 2.6rem; padding: 0; font-size: 0.75rem; }
+  }
   /* The chapter name above the page and the status line under it each take --footer-h, so the margin above the text and
      below it come out equal. */
   .stage { --footer-h: 28px; flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; overflow: hidden; }
