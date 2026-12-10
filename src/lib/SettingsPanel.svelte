@@ -563,8 +563,15 @@
     width: 100%; height: 34px; padding: 0; border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
     border-radius: 8px; background: transparent; cursor: pointer;
   }
-  .css { margin-top: 0.7rem; }
+  .css { margin-top: 0.7rem; interpolate-size: allow-keywords; }
   .css summary { cursor: pointer; font-size: 0.85rem; padding: 0.2rem 0; }
+  /* Opening grows the section to its height and fades it in; closing shrinks it back. */
+  .css::details-content {
+    block-size: 0; overflow: hidden; opacity: 0;
+    transition: block-size 240ms ease, opacity 240ms ease, content-visibility 240ms allow-discrete;
+  }
+  .css[open]::details-content { block-size: auto; opacity: 1; }
+  :global(html.no-motion) .css::details-content { transition: none; }
   .css .note { margin: 0.4rem 0; }
   .css label { display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.5rem; font-size: 0.75rem; color: var(--muted); }
   .css textarea {
