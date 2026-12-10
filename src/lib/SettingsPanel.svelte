@@ -766,6 +766,8 @@
   }
   .panel.page .fs { margin: 0 0 0.6rem; padding: 0.7rem 0.85rem; border: none; border-radius: 12px; font-size: 0.95rem; background: color-mix(in srgb, var(--fg) 7%, transparent); }
   .panel.page .fs:last-child { margin-bottom: 0; }
+  /* Six palettes in one row when there is room for them. */
+  @media (min-width: 761px) { .panel.page .palettes { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 
   /* Narrow windows and phones: the tabs become a row along the top that scrolls sideways. */
   @media (max-width: 760px) {
