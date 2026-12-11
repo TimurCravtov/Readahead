@@ -4,7 +4,8 @@
   import { openLink } from './links'
   import { previews, searchEngines, searchWith, type Preview } from './lookup'
 
-  // Searching for selected words: what Wikipedia says, right here, and the other engines a tap away.
+  // Searching for selected words: what Wikipedia says, right here, and the search engines (the usual one first) a tap
+  // away in the browser.
   let { words, language, onClose }: { words: string; language: string; onClose: () => void } = $props()
 
   let query = $state(untrack(() => words))
@@ -43,12 +44,7 @@
     <button type="button" class="close" aria-label="Close" onclick={onClose}><Icon name="close" size={16} /></button>
   </form>
 
-  <div class="engines">
-    {#each engines as engine, i (engine.id)}
-      <button class:usual={i === 0} onclick={() => searchWith(engine, query.trim() || asked, language)}>{engine.label}</button>
-    {/each}
-  </div>
-
+  <h3>Wikipedia <span>{language}</span></h3>
   <ul>
     {#each results ?? [] as r (r.url)}
       <li>
@@ -59,12 +55,16 @@
       </li>
     {/each}
   </ul>
-  <p class="state">
-    {#if failed}Couldn't reach Wikipedia. The engines above still work.
-    {:else if !results}Searching…
-    {:else if !results.length}Nothing on Wikipedia ({language}) for this.
-    {:else}From Wikipedia ({language}){/if}
-  </p>
+  {#if failed}<p class="state">Couldn't reach Wikipedia.</p>
+  {:else if !results}<p class="state">Searching…</p>
+  {:else if !results.length}<p class="state">Nothing on Wikipedia for this.</p>{/if}
+
+  <div class="engines" role="group" aria-label="Search in the browser">
+    <span>Open in browser:</span>
+    {#each engines as engine (engine.id)}
+      <button onclick={() => searchWith(engine, query.trim() || asked, language)}>{engine.label} ↗</button>
+    {/each}
+  </div>
 </div>
 
 <style>
@@ -83,12 +83,17 @@
   }
   .field input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; color: var(--fg); font: inherit; }
   .close { display: grid; place-items: center; width: 38px; padding: 0; border: none; border-radius: 50%; }
-  .engines { display: flex; flex-shrink: 0; gap: 0.35rem; overflow-x: auto; scrollbar-width: none; }
+  h3 { margin: 0 0.4rem -0.3rem; font-size: 0.85rem; }
+  h3 span { color: var(--muted); font-weight: 400; }
+  .engines {
+    display: flex; flex-shrink: 0; align-items: center; gap: 0.35rem; overflow-x: auto; scrollbar-width: none; padding-top: 0.55rem;
+    border-top: 1px solid color-mix(in srgb, var(--muted) 22%, transparent);
+  }
+  .engines > span { flex-shrink: 0; color: var(--muted); font-size: 0.8rem; }
   .engines button {
     flex-shrink: 0; padding: 0.3rem 0.8rem; border: none; border-radius: 999px; font-size: 0.85rem;
     background: color-mix(in srgb, var(--fg) 7%, transparent);
   }
-  .engines button.usual { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); font-weight: 600; }
   ul { margin: 0; padding: 0; list-style: none; overflow-y: auto; min-height: 0; }
   li button {
     display: flex; align-items: flex-start; gap: 0.7rem; width: 100%; padding: 0.55rem 0.4rem; border: none; border-radius: 10px; text-align: left;
