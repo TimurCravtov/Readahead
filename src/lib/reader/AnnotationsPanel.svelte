@@ -4,7 +4,7 @@
 
 <script lang="ts">
   import { cubicOut } from 'svelte/easing'
-  import Icon, { type IconName } from '../ui/Icon.svelte'
+  import Icon from '../ui/Icon.svelte'
   import { sidePanel } from './sidePanel'
   import { settings } from '../settings/settings.svelte'
   import { colorValue, type Highlight } from './highlights'
@@ -20,8 +20,6 @@
     bookmarked,
     renameCfi,
     pageOf,
-    onTab,
-    onClose,
     onToggleBookmark,
     onJump,
     onDeleteBookmark,
@@ -44,8 +42,6 @@
     renameCfi: string | null
     /** "p. 12" for a 0..1 position in the book, or '' if unknown. */
     pageOf: (progress: number | null) => string
-    onTab: (t: PanelTab) => void
-    onClose: () => void
     onToggleBookmark: () => void
     onJump: (cfi: string) => void
     onDeleteBookmark: (cfi: string) => void
@@ -103,22 +99,14 @@
     el.focus()
     el.select()
   }
-  // In the order of their buttons in the title bar. (Searching has a line of its own, SearchBar.)
-  const ALL_TABS: { id: PanelTab; label: string; icon: IconName }[] = [
-    { id: 'notes', label: 'Notes', icon: 'notes' },
-    { id: 'bookmarks', label: 'Bookmarks', icon: 'bookmark' },
-    { id: 'characters', label: 'Characters', icon: 'person' },
-  ]
-  const tabs = $derived(ALL_TABS.filter((t) => t.id !== 'characters' || settings.characters))
-  const counts = $derived({ notes: highlights.length, bookmarks: bookmarks.length, characters: characters.length })
-
-  // The open tab is a bubble with its name; the others are only their icons. Its list comes in from the side of the
-  // tab it was opened from: from the right when the new tab is to the right of the old one.
-  const index = $derived(tabs.findIndex((t) => t.id === tab))
-  let from = 0
+  // Which list is open is shown by its button in the title bar, lit. Opening another, its list comes in from that
+  // button's side: from the right when it is to the right of the last one.
+  const ORDER: PanelTab[] = ['notes', 'bookmarks', 'characters']
+  const index = $derived(ORDER.indexOf(tab))
+  let from = -1
   let side = $state(0)
   $effect.pre(() => {
-    side = Math.sign(index - from)
+    side = from < 0 ? 0 : Math.sign(index - from)
     from = index
   })
   const slideIn = (_node: Element) => ({
@@ -128,27 +116,11 @@
   })
 </script>
 
-<aside class="panel" aria-label="Notes, bookmarks and characters" transition:sidePanel={{ from: 'right' }}>
-  <header>
-    <div class="tabs" role="tablist">
-      {#each tabs as t (t.id)}
-        <button
-          role="tab"
-          aria-selected={tab === t.id}
-          aria-label={t.label}
-          title={t.label}
-          class:active={tab === t.id}
-          onclick={() => onTab(t.id)}
-        >
-          <Icon name={t.icon} size={18} filled={tab === t.id && t.id === 'bookmarks'} />
-          <span class="name" aria-hidden="true"><span>{t.label}</span></span>
-          {#if counts[t.id]}<span class="count">{counts[t.id]}</span>{/if}
-        </button>
-      {/each}
-    </div>
-    <button class="close" aria-label="Close" onclick={onClose}><Icon name="close" size={16} /></button>
-  </header>
-
+<aside
+  class="panel"
+  aria-label={tab === 'notes' ? 'Notes' : tab === 'bookmarks' ? 'Bookmarks' : 'Characters'}
+  transition:sidePanel={{ from: 'right' }}
+>
   {#key tab}
   <div class="body" in:slideIn>
     {#if tab === 'bookmarks'}
@@ -272,34 +244,6 @@
     box-shadow: -12px 0 32px rgb(0 0 0 / 0.14);
   }
 
-  header { display: flex; align-items: center; gap: 0.25rem; padding: 0.4rem 0.4rem 0.35rem; border-bottom: 1px solid color-mix(in srgb, var(--muted) 22%, transparent); }
-  /* The open tab: a bubble in the accent, its name sliding out of it; the others: round icons with a count badge. */
-  .tabs { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; }
-  .tabs button {
-    --spring: cubic-bezier(0.34, 1.4, 0.5, 1);
-    position: relative; display: flex; align-items: center; flex-shrink: 0; min-width: 38px; height: 38px; padding: 0 10px;
-    border: none; border-radius: 19px; color: var(--muted); background: transparent; white-space: nowrap; font-size: 0.85rem;
-    transition: background 220ms ease, color 220ms ease, padding 320ms var(--spring);
-  }
-  .tabs button:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 7%, transparent); }
-  .tabs button.active { padding: 0 14px 0 12px; color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); font-weight: 600; }
-  .tabs button:active { scale: 0.94; }
-  /* The name: a grid row from nothing to its width, so it unrolls rather than pops. */
-  .name { display: grid; grid-template-columns: 0fr; opacity: 0; transition: grid-template-columns 320ms var(--spring), opacity 160ms ease; }
-  .name > span { overflow: hidden; padding-left: 0; transition: padding 320ms var(--spring); }
-  .active .name { grid-template-columns: 1fr; opacity: 1; transition-delay: 0s, 80ms; }
-  .active .name > span { padding-left: 0.45rem; }
-  .count {
-    position: absolute; top: 2px; right: 0; min-width: 15px; height: 15px; padding: 0 4px; box-sizing: border-box;
-    display: grid; place-items: center; border-radius: 8px; font-size: 0.62rem; font-weight: 600; line-height: 1;
-    color: var(--bg); background: var(--muted); font-variant-numeric: tabular-nums;
-    transition: top 320ms var(--spring), right 320ms var(--spring), background 220ms ease;
-  }
-  /* In the bubble, the count sits inside it after the name. */
-  .active .count { position: static; margin-left: 0.4rem; color: #fff; background: var(--accent); }
-  .close { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: none; border-radius: 8px; }
-  .close:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
-
   .body { flex: 1; min-height: 0; overflow-y: auto; padding: 0.6rem; }
 
   .add {
@@ -359,10 +303,6 @@
 
   /* Phones: nothing hides until hover, and everything is finger-sized. */
   :global(html.mobile) .panel { width: min(max(67%, 260px), 440px); top: 52px; }
-  /* The tabs and the close button share the narrower width. */
-  :global(html.mobile) header { gap: 0; padding: 0.35rem 0.25rem; }
-  :global(html.mobile) .tabs button { min-height: 0; height: 42px; min-width: 42px; font-size: 0.95rem; border-radius: 21px; }
-  :global(html.mobile) .close { width: 34px; height: 44px; flex-shrink: 0; }
   :global(html.mobile) kbd { display: none; }
   :global(html.mobile) .add { padding: 0.8rem; font-size: 1rem; }
   :global(html.mobile) .field { height: 46px; }

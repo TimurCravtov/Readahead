@@ -2203,7 +2203,7 @@
     </button>
     <button
       class="ghost nav"
-      class:on={drawer === 'notes'}
+      class:open={drawer === 'notes'}
       aria-pressed={drawer === 'notes'}
       onclick={() => toggleDrawer('notes')}
       title="Notes"
@@ -2214,6 +2214,7 @@
     <button
       class="ghost nav"
       class:on={bookmarked}
+      class:open={drawer === 'bookmarks'}
       aria-pressed={drawer === 'bookmarks'}
       onclick={() => toggleDrawer('bookmarks')}
       title="Bookmarks (Ctrl+D bookmarks this page)"
@@ -2224,8 +2225,8 @@
     {#if settings.characters}
       <button
         class="ghost nav"
-        class:on={drawer === 'characters'}
-        aria-pressed={drawer === 'characters'}
+        class:open={drawer === 'characters'}
+          aria-pressed={drawer === 'characters'}
         onclick={() => toggleDrawer('characters')}
         title="Characters"
         aria-label="Characters"
@@ -2305,8 +2306,6 @@
       {pageOf}
       onRename={rename}
       onRenameShown={() => (renameCfi = null)}
-      onTab={(t) => (drawer = t)}
-      onClose={() => (drawer = null)}
       onToggleBookmark={toggleBookmark}
       onJump={jumpTo}
       onDeleteBookmark={removeBookmark}
@@ -2474,6 +2473,12 @@
   /* overflow: hidden keeps the off-screen controls from making the page scrollable. */
   :global(.ghost.nav) { width: 36px; padding: 0; justify-content: center; }
   :global(.ghost.nav.on) { color: var(--accent); }
+  /* The button of the open list (notes, bookmarks, characters): one lit circle. */
+  :global(.ghost.nav.open) {
+    color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); border-radius: 999px;
+    transition: background 200ms ease, color 200ms ease;
+  }
+  :global(.ghost.nav.open:hover) { color: var(--accent); background: color-mix(in srgb, var(--accent) 26%, transparent); }
   /* The zoom buttons: minus, the size (a click fits the page again), plus. */
   .zoom { display: flex; align-items: center; margin-right: 0.35rem; }
   .zoom .pct {
