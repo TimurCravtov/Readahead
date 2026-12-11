@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte'
   import Modal from './Modal.svelte'
-  import type { Character } from './characters'
+  import Icon from './Icon.svelte'
+  import { quotesOf, withoutQuote, type Character } from './characters'
 
   // Adding a character, or changing one: their name, the other names they go by, and who they are.
   let {
@@ -25,6 +26,7 @@
   let name = $state(start.name)
   let aliases = $state(start.aliases)
   let about = $state(start.about)
+  let kept = $state(start)
   let first: HTMLInputElement
   let second: HTMLTextAreaElement
 
@@ -43,7 +45,7 @@
 
   function save() {
     if (!name.trim()) return first.focus()
-    onSave({ ...start, name: name.trim(), aliases: aliases.trim(), about: about.trim() })
+    onSave({ ...kept, name: name.trim(), aliases: aliases.trim(), about: about.trim() })
   }
 
   function keydown(e: KeyboardEvent) {
@@ -70,6 +72,21 @@
       <span>Also called <small>one name a line</small></span>
       <textarea bind:value={aliases} rows="2" maxlength="1000" placeholder="Anna Arkadyevna"></textarea>
     </label>
+    {#if quotesOf(kept).length}
+      <div class="quotes">
+        <span>Quotes</span>
+        <ul>
+          {#each quotesOf(kept) as q (q.cfi)}
+            <li>
+              <span class="q">“{q.text}”</span>
+              <button type="button" aria-label="Remove quote" title="Remove quote" onclick={() => (kept = withoutQuote(kept, q.cfi))}>
+                <Icon name="close" size={14} />
+              </button>
+            </li>
+          {/each}
+        </ul>
+      </div>
+    {/if}
   </div>
   {#if onDelete}<button type="button" class="delete" onclick={onDelete}>Delete character</button>{/if}
 </Modal>
@@ -90,6 +107,18 @@
   }
   textarea:focus { border-color: var(--accent); }
   .about { min-height: 8em; font-size: 0.95rem; line-height: 1.5; }
+  .quotes > span { font-size: 0.85rem; font-weight: 600; }
+  .quotes ul { list-style: none; margin: 0.3rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+  .quotes li {
+    display: flex; align-items: flex-start; gap: 0.4rem; padding: 0.4rem 0.3rem 0.4rem 0.6rem; border-radius: 8px;
+    background: color-mix(in srgb, var(--accent) 9%, transparent);
+  }
+  .q {
+    flex: 1; min-width: 0; font-size: 0.85rem; font-style: italic; line-height: 1.4; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .quotes button { display: grid; place-items: center; flex-shrink: 0; width: 28px; height: 28px; padding: 0; border: none; border-radius: 50%; }
+  :global(html.mobile) .quotes button { width: 36px; height: 36px; min-height: 0; }
   .delete { margin-top: 0.9rem; padding: 0; border: none; background: none; color: #e5484d; font-size: 0.85rem; }
   :global(html.mobile) textarea { font-size: 1rem; }
   :global(html.mobile) .about { font-size: 1.05rem; }

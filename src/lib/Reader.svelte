@@ -33,7 +33,7 @@
   import BookmarkCorner from './BookmarkCorner.svelte'
   import CharacterSheet from './CharacterSheet.svelte'
   import CharacterDialog from './CharacterDialog.svelte'
-  import { byAppearance, deleteCharacter, findCharacters, isPassage, listCharacters, newCharacter, saveCharacter, withAlias, withPassage, type Character } from './characters'
+  import { byAppearance, deleteCharacter, findCharacters, isPassage, listCharacters, newCharacter, saveCharacter, withAlias, withQuote, type Character } from './characters'
   import {
     colorValue,
     deleteHighlight,
@@ -647,10 +647,10 @@
   // The book's characters (characters.ts). The person button over a selection shows who the words could be
   // (`picking`), or straight away adds them if there is nobody yet; `editingChar` is the dialog to add or change one.
   let characters = $state<Character[]>([])
-  type Place = { cfi: string; progress: number | null }
+  type Place = { cfi: string; progress: number | null; section: number }
   let picking = $state<{ words: string; at: Place } | null>(null)
-  /** `done`: saving it puts the sheet of characters away too. */
-  let editingChar = $state<{ character: Character; isNew: boolean; quote: string; done?: boolean } | null>(null)
+  /** `passage`: one added to them, highlighted in the book once they are saved. */
+  let editingChar = $state<{ character: Character; isNew: boolean; quote: string; passage?: { words: string; at: Place } } | null>(null)
   const sortedCharacters = $derived([...characters].sort(byAppearance))
   /** Who a selected name is: shown in the menu over it. Only for a few words, and only a close match. */
   const selectedWho = $derived.by(() => {
@@ -663,7 +663,8 @@
   function addCharacter() {
     const t = toolbar
     if (!t) return
-    const at = { cfi: t.cfi, progress: highlights.find((h) => h.cfi === t.cfi)?.progress ?? lastDetail?.fraction ?? null }
+    const lit = highlights.find((h) => h.cfi === t.cfi)
+    const at = { cfi: t.cfi, progress: lit?.progress ?? lastDetail?.fraction ?? null, section: lit?.section ?? t.index ?? 0 }
     const words = takeWords().slice(0, 2000)
     if (!words) return
     if (characters.length) picking = { words, at }
@@ -673,26 +674,48 @@
   /** A new character from the sheet: named by what is in its box, or the words selected. */
   function startCharacter(name: string, p = picking) {
     if (!p) return
-    // A passage is about them, not their name.
+    // A passage is a quote of theirs, not their name.
     const long = isPassage(p.words)
     const c = newCharacter(name || (long ? '' : p.words), p.at)
-    if (long) c.about = withPassage('', p.words, pageOf(p.at.progress))
-    editingChar = { character: c, isNew: true, quote: long ? '' : p.words }
+    if (!long) return void (editingChar = { character: c, isNew: true, quote: p.words })
+    editingChar = { character: withQuote(c, quoteOf(p)), isNew: true, quote: '', passage: p }
   }
 
-  /** The selected passage added to what is written about someone, to be looked over before it is saved. */
-  function addPassage(c: Character) {
+  const quoteOf = (p: { words: string; at: Place }) => ({ cfi: p.at.cfi, text: p.words, progress: p.at.progress })
+
+  /** The selected passage added to someone as a quote, and highlighted in the book so it is easy to find again. */
+  async function addPassage(c: Character) {
     const p = picking
     if (!p) return
-    editingChar = { character: { ...c, about: withPassage(c.about, p.words, pageOf(p.at.progress)) }, isNew: false, quote: '', done: true }
+    picking = null
+    await storeCharacter(withQuote(c, quoteOf(p)))
+    await markPassage(p)
+  }
+
+  async function markPassage(p: { words: string; at: Place }) {
+    if (highlights.some((h) => h.cfi === p.at.cfi)) return
+    const h: Highlight = {
+      cfi: p.at.cfi,
+      section: p.at.section,
+      color: HIGHLIGHT_COLORS[0].id,
+      style: settings.highlightStyle,
+      text: p.words,
+      progress: p.at.progress,
+      createdAt: Date.now(),
+    }
+    highlights = [...highlights, h]
+    await saveHighlight(book.id, h).catch((e) => console.error('Could not highlight the passage', e))
+    await draw(h)
   }
 
   async function storeCharacter(c: Character) {
     const next = { ...c, updatedAt: Date.now() }
-    if (editingChar?.isNew || editingChar?.done) picking = null // added: back to the book
+    const passage = editingChar?.passage
+    if (editingChar?.isNew) picking = null // added: back to the book
     editingChar = null
     characters = [...characters.filter((x) => x.id !== c.id), next]
     await saveCharacter(book.id, next).catch((e) => console.error('Could not save the character', e))
+    if (passage) await markPassage(passage)
   }
 
   async function removeCharacter(id: string) {

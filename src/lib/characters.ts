@@ -10,6 +10,8 @@ export interface Character {
   aliases: string
   /** Who they are, in the reader's words. */
   about: string
+  /** Passages of the book added to them, as JSON: see quotesOf. */
+  quotes: string
   /** Where in the book they were added from; null if added from the list. */
   cfi: string | null
   /** 0..1 through the book there. */
@@ -32,6 +34,7 @@ export function newCharacter(name: string, at?: { cfi: string; progress: number 
     name: name.trim(),
     aliases: '',
     about: '',
+    quotes: '',
     cfi: at?.cfi ?? null,
     progress: at?.progress ?? null,
     createdAt: Date.now(),
@@ -46,11 +49,33 @@ export function withAlias(c: Character, alias: string): Character {
   return known || !name ? c : { ...c, aliases: [c.aliases.trim(), name].filter(Boolean).join('\n') }
 }
 
-/** A passage of the book added to what is written about a character, with where it is. */
-export function withPassage(about: string, passage: string, page: string): string {
-  const quote = `“${passage.trim()}”${page ? ` (${page})` : ''}`
-  return about.trim() ? `${about.trim()}\n\n${quote}` : quote
+/** A passage of the book added to a character: tapping it goes there. */
+export interface Quote {
+  cfi: string
+  text: string
+  progress: number | null
 }
+
+export function quotesOf(c: Character): Quote[] {
+  try {
+    const list: unknown = JSON.parse(c.quotes || '[]')
+    if (!Array.isArray(list)) return []
+    return list.filter((q): q is Quote => typeof q?.cfi === 'string' && typeof q?.text === 'string')
+  } catch {
+    return []
+  }
+}
+
+const withQuotes = (c: Character, quotes: Quote[]): Character => ({
+  ...c,
+  quotes: quotes.length ? JSON.stringify([...quotes].sort((a, b) => (a.progress ?? 2) - (b.progress ?? 2))) : '',
+})
+
+/** The passage added to them, unless it is there already. */
+export const withQuote = (c: Character, q: Quote): Character =>
+  quotesOf(c).some((x) => x.cfi === q.cfi) ? c : withQuotes(c, [...quotesOf(c), { ...q, text: q.text.trim() }])
+
+export const withoutQuote = (c: Character, cfi: string): Character => withQuotes(c, quotesOf(c).filter((q) => q.cfi !== cfi))
 
 /** Sorted the way the book introduces them: where they were added, then when. */
 export const byAppearance = (a: Character, b: Character) =>

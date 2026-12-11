@@ -17,6 +17,8 @@ each with a list.
 - Keep track of a book's characters: select a name and tap the person button to add who they are and the other
   names they go by. Select a name later to see who it is, even with a different ending or a nickname. They have
   their own tab next to your notes, show on the book's page, and sync. Not reading fiction? Turn them off in Settings.
+- Keep passages as a character's quotes: select one, tap the person button and pick who it is about. It is
+  highlighted in the book, and tapping the quote takes you back to it.
 
 ### Fixed
 

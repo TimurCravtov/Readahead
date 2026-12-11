@@ -3,7 +3,7 @@
   import { slide } from 'svelte/transition'
   import Icon from './Icon.svelte'
   import { settings } from './settings.svelte'
-  import { filterCharacters, isPassage, names, type Character } from './characters'
+  import { filterCharacters, isPassage, names, quotesOf, type Character } from './characters'
 
   // A book's characters: a box to find one (forgiving, see characterMatch.ts), and a row each that opens to show who
   // they are. Used over a selection, in the reader's side panel and on the book's page.
@@ -31,7 +31,7 @@
     /** A new character, named by the text in the box (or nothing). */
     onAdd?: (name: string) => void
     onAlias?: (c: Character, alias: string) => void
-    /** The selected words added to what is written about them. */
+    /** The selected words added to them as a quote. */
     onPassage?: (c: Character) => void
     onJump?: (cfi: string) => void
   } = $props()
@@ -78,6 +78,7 @@
     <ul>
       {#each shown as c (c.id)}
         {@const isOpen = open === c.id}
+        {@const quotes = quotesOf(c)}
         <li class:open={isOpen}>
           <button class="head" aria-expanded={isOpen} onclick={() => toggle(c.id)}>
             <span class="who">
@@ -91,11 +92,23 @@
               {#if others(c).length}
                 <ul class="names">{#each others(c) as n (n)}<li>{n}</li>{/each}</ul>
               {/if}
-              {#if c.about}<p class="about">{c.about}</p>{:else}<p class="empty-about">Nothing written about them yet.</p>{/if}
+              {#if c.about}<p class="about">{c.about}</p>{:else if !quotes.length}<p class="empty-about">Nothing written about them yet.</p>{/if}
+              {#if quotes.length}
+                <ul class="quotes" aria-label="Quotes">
+                  {#each quotes as q (q.cfi)}
+                    <li>
+                      <button disabled={!onJump} onclick={() => onJump?.(q.cfi)} title={onJump ? 'Go to this passage' : undefined}>
+                        <span class="quote">{q.text}</span>
+                        {#if q.progress != null}<span class="at">{pageOf?.(q.progress) || `${Math.round(q.progress * 100)}%`}</span>{/if}
+                      </button>
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
               <div class="actions">
                 {#if onEdit}<button onclick={() => onEdit(c)}><Icon name="pencil" size={14} /> Edit</button>{/if}
                 {#if onPassage && words.trim()}
-                  <button onclick={() => onPassage(c)}><Icon name="notes" size={14} /> Add to their description</button>
+                  <button onclick={() => onPassage(c)}><Icon name="notes" size={14} /> Add as a quote</button>
                 {/if}
                 {#if onAlias && words.trim() && !isPassage(words) && !knownAs(c, words)}
                   <button onclick={() => onAlias(c, words)}><Icon name="plus" size={14} /> “{words.trim()}” is them</button>
@@ -156,6 +169,19 @@
     font-size: 0.95rem; line-height: 1.55; color: var(--fg); white-space: pre-wrap; overflow-wrap: anywhere;
     background: color-mix(in srgb, var(--fg) 4%, transparent);
   }
+  .quotes { margin-top: 0.5rem; gap: 0.3rem; }
+  .quotes button {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem; width: 100%; padding: 0.45rem 0.6rem; border: none;
+    border-radius: 8px; text-align: left; color: var(--fg); background: color-mix(in srgb, var(--accent) 9%, transparent);
+  }
+  .quotes button:not(:disabled):hover { color: var(--fg); background: color-mix(in srgb, var(--accent) 17%, transparent); }
+  .quote {
+    font-style: italic; line-height: 1.45; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-line-clamp: 4; line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .quote::before { content: '“'; }
+  .quote::after { content: '”'; }
+  .at { font-size: 0.75rem; color: var(--muted); }
   .empty-about { margin: 0; color: var(--muted); font-size: 0.8rem; }
   .actions { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.55rem; }
   .actions button {
