@@ -167,4 +167,13 @@
   :global(html.mobile) .written { font-size: 0.95rem; }
   :global(html.mobile) .color { width: 26px; height: 26px; }
   :global(html.mobile) .colors { gap: 6px; }
+
+  /* At those sizes the row is 373px: on a narrower phone the last button, read aloud, fell off the screen. */
+  @media (max-width: 400px) {
+    :global(html.mobile) .styles button, :global(html.mobile) .tool { width: 30px; }
+    :global(html.mobile) .row { gap: 0.1rem; }
+    :global(html.mobile) .divider { margin-inline: 0; }
+    :global(html.mobile) .color { width: 22px; height: 22px; }
+    :global(html.mobile) .colors { gap: 4px; }
+  }
 </style>

@@ -9,6 +9,10 @@ each with a list.
 
 ## Unreleased
 
+### Fixed
+
+- On narrower phones, Read aloud was cut off the end of the menu over selected text.
+
 ## 0.8.0 — 2026-12-10
 
 ### New
