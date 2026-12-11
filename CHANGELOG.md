@@ -9,6 +9,8 @@ each with a list.
 
 ## Unreleased
 
+## 0.9.0 — 2026-12-11
+
 ### New
 
 - Search selected words: see what Wikipedia says without leaving the page, or open them in Google, DuckDuckGo and
@@ -17,6 +19,7 @@ each with a list.
 - Keep track of a book's characters: select a name and tap the person button to add who they are and the other
   names they go by. Select a name later to see who it is, even with a different ending or a nickname. They have
   their own tab next to your notes, show on the book's page, and sync. Not reading fiction? Turn them off in Settings.
+  To sync them, update the app on all your devices: version 0.8.0 doesn't keep them.
 - Keep passages as a character's quotes: select one, tap the person button and pick who it is about. It is
   highlighted in the book, and tapping the quote takes you back to it.
 - Tap a picture in a book, or hold the cover on a book's page, to see it over the whole screen. Zoom with a pinch,
@@ -26,6 +29,8 @@ each with a list.
 ### Fixed
 
 - A book's page, Notes and Settings open at the top, not partway down; back in the library, you're where you left it.
+- On phones, a dialog with a field (a new folder's name, a tag) stays above the keyboard, and the page under it no
+  longer jumps.
 - On phones, scrolling through settings no longer changes a slider (line spacing, say) the finger happens to start on.
 - On phones, all the actions for picked books fit on screen; Sync and Remove were cut off.
 - On narrower phones, Read aloud was cut off the end of the menu over selected text.
