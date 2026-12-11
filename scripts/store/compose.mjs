@@ -101,7 +101,7 @@ const widePage = (shot, title, sub) => `${head(1920, 1080, `
 
 /** Google Play's feature graphic, 1024 × 500: name and tagline, and two phones. No white, black or dark gray. */
 const featurePage = () => `${head(1024, 500, `
-  .text { position: absolute; left: 64px; top: 0; bottom: 0; width: 520px; display: flex; flex-direction: column; justify-content: center; }
+  .text { position: absolute; left: 64px; top: 0; bottom: 0; width: 470px; display: flex; flex-direction: column; justify-content: center; }
   .name { display: flex; align-items: center; gap: 18px; }
   .name img { width: 76px; height: 76px; }
   h1 { font-size: 66px; }
@@ -111,7 +111,7 @@ const featurePage = () => `${head(1024, 500, `
   .one { right: 228px; top: 46px; rotate: -5deg; }
   .two { right: 40px; top: 86px; rotate: 4deg; }`)}
   <div class="text">
-    <div class="name"><img src="icon.svg" alt=""><h1>Readahead</h1></div>
+    <div class="name"><img src="icon-bw.svg" alt=""><h1>Readahead</h1></div>
     <p class="tag">${TAGLINE}</p>
     <p class="formats">EPUB · PDF · MOBI · FB2 · COMICS · MORE</p>
   </div>
@@ -123,7 +123,7 @@ const logoPage = (size, withName) => `${head(size, size, `
   body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: ${size * 0.02}px; }
   img { width: ${size * (withName ? 0.56 : 0.78)}px; }
   h1 { font-size: ${size * 0.105}px; }`)}
-  <img src="icon.svg" alt="">${withName ? '<h1>Readahead</h1>' : ''}`
+  <img src="icon-bw.svg" alt="">${withName ? '<h1>Readahead</h1>' : ''}`
 
 /** Microsoft Store poster art (2:3): the logo over a wall of the demo covers. */
 const posterPage = (covers) => `${head(1440, 2160, `
@@ -136,7 +136,7 @@ const posterPage = (covers) => `${head(1440, 2160, `
   .tag { margin: 26px auto 0; width: 1000px; font-size: 52px; line-height: 1.3; }`)}
   <div class="wall">${covers.map((c) => `<img src="${c}" alt="">`).join('')}</div>
   <div class="veil"></div>
-  <div class="card"><img src="icon.svg" alt=""><h1>Readahead</h1><p class="tag">${TAGLINE}</p></div>`
+  <div class="card"><img src="icon-bw.svg" alt=""><h1>Readahead</h1><p class="tag">${TAGLINE}</p></div>`
 
 /** Google Play's icon, 512 × 512: the Android launcher icon's layers, white behind the book (Play rounds it). */
 const playIconPage = () => `${head(512, 512, `body { background: #fff; } img { width: 512px; height: 512px; }`)}
