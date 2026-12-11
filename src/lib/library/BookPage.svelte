@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte'
   import Icon from '../ui/Icon.svelte'
+  import ImageViewer from '../ui/ImageViewer.svelte'
   import TagMenu from './TagMenu.svelte'
   import BookActions from './BookActions.svelte'
   import { bookMenu, openMenuAtPointer, toggleMenuAtButton } from './bookMenu.svelte'
@@ -133,6 +134,35 @@
   })
 
   const cover = $derived(coverUrl(book))
+
+  // The cover: a tap reads the book; held down (or its ⤢ button, under a computer's pointer) it opens over the whole
+  // screen, to look at closely and save.
+  let viewingCover = $state(false)
+  let holdTimer = 0
+  let held = false
+  let pressedAt: { x: number; y: number } | null = null
+  function press(e: PointerEvent) {
+    if (e.button !== 0 || !cover) return
+    held = false
+    pressedAt = { x: e.clientX, y: e.clientY }
+    clearTimeout(holdTimer)
+    holdTimer = window.setTimeout(() => {
+      held = true
+      pressedAt = null
+      navigator.vibrate?.(12)
+      viewingCover = true
+    }, 450)
+  }
+  function letGo() {
+    clearTimeout(holdTimer)
+    pressedAt = null
+  }
+  /** A finger that moves is scrolling the page, not holding the cover. */
+  const drift = (e: PointerEvent) => pressedAt && Math.hypot(e.clientX - pressedAt.x, e.clientY - pressedAt.y) > 10 && letGo()
+  function tapCover() {
+    if (held) return void (held = false) // the end of a hold, which opened it
+    onRead(book)
+  }
   const pct = $derived(Math.round(book.progress * 100))
   const hue = $derived([...book.title].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7))
 
@@ -190,10 +220,28 @@
     <!-- Reading grows this cover, as it does one in the library. -->
     <div class="art" data-book={book.id}>
       <div class="cover">
+        <button
+          class="open"
+          onclick={tapCover}
+          onpointerdown={press}
+          onpointermove={drift}
+          onpointerup={letGo}
+          onpointercancel={letGo}
+          onpointerleave={letGo}
+          oncontextmenu={(e) => cover && e.preventDefault()}
+          aria-label="{book.lastReadAt ? 'Continue' : 'Read'} {book.title}"
+          title={cover ? `${book.lastReadAt ? 'Continue' : 'Read'} (hold to see the cover)` : undefined}
+        >
+          {#if cover}
+            <img src={cover} alt="" draggable="false" />
+          {:else}
+            <div class="placeholder" style="--h: {hue}">{book.title}</div>
+          {/if}
+        </button>
         {#if cover}
-          <img src={cover} alt="" />
-        {:else}
-          <div class="placeholder" style="--h: {hue}">{book.title}</div>
+          <button class="expand" onclick={() => (viewingCover = true)} aria-label="Show the cover" title="Show the cover">
+            <Icon name="expand" size={16} />
+          </button>
         {/if}
       </div>
       <!-- Under the cover, so it stays put however long the title and author are. -->
@@ -299,6 +347,10 @@
   {/if}
 </section>
 
+{#if viewingCover && cover}
+  <ImageViewer picture={{ src: cover, alt: book.title }} name="{book.title} - cover" onClose={() => (viewingCover = false)} />
+{/if}
+
 {#if editing}
   {@const c = editing.character}
   <CharacterDialog
@@ -317,8 +369,23 @@
   .head { grid-column: 2; }
   .desc { grid-column: 2; min-width: 0; }
   .desc h3 { margin-top: 1.1rem; }
-  .cover { aspect-ratio: 2 / 3; overflow: hidden; border-radius: 10px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.2); }
-  .cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .cover { position: relative; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 10px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.2); }
+  .open {
+    display: block; width: 100%; height: 100%; min-height: 0; padding: 0; border: none; border-radius: 0; background: none; cursor: pointer;
+    -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; transition: scale 160ms ease, filter 160ms ease;
+  }
+  .open:hover { filter: brightness(1.05); }
+  .open:active { scale: 0.98; }
+  .cover img { display: block; width: 100%; height: 100%; object-fit: cover; -webkit-touch-callout: none; }
+  /* ⤢ at the top right, under a computer's pointer: the cover, over the whole screen. */
+  .expand {
+    position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 32px; height: 32px; min-height: 0; padding: 0;
+    border: none; border-radius: 50%; color: #fff; background: rgb(0 0 0 / 0.55); backdrop-filter: blur(4px);
+    opacity: 0; scale: 0.85; transition: opacity 140ms ease, scale 160ms ease, background 140ms ease;
+  }
+  .cover:hover .expand, .expand:focus-visible { opacity: 1; scale: 1; }
+  .expand:hover { color: #fff; background: rgb(0 0 0 / 0.75); }
+  :global(html.mobile) .expand { display: none; }
   .placeholder {
     display: grid; place-items: center; width: 100%; height: 100%; padding: 12%; box-sizing: border-box; text-align: center;
     overflow: hidden; color: #fff; font-family: Georgia, serif;
