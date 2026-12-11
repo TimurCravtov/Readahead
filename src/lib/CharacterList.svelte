@@ -1,0 +1,164 @@
+<script lang="ts">
+  import { untrack } from 'svelte'
+  import { slide } from 'svelte/transition'
+  import Icon from './Icon.svelte'
+  import { settings } from './settings.svelte'
+  import { filterCharacters, names, type Character } from './characters'
+
+  // A book's characters: a box to find one (forgiving, see characterMatch.ts), and a row each that opens to show who
+  // they are. Used over a selection, in the reader's side panel and on the book's page.
+  let {
+    characters,
+    query = $bindable(''),
+    open = $bindable<string | null>(null),
+    words = '',
+    pageOf,
+    onEdit,
+    onAdd,
+    onAlias,
+    onJump,
+  }: {
+    characters: Character[]
+    query?: string
+    /** The character shown opened, by id. */
+    open?: string | null
+    /** Words selected in the book, which can become another name of someone. */
+    words?: string
+    /** "p. 12" for a 0..1 position in the book, or ''. */
+    pageOf?: (progress: number | null) => string
+    onEdit?: (c: Character) => void
+    /** A new character, named by the text in the box (or nothing). */
+    onAdd?: (name: string) => void
+    onAlias?: (c: Character, alias: string) => void
+    onJump?: (cfi: string) => void
+  } = $props()
+
+  const shown = $derived(filterCharacters(query, characters))
+  let field = $state<HTMLInputElement>()
+
+  // The first one found opens by itself, so a single match shows who it is straight away.
+  let opened = untrack(() => open !== null)
+  $effect(() => {
+    const first = shown[0]?.id ?? null
+    if (!opened) open = first
+  })
+
+  function toggle(id: string) {
+    opened = true
+    open = open === id ? null : id
+  }
+
+  const others = (c: Character) => names(c).slice(1)
+  const knownAs = (c: Character, w: string) => names(c).some((n) => n.toLowerCase() === w.trim().toLowerCase())
+  const where = (c: Character) => {
+    if (c.progress == null) return ''
+    const page = pageOf?.(c.progress) ?? ''
+    return page || `${Math.round(c.progress * 100)}%`
+  }
+</script>
+
+<div class="characters">
+  {#if characters.length > 3 || query}
+    <label class="field">
+      <Icon name="search" size={15} />
+      <input bind:this={field} type="search" placeholder="Find a character" aria-label="Find a character" bind:value={query} />
+    </label>
+  {/if}
+  {#if onAdd}
+    <button class="add" onclick={() => onAdd(query.trim())}>
+      <Icon name="plus" size={16} />
+      <span>{query.trim() ? `New character “${query.trim()}”` : 'New character'}</span>
+    </button>
+  {/if}
+
+  {#if shown.length}
+    <ul>
+      {#each shown as c (c.id)}
+        {@const isOpen = open === c.id}
+        <li class:open={isOpen}>
+          <button class="head" aria-expanded={isOpen} onclick={() => toggle(c.id)}>
+            <span class="who">
+              <strong>{c.name}</strong>
+              {#if !isOpen && (c.about || others(c).length)}<span class="line">{c.about || others(c).join(', ')}</span>{/if}
+            </span>
+            <span class="chev" class:down={isOpen}><Icon name="chevron" size={16} /></span>
+          </button>
+          {#if isOpen}
+            <div class="body" transition:slide={{ duration: settings.animations ? 160 : 0 }}>
+              {#if others(c).length}
+                <ul class="names">{#each others(c) as n (n)}<li>{n}</li>{/each}</ul>
+              {/if}
+              {#if c.about}<p class="about">{c.about}</p>{:else}<p class="empty-about">Nothing written about them yet.</p>{/if}
+              <div class="actions">
+                {#if onEdit}<button onclick={() => onEdit(c)}><Icon name="pencil" size={14} /> Edit</button>{/if}
+                {#if onAlias && words.trim() && !knownAs(c, words)}
+                  <button onclick={() => onAlias(c, words)}><Icon name="plus" size={14} /> “{words.trim()}” is them</button>
+                {/if}
+                {#if onJump && c.cfi}
+                  <button onclick={() => onJump(c.cfi!)}><Icon name="bookmark" size={14} /> First seen {where(c)}</button>
+                {/if}
+              </div>
+            </div>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+  {:else if characters.length}
+    <p class="empty">No character matches “{query.trim()}”.</p>
+    <button class="link" onclick={() => ((query = ''), field?.focus())}>Show all {characters.length}</button>
+  {:else}
+    <p class="empty">No characters yet. Select a name in the book and tap the person button to add them.</p>
+  {/if}
+</div>
+
+<style>
+  .characters { display: flex; flex-direction: column; gap: 0.5rem; min-height: 0; }
+  .field {
+    display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; padding: 0 0.65rem; height: 34px; border-radius: 10px;
+    border: 1px solid color-mix(in srgb, var(--muted) 35%, transparent); color: var(--muted);
+  }
+  .field:focus-within { border-color: var(--accent); }
+  .field input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; color: var(--fg); font: inherit; font-size: 0.85rem; }
+  .add {
+    display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; width: 100%; padding: 0.55rem 0.7rem; border-radius: 10px;
+    border: 1px dashed color-mix(in srgb, var(--muted) 50%, transparent); font-size: 0.85rem; text-align: left;
+  }
+  .add span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .add:hover { color: var(--accent); border-color: var(--accent); }
+  ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+  li { border-radius: 12px; }
+  li.open { background: color-mix(in srgb, var(--fg) 5%, transparent); }
+  .head {
+    display: flex; align-items: center; gap: 0.5rem; width: 100%; padding: 0.55rem 0.6rem 0.55rem 0.7rem; border: none;
+    border-radius: 12px; text-align: left; font-size: 0.88rem; color: var(--fg);
+  }
+  .head:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 6%, transparent); }
+  .who { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 0.1rem; }
+  .who strong { overflow-wrap: anywhere; }
+  .line { color: var(--muted); font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chev { display: grid; color: var(--muted); transition: transform 160ms ease; }
+  .chev.down { transform: rotate(90deg); }
+  .body { padding: 0 0.7rem 0.6rem; font-size: 0.85rem; }
+  .names { flex-direction: row; flex-wrap: wrap; gap: 0.3rem; margin-bottom: 0.45rem; }
+  .names li { padding: 0.1rem 0.55rem; border-radius: 999px; font-size: 0.78rem; background: color-mix(in srgb, var(--fg) 8%, transparent); }
+  .about { margin: 0; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .empty-about { margin: 0; color: var(--muted); font-size: 0.8rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.55rem; }
+  .actions button {
+    display: flex; align-items: center; gap: 0.3rem; max-width: 100%; padding: 0.25rem 0.7rem; border: none; border-radius: 999px;
+    font-size: 0.78rem; background: color-mix(in srgb, var(--fg) 8%, transparent);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .actions button:hover { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .empty { margin: 1rem 0.5rem 0.2rem; text-align: center; color: var(--muted); font-size: 0.85rem; line-height: 1.5; }
+  .link { align-self: center; padding: 0; border: none; background: none; color: var(--accent); font-size: 0.85rem; }
+
+  :global(html.mobile) .field { height: 46px; }
+  :global(html.mobile) .field input { font-size: 1rem; }
+  :global(html.mobile) .add { padding: 0.8rem; font-size: 1rem; }
+  :global(html.mobile) .head { padding: 0.75rem 0.6rem 0.75rem 0.8rem; font-size: 1rem; }
+  :global(html.mobile) .line { font-size: 0.88rem; }
+  :global(html.mobile) .body { font-size: 0.95rem; }
+  :global(html.mobile) .actions button { min-height: 36px; padding: 0 0.8rem; font-size: 0.88rem; }
+  :global(html.mobile) .link { min-height: 0; }
+</style>
