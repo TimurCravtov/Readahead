@@ -2213,7 +2213,6 @@
     </button>
     <button
       class="ghost nav"
-      class:on={bookmarked}
       class:open={drawer === 'bookmarks'}
       aria-pressed={drawer === 'bookmarks'}
       onclick={() => toggleDrawer('bookmarks')}
