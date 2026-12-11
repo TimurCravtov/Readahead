@@ -11,6 +11,7 @@
     layout = $bindable(),
     onNewFolder,
     onSelect,
+    selecting = false,
   }: {
     query: string
     sort: Sort
@@ -19,6 +20,8 @@
     onNewFolder?: () => void
     /** Start picking books to act on together. */
     onSelect?: () => void
+    /** Books are being picked: the Select button shows it is on, and a press stops it. */
+    selecting?: boolean
   } = $props()
 
   // Grid to list and back: each cover on screen grows or shrinks from its old place to its new one (a cover has the
@@ -50,7 +53,7 @@
 <ControlsRow search={isMobile ? undefined : find}>
   <PillSelect bind:value={sort} options={SORTS} label="Sort by" />
   {#snippet tools()}
-    {#if onSelect}<IconButton icon="select" size={19} label="Select books" onclick={onSelect} />{/if}
+    {#if onSelect}<IconButton icon="select" size={19} label={selecting ? 'Stop selecting' : 'Select books'} pressed={selecting} onclick={onSelect} />{/if}
     {#if onNewFolder}<IconButton icon="folderPlus" size={19} label="New folder" onclick={onNewFolder} />{/if}
     <!-- One button, showing the layout a press switches to. -->
     <IconButton

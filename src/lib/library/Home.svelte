@@ -346,6 +346,8 @@
 
   // Picked books (selection.svelte.ts): only those still shown count; another folder, a search or a page lets go.
   const picked = $derived(shown.filter((b) => isSelected(b.id)))
+  /** Picking books: started with the Select button, or by picking one. */
+  const selecting = $derived(selection.active || picked.length > 0)
   $effect(() => {
     const keep = page === 'library' ? selection.ids.filter((id) => shown.some((b) => b.id === id)) : []
     if (page !== 'library') selection.active = false
@@ -609,7 +611,8 @@
           bind:query
           bind:sort
           bind:layout
-          onSelect={shown.length ? startSelecting : undefined}
+          selecting={selecting}
+          onSelect={selecting ? clearSelection : shown.length ? startSelecting : undefined}
           onNewFolder={!narrowed && folderPath(folders, libraryNav.folder).length < MAX_DEPTH
             ? () => (dialog = { kind: 'new', parent: libraryNav.folder })
             : undefined}
