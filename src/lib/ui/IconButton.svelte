@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon, { type IconName } from '../Icon.svelte'
+  import Icon, { type IconName } from './Icon.svelte'
 
   // A round button that is only its icon.
   let {

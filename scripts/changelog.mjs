@@ -1,4 +1,4 @@
-// CHANGELOG.md for the release script and the Release workflow (the app reads the same file: src/lib/changelog.ts).
+// CHANGELOG.md for the release script and the Release workflow (the app reads the same file: src/lib/updates/changelog.ts).
 //
 //   node scripts/changelog.mjs notes 0.3.0   that version's notes (v0.3.0 works too)
 //   node scripts/changelog.mjs recent 10     the newest 10 versions, with their headings (latest.json carries these, so

@@ -1,0 +1,221 @@
+<script lang="ts">
+  import { onMount } from 'svelte'
+  import Icon from '../ui/Icon.svelte'
+  import { bookDrag } from './bookDrag'
+  import { closeBookMenu } from './bookMenu.svelte'
+
+  // Dragging a book in the library: onto a folder, onto another book, or into the bin's corner, bottom right.
+  // With a mouse, press and move; with a finger, hold and then move (holding still opens the book's menu).
+  // Not the browser's own drag and drop, which a phone lacks and which Tauri takes over for dropped files.
+  let {
+    onFolder,
+    onBook,
+    onRemove,
+  }: {
+    /** `folder` is null for the top level of the library. */
+    onFolder: (book: string, folder: string | null) => void
+    onBook: (book: string, other: string) => void
+    onRemove: (book: string) => void
+  } = $props()
+
+  /** How long a finger rests on a book to pick it up. */
+  const HOLD_MS = 350
+  /** Movement that is still a click, a tap or a hold. */
+  const SLOP = 8
+
+  let dragging = $state(false)
+  let overBin = $state(false)
+
+  onMount(() => {
+    let card: HTMLElement | null = null
+    let ghost: HTMLElement | null = null
+    let over: HTMLElement | null = null
+    let scroller: HTMLElement | null = null
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let frame = 0
+    let start = { x: 0, y: 0 }
+    let last = { x: 0, y: 0 }
+
+    const bookAt = (target: EventTarget | null) => {
+      const el = target as Element | null
+      return el?.closest?.('[aria-haspopup="menu"]') ? null : (el?.closest?.<HTMLElement>('article[data-book]') ?? null)
+    }
+    const moved = () => Math.hypot(last.x - start.x, last.y - start.y) > SLOP
+
+    function begin(target: HTMLElement, x: number, y: number) {
+      card = target
+      start = last = { x, y }
+    }
+
+    function lift() {
+      const cover = card!.querySelector<HTMLElement>('.cover')!
+      const size = cover.getBoundingClientRect()
+      ghost = cover.cloneNode(true) as HTMLElement
+      ghost.classList.add('drag-ghost')
+      ghost.style.width = `${size.width * 0.85}px`
+      ghost.style.height = `${size.height * 0.85}px`
+      document.body.append(ghost)
+      card!.classList.add('dragged')
+      scroller = card!.parentElement
+      while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement
+      dragging = true
+      closeBookMenu()
+      move()
+      frame = requestAnimationFrame(scroll)
+    }
+
+    function move() {
+      if (!ghost) return
+      let hit = document.elementFromPoint(last.x, last.y)?.closest<HTMLElement>('[data-drop-bin], [data-drop-folder], article[data-book]') ?? null
+      if (hit === card) hit = null
+      if (hit !== over) {
+        over?.classList.remove('drop-over')
+        hit?.classList.add('drop-over')
+        over = hit
+      }
+      overBin = !!hit?.hasAttribute('data-drop-bin')
+      // Small over a folder or the bin, so that it does not hide what it is about to land in.
+      const small = overBin || hit?.dataset.dropFolder !== undefined
+      ghost.style.transform = `translate(${last.x - ghost.offsetWidth / 2}px, ${last.y - ghost.offsetHeight / 2}px) rotate(-7deg) scale(${small ? 0.4 : 1})`
+    }
+
+    /** Scroll the library when the book is held near its top or bottom. */
+    function scroll() {
+      if (scroller) {
+        const step = last.y < 100 ? -10 : last.y > innerHeight - 60 && !overBin ? 10 : 0
+        if (step) {
+          scroller.scrollTop += step
+          move()
+        }
+      }
+      frame = requestAnimationFrame(scroll)
+    }
+
+    function end(drop: boolean) {
+      clearTimeout(timer)
+      const id = card?.dataset.book
+      const target = over
+      const was = dragging
+      card?.classList.remove('dragged', 'held')
+      target?.classList.remove('drop-over')
+      ghost?.remove()
+      cancelAnimationFrame(frame)
+      card = ghost = over = null
+      dragging = overBin = false
+      bookDrag.held = false
+      if (!was) return
+      // The press that ends a drag is not a click on whatever is under it.
+      const swallow = (e: Event) => {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+      window.addEventListener('click', swallow, true)
+      setTimeout(() => window.removeEventListener('click', swallow, true), 100)
+      if (!drop || !id || !target) return
+      if (target.hasAttribute('data-drop-bin')) onRemove(id)
+      else if (target.dataset.dropFolder !== undefined) onFolder(id, target.dataset.dropFolder || null)
+      else if (target.dataset.book) onBook(id, target.dataset.book)
+    }
+
+    // Mouse and pen.
+    const pointerDown = (e: PointerEvent) => {
+      const target = e.pointerType !== 'touch' && e.button === 0 ? bookAt(e.target) : null
+      if (target) begin(target, e.clientX, e.clientY)
+    }
+    const pointerMove = (e: PointerEvent) => {
+      if (e.pointerType === 'touch' || !card) return
+      // The button was let go where the window did not hear of it.
+      if (!(e.buttons & 1)) return end(false)
+      last = { x: e.clientX, y: e.clientY }
+      if (dragging) move()
+      else if (moved()) lift()
+    }
+    const pointerUp = (e: PointerEvent) => e.pointerType !== 'touch' && end(true)
+
+    // Fingers.
+    const touchStart = (e: TouchEvent) => {
+      if (e.touches.length > 1) return end(false)
+      const target = bookAt(e.target)
+      if (!target) return
+      begin(target, e.touches[0]!.clientX, e.touches[0]!.clientY)
+      timer = setTimeout(() => {
+        bookDrag.held = true
+        card?.classList.add('held')
+        navigator.vibrate?.(15)
+      }, HOLD_MS)
+    }
+    const touchMove = (e: TouchEvent) => {
+      if (!card) return
+      last = { x: e.touches[0]!.clientX, y: e.touches[0]!.clientY }
+      // Moving before the hold is up is scrolling.
+      if (!bookDrag.held) {
+        if (moved()) end(false)
+        return
+      }
+      if (e.cancelable) e.preventDefault()
+      if (dragging) move()
+      else if (moved()) lift()
+    }
+    const touchEnd = () => end(true)
+    const cancel = () => end(false)
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !dragging) return
+      e.stopPropagation()
+      end(false)
+    }
+    const noMenu = (e: Event) => {
+      if (!dragging) return
+      e.preventDefault()
+      e.stopPropagation()
+    }
+    const noNativeDrag = (e: Event) => (e.target as Element).closest?.('article[data-book]') && e.preventDefault()
+
+    const listeners: [string, (e: any) => void, AddEventListenerOptions?][] = [
+      ['pointerdown', pointerDown],
+      ['pointermove', pointerMove],
+      ['pointerup', pointerUp],
+      ['touchstart', touchStart, { passive: true }],
+      ['touchmove', touchMove, { passive: false }],
+      ['touchend', touchEnd],
+      ['touchcancel', cancel],
+      ['blur', cancel],
+      ['keydown', key, { capture: true }],
+      ['contextmenu', noMenu, { capture: true }],
+      ['dragstart', noNativeDrag],
+    ]
+    for (const [type, listener, options] of listeners) window.addEventListener(type, listener, options)
+    return () => {
+      end(false)
+      for (const [type, listener, options] of listeners) window.removeEventListener(type, listener, options)
+    }
+  })
+</script>
+
+{#if dragging}
+  <div class="bin" class:over={overBin} data-drop-bin aria-label="Remove book"><Icon name="trash" size={28} /></div>
+{/if}
+
+<style>
+  /* A quarter circle filling the bottom right corner, in a pale red. */
+  .bin {
+    position: fixed; z-index: 150; right: 0; bottom: 0; display: grid; place-items: end;
+    width: 124px; height: calc(124px + env(safe-area-inset-bottom)); border-top-left-radius: 100%;
+    padding: 0 28px calc(28px + env(safe-area-inset-bottom)) 0;
+    background: color-mix(in srgb, #e5484d 16%, var(--bg)); color: color-mix(in srgb, #e5484d 80%, var(--fg));
+    transform-origin: bottom right; transition: transform 140ms ease, background-color 140ms ease;
+  }
+  .bin.over { transform: scale(1.2); background: color-mix(in srgb, #e5484d 34%, var(--bg)); }
+  .bin :global(svg) { pointer-events: none; }
+
+  :global(article[data-book]) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  :global(article[data-book].held) { opacity: 0.8; }
+  :global(article[data-book].dragged) { opacity: 0.35; }
+  :global(.drag-ghost) {
+    position: fixed !important; left: 0; top: 0; z-index: 200; margin: 0; transition: none !important; opacity: 0.92;
+    box-shadow: 0 14px 34px rgb(0 0 0 / 0.35) !important;
+  }
+  :global(.drag-ghost), :global(.drag-ghost *) { pointer-events: none !important; }
+  :global(article[data-book].drop-over .cover), :global([data-drop-folder].drop-over) {
+    outline: 3px solid var(--accent); outline-offset: 2px;
+  }
+</style>
