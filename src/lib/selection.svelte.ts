@@ -1,11 +1,20 @@
-// Books picked in the library to act on together (Ctrl or Shift + click, or the tick on a cover).
-export const selection = $state({ ids: [] as string[], anchor: null as string | null })
+// Books picked in the library to act on together (Ctrl or Shift + click, the tick on a cover, or the Select button).
+// `active`: picking was started with the Select button, so a tap picks a book even before any is picked.
+export const selection = $state({ ids: [] as string[], anchor: null as string | null, active: false })
+
+/** Books are being picked: a tap on one picks it rather than opening it. */
+export const picking = () => selection.active || selection.ids.length > 0
+
+export function startSelecting() {
+  selection.active = true
+}
 
 export const isSelected = (id: string) => selection.ids.includes(id)
 
 export function clearSelection() {
   selection.ids = []
   selection.anchor = null
+  selection.active = false
 }
 
 /**

@@ -43,7 +43,7 @@
   import { sync, autoSync, syncNow, loadSyncStatus } from './sync.svelte'
   import { settings, updateSettings } from './settings.svelte'
   import { pins, isPinned, togglePin } from './pins.svelte'
-  import { selection, clearSelection, isSelected } from './selection.svelte'
+  import { selection, clearSelection, isSelected, startSelecting } from './selection.svelte'
   import SelectionBar from './SelectionBar.svelte'
   import FolderBar from './FolderBar.svelte'
   import TagFilter from './TagFilter.svelte'
@@ -348,6 +348,7 @@
   const picked = $derived(shown.filter((b) => isSelected(b.id)))
   $effect(() => {
     const keep = page === 'library' ? selection.ids.filter((id) => shown.some((b) => b.id === id)) : []
+    if (page !== 'library') selection.active = false
     if (keep.length !== untrack(() => selection.ids.length)) {
       selection.ids = keep
       if (!keep.length) selection.anchor = null
@@ -437,7 +438,7 @@
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
       e.preventDefault()
       selection.ids = shown.map((b) => b.id)
-    } else if (e.key === 'Escape' && selection.ids.length) {
+    } else if (e.key === 'Escape' && (selection.ids.length || selection.active)) {
       e.preventDefault()
       clearSelection()
     }
@@ -608,6 +609,7 @@
           bind:query
           bind:sort
           bind:layout
+          onSelect={shown.length ? startSelecting : undefined}
           onNewFolder={!narrowed && folderPath(folders, libraryNav.folder).length < MAX_DEPTH
             ? () => (dialog = { kind: 'new', parent: libraryNav.folder })
             : undefined}
@@ -647,7 +649,7 @@
 {#if page === 'library'}<BookDrag onFolder={dropOnFolder} onBook={dropOnBook} onRemove={dropOnBin} />{/if}
 
 
-{#if page === 'library' && picked.length}
+{#if page === 'library' && (picked.length || selection.active)}
   <SelectionBar
     count={picked.length}
     total={shown.length}

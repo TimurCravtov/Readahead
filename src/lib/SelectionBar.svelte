@@ -42,11 +42,12 @@
 
 <div class="bar" role="toolbar" aria-label="Selected books" transition:rise>
   <button class="icon" onclick={onClear} aria-label="Clear selection" title="Clear selection (Esc)"><Icon name="close" size={16} /></button>
-  <span class="count">{count} selected</span>
+  <span class="count">{count ? `${count} selected` : 'Select books'}</span>
   {#if count < total}
     <button class="text" onclick={onAll} title="Select all (Ctrl+A)">Select all</button>
   {/if}
   <span class="gap"></span>
+  <fieldset class="actions" disabled={!count}>
   <button onclick={onPin} title={allPinned ? 'Unpin' : 'Pin to top'}><Icon name="pin" size={16} /><span>{allPinned ? 'Unpin' : 'Pin'}</span></button>
   <button onclick={onMove} title="Move to folder"><Icon name="folder" size={16} /><span>Move</span></button>
   <button onclick={onTags} title="Tags"><Icon name="tag" size={16} /><span>Tags</span></button>
@@ -56,6 +57,7 @@
     </button>
   {/if}
   <button class="danger" onclick={onRemove} title="Remove"><Icon name="trash" size={16} /><span>Remove</span></button>
+  </fieldset>
 </div>
 
 <style>
@@ -68,6 +70,9 @@
     box-shadow: 0 8px 30px rgb(0 0 0 / 0.22), 0 2px 6px rgb(0 0 0 / 0.12);
     font-family: system-ui, sans-serif; font-size: 0.85rem;
   }
+  /* The actions, dimmed until a book is picked. */
+  .actions { display: flex; align-items: center; gap: 0.25rem; min-width: 0; border: none; margin: 0; padding: 0; }
+  button:disabled { opacity: 0.4; pointer-events: none; }
   .count { padding: 0 0.35rem; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .gap { width: 0.5rem; flex-shrink: 0; }
   button {
@@ -81,11 +86,17 @@
   .text { color: var(--accent); }
   .danger:hover { color: #e5484d; background: color-mix(in srgb, #e5484d 10%, transparent); }
   .danger:hover :global(svg) { color: #e5484d; }
-  /* Narrow: the actions keep only their icons. */
+  /* Narrow (a phone): the actions get a row of their own under the count, each with its name under its icon, so all
+     of them fit whatever the width. */
   @media (max-width: 640px) {
-    .bar { left: 0.75rem; right: 0.75rem; transform: none; width: auto; max-width: none; }
+    .bar { left: 0.75rem; right: 0.75rem; transform: none; width: auto; max-width: none; flex-wrap: wrap; row-gap: 0.3rem; }
     .gap { flex: 1; }
-    button:not(.text) span { display: none; }
-    button { padding: 0.55rem; }
+    .actions {
+      flex-basis: 100%; justify-content: space-around; gap: 0; padding-top: 0.3rem;
+      border-top: 1px solid color-mix(in srgb, var(--fg) 10%, transparent);
+    }
+    .actions button { flex: 1; min-width: 0; flex-direction: column; gap: 0.15rem; padding: 0.4rem 0.1rem; font-size: 0.72rem; }
+    .actions button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+    .actions button :global(svg) { width: 20px; height: 20px; }
   }
 </style>

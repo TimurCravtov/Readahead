@@ -20,8 +20,11 @@ each with a list.
 - Keep passages as a character's quotes: select one, tap the person button and pick who it is about. It is
   highlighted in the book, and tapping the quote takes you back to it.
 
+- A Select button next to New folder in the library, to pick several books with a tap each.
+
 ### Fixed
 
+- On phones, all the actions for picked books fit on screen; Sync and Remove were cut off.
 - On narrower phones, Read aloud was cut off the end of the menu over selected text.
 - On a computer, double-clicking a word near the left or right side selects it instead of turning the page.
 

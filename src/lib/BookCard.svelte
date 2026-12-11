@@ -5,7 +5,7 @@
   import { bookMenu, openMenuAtPointer, toggleMenuAtButton } from './bookMenu.svelte'
   import BookActions from './BookActions.svelte'
   import { isPinned } from './pins.svelte'
-  import { isSelected, selection } from './selection.svelte'
+  import { isSelected, picking as isPicking } from './selection.svelte'
 
   let {
     book,
@@ -38,7 +38,7 @@
   } = $props()
 
   const picked = $derived(isSelected(book.id))
-  const picking = $derived(selection.ids.length > 0)
+  const picking = $derived(isPicking())
 
   // With Ctrl (⌘) or Shift, or while some are picked, a click picks the book instead of opening its page.
   function click(e: MouseEvent) {
@@ -224,6 +224,9 @@
   .card.picking .tick { opacity: 1; scale: 1; }
   .tick:hover { background: rgb(0 0 0 / 0.55); color: rgb(255 255 255 / 0.7); }
   .card.picked .tick { background: var(--accent); border-color: var(--accent); color: #fff; }
+  /* A phone makes every button at least 44px tall, which stretched the tick into an oval. */
+  :global(html.mobile) .tick { min-height: 0; width: 28px; height: 28px; }
+  :global(html.mobile) .list .tick { width: 22px; height: 22px; }
   .cover { outline: 3px solid transparent; outline-offset: 2px; transition: transform 160ms ease, box-shadow 160ms ease, outline-color 140ms ease, scale 160ms ease; }
   .card.picked .cover { outline-color: var(--accent); scale: 0.94; }
   .list .cover { outline-width: 2px; }
