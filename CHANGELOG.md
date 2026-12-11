@@ -24,6 +24,7 @@ each with a list.
 
 ### Fixed
 
+- On phones, scrolling through settings no longer changes a slider (line spacing, say) the finger happens to start on.
 - On phones, all the actions for picked books fit on screen; Sync and Remove were cut off.
 - On narrower phones, Read aloud was cut off the end of the menu over selected text.
 - On a computer, double-clicking a word near the left or right side selects it instead of turning the page.
