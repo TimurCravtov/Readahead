@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte'
+  import { untrack, type Snippet } from 'svelte'
   import { cubicOut } from 'svelte/easing'
   import { fade } from 'svelte/transition'
   import Icon from './Icon.svelte'
@@ -43,8 +43,15 @@
   $effect(() => {
     const vv = globalThis.visualViewport
     if (!isMobile || !vv) return
-    const update = () => (seen = { top: Math.max(0, vv.offsetTop), bottom: Math.max(0, innerHeight - vv.height - vv.offsetTop) })
-    update()
+    const update = () => {
+      const bottom = Math.max(0, innerHeight - vv.height - vv.offsetTop)
+      // A keyboard often settles a little shorter than it opened (its row of suggestions comes and goes): a docked
+      // dialog stays where it rose to, its colour reaching down to the keyboard, rather than dropping back. It goes
+      // down with the keyboard only when that is put away.
+      const settling = compact && bottom > 0 && bottom < seen.bottom && bottom > seen.bottom - 80
+      seen = { top: Math.max(0, vv.offsetTop), bottom: settling ? seen.bottom : bottom }
+    }
+    untrack(update)
     vv.addEventListener('resize', update)
     vv.addEventListener('scroll', update)
     return () => {
@@ -89,6 +96,21 @@
     css: (t: number, u: number) =>
       isMobile ? `translate: 0 ${u * (compact ? 100 : 6)}%; opacity: ${compact ? 1 : t}` : `scale: ${0.96 + 0.04 * t}; opacity: ${t}`,
   })
+  // Going, the dialog no longer follows the keyboard, which a phone puts away at once: a docked one would be left
+  // hanging where the keyboard's top was. It goes down past that too, and quicker.
+  const leave = (_node: Element) => {
+    const lift = seen.bottom
+    return {
+      duration: time(isMobile ? 200 : 150),
+      easing: cubicOut,
+      css: (t: number, u: number) =>
+        isMobile
+          ? compact
+            ? `translate: 0 calc(${u * 100}% + ${u * lift}px)`
+            : `translate: 0 ${u * 6}%; opacity: ${t}`
+          : `scale: ${0.96 + 0.04 * t}; opacity: ${t}`,
+    }
+  }
 </script>
 
 <svelte:window onkeydown={keydown} />
@@ -102,7 +124,7 @@
     style:--width="{width}px"
     style:--seen-top="{seen.top}px"
     style:--seen-bottom="{seen.bottom}px"
-    role="dialog" aria-modal="true" aria-label={title} transition:enter>
+    role="dialog" aria-modal="true" aria-label={title} in:enter out:leave>
     <header>
       {#if onBack}
         <button type="button" class="icon" aria-label="Back" title="Back (Esc)" onclick={onBack}><Icon name="back" size={20} /></button>
@@ -170,9 +192,11 @@
   }
   /* …or, for a field or two, docked at the bottom (over the keyboard while it is up). */
   :global(html.mobile) .dialog.compact {
+    --sheet: color-mix(in srgb, var(--fg) 7%, var(--bg));
     top: auto; max-height: calc(100% - var(--seen-top) - var(--seen-bottom) - 1rem); padding-top: 0; border-radius: 28px 28px 0 0;
-    transition: bottom 120ms ease-out; background: color-mix(in srgb, var(--fg) 7%, var(--bg));
-    box-shadow: 0 -8px 30px rgb(0 0 0 / 0.22);
+    transition: bottom 120ms ease-out; background: var(--sheet);
+    /* The second shadow is its colour carried on below it, down to a keyboard that has settled a little lower. */
+    box-shadow: 0 -8px 30px rgb(0 0 0 / 0.22), 0 80px 0 0 var(--sheet);
   }
   :global(html.mobile) .dialog.compact .body { padding-bottom: 1.1rem; }
   :global(html.mobile) header { padding: 0.4rem 0.5rem; min-height: 56px; }
