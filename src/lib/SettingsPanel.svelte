@@ -63,7 +63,7 @@
     { id: 'theme', label: 'Appearance', icon: 'palette', about: 'Colours for every book you read.', sections: ['theme', 'highlights'] },
     { id: 'text', label: 'Text', icon: 'font', about: 'How the words look in books whose text flows.', sections: ['font', 'spacing'] },
     { id: 'pages', label: 'Pages', icon: 'layoutDouble', about: 'How a book is laid out and how you move through it.', sections: ['layout', 'turn', 'margins', 'buttons', 'pdf'] },
-    { id: 'lookup', label: 'Search', icon: 'search', about: 'What happens to words you select and look up.', sections: ['lookup'] },
+    { id: 'lookup', label: 'Selection', icon: 'search', about: 'What you can do with the words you select.', sections: ['lookup'] },
     { id: 'library', label: 'Library', icon: 'book', about: 'Your books, and a nudge to read them.', sections: ['library', 'reminder'] },
     { id: 'sync', label: 'Sync', icon: 'cloud', about: 'Your books, places and notes on all your devices.', sections: ['sync'] },
     { id: 'screen', label: 'Screen', icon: 'screen', about: 'What the screen does while you read.', sections: ['brightness', 'awake', 'fullscreen', 'motion'] },
@@ -393,6 +393,14 @@
           </select>
         </label>
       {/if}
+    </section>
+    <section>
+      <h3>Characters</h3>
+      <label class="switch">
+        <span>Keep track of characters</span>
+        <input type="checkbox" role="switch" checked={settings.characters} onchange={(e) => updateSettings({ characters: e.currentTarget.checked })} />
+      </label>
+      <p class="note">Handy for fiction. Off, their button and tab are hidden.</p>
     </section>
   {/if}
 

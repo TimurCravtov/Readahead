@@ -5,6 +5,7 @@
 <script lang="ts">
   import Icon, { type IconName } from './Icon.svelte'
   import { sidePanel } from './sidePanel'
+  import { settings } from './settings.svelte'
   import { colorValue, type Highlight } from './highlights'
   import type { Bookmark } from './bookmarks'
 
@@ -92,17 +93,18 @@
     el.select()
   }
   // In the order of their buttons in the title bar. (Searching has a line of its own, SearchBar.)
-  const TABS: { id: PanelTab; label: string; icon: IconName }[] = [
+  const ALL_TABS: { id: PanelTab; label: string; icon: IconName }[] = [
     { id: 'notes', label: 'Notes', icon: 'notes' },
     { id: 'bookmarks', label: 'Bookmarks', icon: 'bookmark' },
     { id: 'characters', label: 'Characters', icon: 'person' },
   ]
+  const tabs = $derived(ALL_TABS.filter((t) => t.id !== 'characters' || settings.characters))
   const counts = $derived({ notes: highlights.length, bookmarks: bookmarks.length, characters: 0 })
 
   // The tabs scroll sideways when they don't all fit: the open one is brought into view.
   let tabRow: HTMLDivElement
   $effect(() => {
-    const on = tabRow.children[TABS.findIndex((t) => t.id === tab)] as HTMLElement
+    const on = tabRow.children[tabs.findIndex((t) => t.id === tab)] as HTMLElement
     const left = on.offsetLeft - tabRow.offsetLeft
     tabRow.scrollLeft = Math.max(left + on.offsetWidth - tabRow.clientWidth, Math.min(tabRow.scrollLeft, left))
   })
@@ -111,7 +113,7 @@
 <aside class="panel" aria-label="Notes, bookmarks and characters" transition:sidePanel={{ from: 'right' }}>
   <header>
     <div class="tabs" role="tablist" bind:this={tabRow}>
-      {#each TABS as t}
+      {#each tabs as t (t.id)}
         <button role="tab" aria-selected={tab === t.id} class:active={tab === t.id} onclick={() => onTab(t.id)}>
           <span class="ic">
             <Icon name={t.icon} size={18} />

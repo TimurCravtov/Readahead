@@ -84,6 +84,8 @@ export interface ReaderSettings {
   translateCustom: string
   /** The language web translators translate into; '' is the device's. */
   translateTo: string
+  /** Keeping track of a book's characters: their button over a selection and their tab. Of no use outside fiction. */
+  characters: boolean
 }
 
 /** How fast reading aloud may go, and the speeds offered with one tap. */
@@ -296,6 +298,7 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   translateApp: '',
   translateCustom: '',
   translateTo: '',
+  characters: true,
   // A system set to reduce motion starts with them off.
   animations: !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
 }
@@ -338,6 +341,7 @@ function load(): ReaderSettings {
     for (const key of ['searchEngine', 'searchCustom', 'translator', 'translateApp', 'translateCustom', 'translateTo'] as const)
       if (typeof saved[key] === 'string') s[key] = saved[key].slice(0, 500)
     if (typeof saved.searchPreview === 'boolean') s.searchPreview = saved.searchPreview
+    if (typeof saved.characters === 'boolean') s.characters = saved.characters
     s.lineHeight = clampOrNull(saved.lineHeight, LINE_HEIGHT)
     s.paragraphSpacing = clampOrNull(saved.paragraphSpacing, PARAGRAPH_SPACING)
     s.indent = clampOrNull(saved.indent, INDENT)
