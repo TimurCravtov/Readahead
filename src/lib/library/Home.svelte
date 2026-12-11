@@ -111,6 +111,28 @@
     libraryNav.book = book.id
     page = 'book'
   }
+  // The pages share one scrolling area (.home). Each other page (a book's, notes, settings) opens at its top; the
+  // library comes back scrolled to where it was left.
+  let home: HTMLDivElement
+  let libraryScroll = 0
+  /** What the area shows: the page, and on a book's page which book. */
+  let shownKey = ''
+  const pageKey = () => (page === 'book' ? `book ${libraryNav.book}` : page)
+  $effect.pre(() => {
+    const key = pageKey()
+    untrack(() => {
+      if (key !== shownKey && shownKey === 'library' && home) libraryScroll = home.scrollTop
+    })
+  })
+  $effect(() => {
+    const key = pageKey()
+    untrack(() => {
+      if (!home || key === shownKey) return
+      home.scrollTop = key === 'library' ? libraryScroll : 0
+      shownKey = key
+    })
+  })
+
   // Removed here or on another device: back to the library.
   $effect(() => {
     if (page === 'book' && loaded && !viewed) page = 'library'
@@ -565,7 +587,7 @@
 
 <svelte:window onkeydown={(e) => (onEscape(e), selectionKeys(e))} />
 
-<div class="home">
+<div class="home" bind:this={home}>
   {#if isMobile && page === 'library'}<PullToSync {say} />{/if}
   {#key page}
     <!-- Notes and settings come from the right; the library comes back from the left. -->
