@@ -17,6 +17,7 @@
     onSearch,
     onTranslate,
     onCharacter,
+    who = null,
     onDelete,
   }: {
     /** The selected text's box, in window coordinates. */
@@ -38,6 +39,8 @@
     onTranslate?: () => void
     /** The selected words name a character. */
     onCharacter?: () => void
+    /** The character the selected words name, if they are one. */
+    who?: { name: string; about: string } | null
     onDelete?: () => void
   } = $props()
 
@@ -134,6 +137,12 @@
       <button class="tool danger" title="Remove highlight" aria-label="Remove highlight" onclick={onDelete}><Icon name="trash" size={16} /></button>
     {/if}
   </div>
+  {#if who && onCharacter}
+    <button class="who" onclick={onCharacter}>
+      <Icon name="person" size={14} />
+      <span><strong>{who.name}</strong>{#if who.about} · {who.about}{/if}</span>
+    </button>
+  {/if}
   {#if note}<button class="written" onclick={onNote}>{note}</button>{/if}
 </div>
 
@@ -164,6 +173,14 @@
     font-size: 0.85rem; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; background: transparent; color: var(--fg);
     border-radius: 0; border-top: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
   }
+  /* Who the selected name is, as wide as the buttons above. */
+  .who {
+    display: flex; align-items: center; gap: 0.4rem; width: 0; min-width: 100%; padding: 0.35rem 0.5rem; border-radius: 10px;
+    font-size: 0.82rem; text-align: left; color: var(--fg); background: color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+  .who :global(svg) { flex-shrink: 0; color: var(--accent); }
+  .who span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.35; }
+  .who:hover { color: var(--fg); background: color-mix(in srgb, var(--accent) 20%, transparent); }
   .styles { display: flex; gap: 2px; }
   .styles button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; }
   .styles button:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
@@ -188,4 +205,5 @@
   :global(html.mobile) .colors { gap: 6px; }
   :global(html.mobile) .tool { height: 32px; }
   :global(html.mobile) .written { font-size: 0.95rem; }
+  :global(html.mobile) .who { padding: 0.5rem 0.6rem; font-size: 0.9rem; }
 </style>

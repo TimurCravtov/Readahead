@@ -33,7 +33,7 @@
   import BookmarkCorner from './BookmarkCorner.svelte'
   import CharacterSheet from './CharacterSheet.svelte'
   import CharacterDialog from './CharacterDialog.svelte'
-  import { byAppearance, deleteCharacter, listCharacters, newCharacter, saveCharacter, withAlias, type Character } from './characters'
+  import { byAppearance, deleteCharacter, findCharacters, listCharacters, newCharacter, saveCharacter, withAlias, type Character } from './characters'
   import {
     colorValue,
     deleteHighlight,
@@ -651,6 +651,13 @@
   let picking = $state<{ words: string; at: Place } | null>(null)
   let editingChar = $state<{ character: Character; isNew: boolean; quote: string } | null>(null)
   const sortedCharacters = $derived([...characters].sort(byAppearance))
+  /** Who a selected name is: shown in the menu over it. Only for a few words, and only a close match. */
+  const selectedWho = $derived.by(() => {
+    const t = toolbar
+    if (!t || !settings.characters || !characters.length) return null
+    const text = t.text ?? highlights.find((h) => h.cfi === t.cfi)?.text ?? ''
+    return text.length <= 60 ? (findCharacters(text, characters, 0.7)[0] ?? null) : null
+  })
 
   function addCharacter() {
     const t = toolbar
@@ -2378,6 +2385,7 @@
     onSearch={searchSelection}
     onTranslate={translateSelection}
     onCharacter={settings.characters ? addCharacter : undefined}
+    who={selectedWho}
     onDelete={removeHighlight}
   />
 {/if}
