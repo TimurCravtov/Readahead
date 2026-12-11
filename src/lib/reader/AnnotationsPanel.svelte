@@ -5,6 +5,8 @@
 <script lang="ts">
   import { cubicOut } from 'svelte/easing'
   import Icon from '../ui/Icon.svelte'
+  import EmptyState from '../ui/EmptyState.svelte'
+  import { isMobile } from '../platform/platform'
   import { sidePanel } from './sidePanel'
   import { settings } from '../settings/settings.svelte'
   import { colorValue, type Highlight } from './highlights'
@@ -124,12 +126,12 @@
   {#key tab}
   <div class="body" in:slideIn>
     {#if tab === 'bookmarks'}
-      <button class="add" class:on={bookmarked} onclick={onToggleBookmark}>
-        <Icon name="bookmark" size={16} filled={bookmarked} />
-        {bookmarked ? 'Remove bookmark from this page' : 'Bookmark this page'}
-        <kbd>Ctrl D</kbd>
-      </button>
       {#if bookmarks.length}
+        <button class="add" class:on={bookmarked} onclick={onToggleBookmark}>
+          <Icon name="bookmark" size={16} filled={bookmarked} />
+          {bookmarked ? 'Remove bookmark from this page' : 'Bookmark this page'}
+          <kbd>Ctrl D</kbd>
+        </button>
         <label class="field">
           <Icon name="search" size={15} />
           <input type="search" placeholder="Search bookmarks" bind:value={filter.bookmarks} />
@@ -183,7 +185,14 @@
       {:else if bookmarks.length}
         <p class="empty">No bookmark matches “{filter.bookmarks}”.</p>
       {:else}
-        <p class="empty">No bookmarks yet. Bookmark a page to come back to it later.</p>
+        <EmptyState
+          icon="bookmark"
+          title="No bookmarks yet"
+          text={`Bookmark a page to come back to it later.${isMobile ? '' : ' Ctrl+D does it too.'}`}
+          action="Bookmark this page"
+          actionIcon="bookmark"
+          onAction={onToggleBookmark}
+        />
       {/if}
     {:else if tab === 'characters'}
       <CharacterList
@@ -229,7 +238,11 @@
       {:else if highlights.length}
         <p class="empty">No note matches “{filter.notes}”.</p>
       {:else}
-        <p class="empty">No notes yet. Select some text to highlight or underline it.</p>
+        <EmptyState
+          icon="notes"
+          title="No notes yet"
+          text="Select some text in the book to highlight or underline it, or to write a note about it."
+        />
       {/if}
     {/if}
   </div>

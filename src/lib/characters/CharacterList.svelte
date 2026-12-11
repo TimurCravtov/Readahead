@@ -2,6 +2,7 @@
   import { untrack } from 'svelte'
   import { slide } from 'svelte/transition'
   import Icon from '../ui/Icon.svelte'
+  import EmptyState from '../ui/EmptyState.svelte'
   import { settings } from '../settings/settings.svelte'
   import { filterCharacters, isPassage, names, quotesOf, type Character } from './characters'
 
@@ -67,7 +68,7 @@
       <input bind:this={field} type="search" placeholder="Find a character" aria-label="Find a character" bind:value={query} />
     </label>
   {/if}
-  {#if onAdd}
+  {#if onAdd && (characters.length || query)}
     <button class="add" onclick={() => onAdd(query.trim())}>
       <Icon name="plus" size={16} />
       <span>{query.trim() ? `New character “${query.trim()}”` : 'New character'}</span>
@@ -126,7 +127,13 @@
     <p class="empty">No character matches “{query.trim()}”.</p>
     <button class="link" onclick={() => ((query = ''), field?.focus())}>Show all {characters.length}</button>
   {:else}
-    <p class="empty">No characters yet. Select a name in the book and tap the person button to add them.</p>
+    <EmptyState
+      icon="person"
+      title="No characters yet"
+      text="Select a name in the book and tap the person button, or add someone here."
+      action={onAdd && 'New character'}
+      onAction={() => onAdd?.('')}
+    />
   {/if}
 </div>
 
