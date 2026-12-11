@@ -36,6 +36,23 @@
 
   const time = (ms: number) => (settings.animations ? ms : 0)
 
+  // A phone's keyboard covers the bottom of the screen without the page being told by its size: the browser reports
+  // the part left in sight (visualViewport). The dialog keeps to that part, so a docked one rides up over the keyboard
+  // and a full-screen one ends at its top edge.
+  let seen = $state({ top: 0, bottom: 0 })
+  $effect(() => {
+    const vv = globalThis.visualViewport
+    if (!isMobile || !vv) return
+    const update = () => (seen = { top: Math.max(0, vv.offsetTop), bottom: Math.max(0, innerHeight - vv.height - vv.offsetTop) })
+    update()
+    vv.addEventListener('resize', update)
+    vv.addEventListener('scroll', update)
+    return () => {
+      vv.removeEventListener('resize', update)
+      vv.removeEventListener('scroll', update)
+    }
+  })
+
   let body: HTMLDivElement
   const keepInView = (e: FocusEvent) => {
     if (!(e.target as Element).matches('input, textarea')) return
@@ -79,7 +96,13 @@
 <div class="layer" {@attach toBody}>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="backdrop" onclick={onClose} transition:fade={{ duration: time(180) }}></div>
-  <div class="dialog" class:compact style:--width="{width}px" role="dialog" aria-modal="true" aria-label={title} transition:enter>
+  <div
+    class="dialog"
+    class:compact
+    style:--width="{width}px"
+    style:--seen-top="{seen.top}px"
+    style:--seen-bottom="{seen.bottom}px"
+    role="dialog" aria-modal="true" aria-label={title} transition:enter>
     <header>
       {#if onBack}
         <button type="button" class="icon" aria-label="Back" title="Back (Esc)" onclick={onBack}><Icon name="back" size={20} /></button>
@@ -142,12 +165,13 @@
 
   /* A phone: the whole screen, under the status bar, its bar on top as in its own apps. */
   :global(html.mobile) .dialog {
-    inset: 0; translate: none; width: auto; max-height: none; border-radius: 0; box-shadow: none;
+    inset: var(--seen-top) 0 var(--seen-bottom); translate: none; width: auto; max-height: none; border-radius: 0; box-shadow: none;
     padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); background: var(--bg);
   }
   /* …or, for a field or two, docked at the bottom (over the keyboard while it is up). */
   :global(html.mobile) .dialog.compact {
-    top: auto; padding-top: 0; border-radius: 28px 28px 0 0; background: color-mix(in srgb, var(--fg) 7%, var(--bg));
+    top: auto; max-height: calc(100% - var(--seen-top) - var(--seen-bottom) - 1rem); padding-top: 0; border-radius: 28px 28px 0 0;
+    transition: bottom 120ms ease-out; background: color-mix(in srgb, var(--fg) 7%, var(--bg));
     box-shadow: 0 -8px 30px rgb(0 0 0 / 0.22);
   }
   :global(html.mobile) .dialog.compact .body { padding-bottom: 1.1rem; }
