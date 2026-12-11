@@ -1,0 +1,160 @@
+<script lang="ts">
+  import type { Snippet } from 'svelte'
+  import { cubicOut } from 'svelte/easing'
+  import { fade } from 'svelte/transition'
+  import Icon from './Icon.svelte'
+  import { settings } from '../settings/settings.svelte'
+  import { isMobile } from '../platform/platform'
+
+  // A dialog with a bar on top: ✕ (or ← for a page inside it) at the left, its title, and its main button (Save,
+  // Create) at the right. On a phone it fills the screen, as the phone's own apps do; `compact` (a single field) docks
+  // it at the bottom instead, over the keyboard. On a computer it is a card in the middle.
+  //
+  // Escape and a tap outside close it, Ctrl+Enter presses its main button, and the field typed in is kept in sight
+  // (the content scrolls; nothing else does, so the bar stays put when the keyboard comes up).
+  let {
+    title,
+    onClose,
+    onBack,
+    action,
+    compact = false,
+    width = 440,
+    children,
+  }: {
+    title: string
+    onClose: () => void
+    /** Back from a page inside the dialog: the bar's ✕ becomes ←, which does this. */
+    onBack?: () => void
+    /** The main button, at the right of the bar. */
+    action?: { label: string; run: () => void; disabled?: boolean }
+    /** Only a field or two: a phone shows it docked at the bottom, not over the whole screen. */
+    compact?: boolean
+    /** A computer's card is at most this wide, in pixels. */
+    width?: number
+    children: Snippet
+  } = $props()
+
+  const time = (ms: number) => (settings.animations ? ms : 0)
+
+  let body: HTMLDivElement
+  const keepInView = (e: FocusEvent) => {
+    if (!(e.target as Element).matches('input, textarea')) return
+    setTimeout(() => {
+      const field = (e.target as HTMLElement).getBoundingClientRect()
+      const area = body.getBoundingClientRect()
+      if (field.top >= area.top && field.bottom <= area.bottom) return
+      const top = body.scrollTop + field.top - area.top - Math.max(0, area.height - field.height) / 2
+      body.scrollTo({ top, behavior: settings.animations ? 'smooth' : 'auto' })
+    }, 300)
+  }
+
+  function keydown(e: KeyboardEvent) {
+    if (e.key === 'Escape') {
+      e.stopPropagation()
+      if (onBack) onBack()
+      else onClose()
+    } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && action && !action.disabled) {
+      e.preventDefault()
+      action.run()
+    }
+  }
+
+  /** At the page's root, so no panel around it (the reader's, the settings') can clip it or stack above it. */
+  function toBody(node: HTMLElement) {
+    document.body.appendChild(node)
+    return () => node.remove()
+  }
+
+  // A phone's: up from the bottom; a computer's card: grows a little into place.
+  const enter = (_node: Element) => ({
+    duration: time(isMobile ? 280 : 200),
+    easing: cubicOut,
+    css: (t: number, u: number) =>
+      isMobile ? `translate: 0 ${u * (compact ? 100 : 6)}%; opacity: ${compact ? 1 : t}` : `scale: ${0.96 + 0.04 * t}; opacity: ${t}`,
+  })
+</script>
+
+<svelte:window onkeydown={keydown} />
+
+<div class="layer" {@attach toBody}>
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div class="backdrop" onclick={onClose} transition:fade={{ duration: time(180) }}></div>
+  <div class="dialog" class:compact style:--width="{width}px" role="dialog" aria-modal="true" aria-label={title} transition:enter>
+    <header>
+      {#if onBack}
+        <button type="button" class="icon" aria-label="Back" title="Back (Esc)" onclick={onBack}><Icon name="back" size={20} /></button>
+      {:else}
+        <button type="button" class="icon" aria-label="Close" title="Close (Esc)" onclick={onClose}><Icon name="close" size={20} /></button>
+      {/if}
+      <h2>{title}</h2>
+      {#if action}
+        <button type="button" class="action" title="{action.label} (Ctrl+Enter)" disabled={action.disabled} onclick={action.run}>
+          {action.label}
+        </button>
+      {/if}
+    </header>
+    <div class="body" bind:this={body} onfocusin={keepInView}>
+      {@render children()}
+    </div>
+  </div>
+</div>
+
+<style>
+  .layer { display: contents; }
+  .backdrop { position: fixed; inset: 0; z-index: 100; background: rgb(0 0 0 / 0.45); }
+  .dialog {
+    --fill: color-mix(in srgb, var(--fg) 6%, transparent);
+    position: fixed; z-index: 101; left: 50%; top: 50%; translate: -50% -50%; width: min(var(--width), calc(100% - 2rem));
+    max-height: calc(100% - 3rem); display: flex; flex-direction: column; overflow: clip;
+    border-radius: 22px; color: var(--fg); background: color-mix(in srgb, var(--fg) 4%, var(--bg));
+    box-shadow: 0 24px 70px rgb(0 0 0 / 0.4);
+  }
+
+  header { display: flex; align-items: center; gap: 0.25rem; flex-shrink: 0; padding: 0.5rem 0.6rem; }
+  h2 { flex: 1; min-width: 0; margin: 0; font-size: 1.05rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .icon {
+    display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; min-height: 0; padding: 0; border: none; border-radius: 50%;
+    color: var(--fg); background: none;
+  }
+  .icon:hover { color: var(--fg); background: var(--fill); }
+  .action {
+    flex-shrink: 0; padding: 0.5rem 1.1rem; border: none; border-radius: 999px; font-weight: 600; font-size: 0.92rem;
+    color: color-mix(in srgb, var(--accent) 85%, var(--fg)); background: color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+  .action:hover:not(:disabled) { color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, transparent); }
+  .action:disabled { opacity: 0.45; cursor: default; }
+
+  .body {
+    flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0.4rem 1.2rem 1.3rem;
+    display: flex; flex-direction: column; gap: 1.1rem;
+  }
+
+  /* Filled text fields, for any dialog: no box drawn around them, a line in the accent under the one typed in. */
+  .dialog :global(.filled) {
+    display: block; width: 100%; box-sizing: border-box; padding: 0.75rem 0.9rem; border: none; border-radius: 14px; outline: none;
+    font: inherit; font-size: 0.98rem; color: var(--fg); background: var(--fill);
+    box-shadow: inset 0 -2px 0 transparent; transition: box-shadow 200ms ease, background 200ms ease;
+  }
+  .dialog :global(.filled:focus), .dialog :global(.filled:focus-within) {
+    box-shadow: inset 0 -2px 0 var(--accent); background: color-mix(in srgb, var(--fg) 8%, transparent);
+  }
+  .dialog :global(.field-label) { padding-left: 0.2rem; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.02em; color: var(--muted); }
+
+  /* A phone: the whole screen, under the status bar, its bar on top as in its own apps. */
+  :global(html.mobile) .dialog {
+    inset: 0; translate: none; width: auto; max-height: none; border-radius: 0; box-shadow: none;
+    padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); background: var(--bg);
+  }
+  /* …or, for a field or two, docked at the bottom (over the keyboard while it is up). */
+  :global(html.mobile) .dialog.compact {
+    top: auto; padding-top: 0; border-radius: 28px 28px 0 0; background: color-mix(in srgb, var(--fg) 7%, var(--bg));
+    box-shadow: 0 -8px 30px rgb(0 0 0 / 0.22);
+  }
+  :global(html.mobile) .dialog.compact .body { padding-bottom: 1.1rem; }
+  :global(html.mobile) header { padding: 0.4rem 0.5rem; min-height: 56px; }
+  :global(html.mobile) h2 { font-size: 1.15rem; }
+  :global(html.mobile) .icon { width: 44px; height: 44px; }
+  :global(html.mobile) .action { min-height: 40px; padding: 0 1.3rem; font-size: 1rem; }
+  :global(html.mobile) .body { padding: 0.8rem 1.1rem 2rem; gap: 1.3rem; }
+  :global(html.mobile) .dialog :global(.filled) { font-size: 1.05rem; }
+</style>
