@@ -31,6 +31,9 @@
   import NoteDialog from './NoteDialog.svelte'
   import { deleteBookmark, listBookmarks, renameBookmark, saveBookmark, type Bookmark } from './bookmarks'
   import BookmarkCorner from './BookmarkCorner.svelte'
+  import CharacterSheet from './CharacterSheet.svelte'
+  import CharacterDialog from './CharacterDialog.svelte'
+  import { deleteCharacter, listCharacters, newCharacter, saveCharacter, withAlias, type Character } from './characters'
   import {
     colorValue,
     deleteHighlight,
@@ -641,11 +644,41 @@
     if (words) translate(words, language())
   }
 
-  /** A mock-up for now: shows where characters will be. */
+  // The book's characters (characters.ts). The person button over a selection shows who the words could be
+  // (`picking`), or straight away adds them if there is nobody yet; `editingChar` is the dialog to add or change one.
+  let characters = $state<Character[]>([])
+  type Place = { cfi: string; progress: number | null }
+  let picking = $state<{ words: string; at: Place } | null>(null)
+  let editingChar = $state<{ character: Character; isNew: boolean; quote: string } | null>(null)
+
   function addCharacter() {
-    toolbar?.doc.getSelection()?.removeAllRanges()
-    closeToolbar()
-    drawer = 'characters'
+    const t = toolbar
+    if (!t) return
+    const at = { cfi: t.cfi, progress: highlights.find((h) => h.cfi === t.cfi)?.progress ?? lastDetail?.fraction ?? null }
+    const words = takeWords().slice(0, 200)
+    if (!words) return
+    if (characters.length) picking = { words, at }
+    else editingChar = { character: newCharacter(words, at), isNew: true, quote: words }
+  }
+
+  /** A new character from the sheet: named by what is in its box, or the words selected. */
+  function startCharacter(name: string) {
+    const p = picking
+    editingChar = { character: newCharacter(name || p?.words || '', p?.at), isNew: true, quote: p?.words ?? '' }
+  }
+
+  async function storeCharacter(c: Character) {
+    const next = { ...c, updatedAt: Date.now() }
+    if (editingChar?.isNew) picking = null // added: back to the book
+    editingChar = null
+    characters = [...characters.filter((x) => x.id !== c.id), next]
+    await saveCharacter(book.id, next).catch((e) => console.error('Could not save the character', e))
+  }
+
+  async function removeCharacter(id: string) {
+    editingChar = null
+    characters = characters.filter((x) => x.id !== id)
+    await deleteCharacter(book.id, id).catch((e) => console.error('Could not delete the character', e))
   }
 
   function copySelection() {
@@ -1895,6 +1928,7 @@
     screens = new ScreenPages(v.book.sections)
     highlights = await listHighlights(book.id)
     bookmarks = await listBookmarks(book.id)
+    characters = await listCharacters(book.id).catch((e) => (console.error('No characters', e), []))
     // `startAt`: a place picked elsewhere (a note in the library) wins over where the reader left off.
     const where = startAt ?? book.location
     await v.init({ lastLocation: where, showTextStart: !where })
@@ -1949,7 +1983,7 @@
   // The phone's volume buttons, when wanted, turn pages; with a panel or the search open they set the volume again.
   const volumeKeys = (window as unknown as { ReadaheadKeys?: { volumeTurnsPages(on: boolean): void } }).ReadaheadKeys
   $effect(() => {
-    volumeKeys?.volumeTurnsPages(settings.volumeKeys && !settingsOpen && !tocOpen && !drawer && !searchOpen && !noting && !looking)
+    volumeKeys?.volumeTurnsPages(settings.volumeKeys && !settingsOpen && !tocOpen && !drawer && !searchOpen && !noting && !looking && !picking && !editingChar)
     return () => volumeKeys?.volumeTurnsPages(false)
   })
   const onVolume = (e: Event) => void ((e as CustomEvent<number>).detail > 0 ? view?.next() : view?.prev())
@@ -1995,7 +2029,9 @@
     if (target?.closest?.('input, select, textarea')) return
     if (e.key === ' ' && target?.closest?.('button')) return
     if (e.key === 'Escape') {
-      if (looking) looking = null
+      if (editingChar) editingChar = null
+      else if (picking) picking = null
+      else if (looking) looking = null
       else if (noting) noting = null
       else if (cornerOpen) cornerOpen = false
       else if (toolbar) closeToolbar()
@@ -2339,6 +2375,30 @@
     onTranslate={translateSelection}
     onCharacter={settings.characters ? addCharacter : undefined}
     onDelete={removeHighlight}
+  />
+{/if}
+
+{#if picking}
+  <CharacterSheet
+    {characters}
+    words={picking.words}
+    {pageOf}
+    onAdd={startCharacter}
+    onEdit={(c) => (editingChar = { character: c, isNew: false, quote: '' })}
+    onAlias={(c, w) => storeCharacter(withAlias(c, w))}
+    onJump={(cfi) => ((picking = null), jumpTo(cfi))}
+    onClose={() => (picking = null)}
+  />
+{/if}
+{#if editingChar}
+  {@const c = editingChar.character}
+  <CharacterDialog
+    character={c}
+    isNew={editingChar.isNew}
+    quote={editingChar.quote}
+    onSave={storeCharacter}
+    onDelete={editingChar.isNew ? undefined : () => removeCharacter(c.id)}
+    onCancel={() => (editingChar = null)}
   />
 {/if}
 
