@@ -1,0 +1,51 @@
+import { invoke } from '@tauri-apps/api/core'
+
+export { filterCharacters, findCharacters, names } from './characterMatch'
+
+/** A character of a book, as the Rust library stores it (characters.rs). */
+export interface Character {
+  id: string
+  name: string
+  /** Other names they go by, one a line. */
+  aliases: string
+  /** Who they are, in the reader's words. */
+  about: string
+  /** Where in the book they were added from; null if added from the list. */
+  cfi: string | null
+  /** 0..1 through the book there. */
+  progress: number | null
+  createdAt: number
+  updatedAt: number
+}
+
+export const listCharacters = (bookId: string) => invoke<Character[]>('list_characters', { bookId })
+
+export const saveCharacter = (bookId: string, character: Character) =>
+  invoke<void>('save_character', { bookId, character })
+
+export const deleteCharacter = (bookId: string, id: string) => invoke<void>('delete_character', { bookId, id })
+
+/** A new character, not yet saved. */
+export function newCharacter(name: string, at?: { cfi: string; progress: number | null }): Character {
+  return {
+    id: crypto.randomUUID(),
+    name: name.trim(),
+    aliases: '',
+    about: '',
+    cfi: at?.cfi ?? null,
+    progress: at?.progress ?? null,
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  }
+}
+
+/** Another name for a character, unless they already go by it. */
+export function withAlias(c: Character, alias: string): Character {
+  const name = alias.trim()
+  const known = [c.name, ...c.aliases.split('\n')].some((n) => n.trim().toLowerCase() === name.toLowerCase())
+  return known || !name ? c : { ...c, aliases: [c.aliases.trim(), name].filter(Boolean).join('\n') }
+}
+
+/** Sorted the way the book introduces them: where they were added, then when. */
+export const byAppearance = (a: Character, b: Character) =>
+  (a.progress ?? 2) - (b.progress ?? 2) || a.createdAt - b.createdAt
