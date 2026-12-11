@@ -14,6 +14,9 @@ each with a list.
 - Search selected words: see what Wikipedia says without leaving the page, or open them in Google, DuckDuckGo and
   other engines, or your own.
 - Translate selected words with your phone's translator or a web one. Choose both in Settings.
+- Keep track of a book's characters: select a name and tap the person button to add who they are and the other
+  names they go by. Select a name later to see who it is, even with a different ending or a nickname. They have
+  their own tab next to your notes, show on the book's page, and sync. Not reading fiction? Turn them off in Settings.
 
 ### Fixed
 
