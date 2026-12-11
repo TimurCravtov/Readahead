@@ -2,7 +2,7 @@
 //!
 //! Everything a device knows about the reader's own data goes into one JSON
 //! document: per book (keyed by the same content hash on every device) the
-//! reading position, the highlights, the bookmarks and tombstones for the ones
+//! reading position, the highlights, the bookmarks, the characters and tombstones for the ones
 //! that were deleted, its folder and tags, and when the book was last added and
 //! removed; next to the books are the folders themselves. The book
 //! files travel separately (see `mod.rs`); this document says which should exist.
@@ -78,6 +78,8 @@ pub struct BookState {
     #[serde(default)]
     pub bookmarks: Vec<BookmarkState>,
     #[serde(default)]
+    pub characters: Vec<CharacterState>,
+    #[serde(default)]
     pub tombstones: Vec<Tombstone>,
     #[serde(default)]
     pub folder_id: Option<String>,
@@ -130,8 +132,21 @@ pub struct BookmarkState {
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
+pub struct CharacterState {
+    pub id: String,
+    pub name: String,
+    pub aliases: String,
+    pub about: String,
+    pub cfi: Option<String>,
+    pub progress: Option<f64>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct Tombstone {
-    /// "highlight" or "bookmark".
+    /// "highlight", "bookmark" or "character" (whose id is in `cfi`).
     pub kind: String,
     pub cfi: String,
     pub deleted_at: i64,
@@ -163,6 +178,15 @@ impl Item for HighlightState {
 impl Item for BookmarkState {
     fn cfi(&self) -> &str {
         &self.cfi
+    }
+    fn stamp(&self) -> i64 {
+        self.updated_at.max(self.created_at)
+    }
+}
+
+impl Item for CharacterState {
+    fn cfi(&self) -> &str {
+        &self.id
     }
     fn stamp(&self) -> i64 {
         self.updated_at.max(self.created_at)
@@ -252,6 +276,10 @@ pub fn merge_book(a: &BookState, b: &BookState, now: i64) -> BookState {
         .into_values()
         .filter(|m| !deleted("bookmark", &m.cfi, m.stamp()))
         .collect();
+    let characters: Vec<_> = newest(&a.characters, &b.characters)
+        .into_values()
+        .filter(|c| !deleted("character", &c.id, c.stamp()))
+        .collect();
 
     // A tombstone stays while it is recent and nothing newer has taken the item's place.
     let tombstones = tombs
@@ -259,6 +287,7 @@ pub fn merge_book(a: &BookState, b: &BookState, now: i64) -> BookState {
         .filter(|((kind, cfi), &at)| {
             let revived = match kind.as_str() {
                 "highlight" => highlights.iter().any(|h| h.cfi == *cfi && h.stamp() > at),
+                "character" => characters.iter().any(|c| c.id == *cfi && c.stamp() > at),
                 _ => bookmarks.iter().any(|m| m.cfi == *cfi && m.stamp() > at),
             };
             now - at < TOMBSTONE_TTL_MS && !revived
@@ -278,6 +307,7 @@ pub fn merge_book(a: &BookState, b: &BookState, now: i64) -> BookState {
         progress,
         highlights,
         bookmarks,
+        characters,
         tombstones,
         folder_id: folder_id.clone(),
         folder_at,
@@ -353,6 +383,33 @@ mod tests {
         let cleared = HighlightState { note: Some(String::new()), updated_at: 7, ..written.clone() };
         let both = merge_book(&book(vec![written], vec![]), &book(vec![cleared], vec![]), 10);
         assert_eq!(both.highlights[0].note.as_deref(), Some(""));
+    }
+
+    fn person(id: &str, about: &str, at: i64) -> CharacterState {
+        CharacterState {
+            id: id.into(),
+            name: "Anna".into(),
+            aliases: String::new(),
+            about: about.into(),
+            cfi: None,
+            progress: None,
+            created_at: 1,
+            updated_at: at,
+        }
+    }
+
+    #[test]
+    fn characters_merge_by_id_and_stay_deleted() {
+        let a = BookState { characters: vec![person("x", "old", 2), person("y", "", 2)], ..Default::default() };
+        let b = BookState {
+            characters: vec![person("x", "new", 5)],
+            tombstones: vec![Tombstone { kind: "character".into(), cfi: "y".into(), deleted_at: 3 }],
+            ..Default::default()
+        };
+        let m = merge_book(&a, &b, 10);
+        assert_eq!(m.characters.len(), 1);
+        assert_eq!(m.characters[0].about, "new");
+        assert_eq!(m.tombstones.len(), 1);
     }
 
     fn book(highlights: Vec<HighlightState>, tombstones: Vec<Tombstone>) -> BookState {

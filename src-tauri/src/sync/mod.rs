@@ -18,7 +18,7 @@ use crate::library::{err, now, Library, Removal};
 use async_trait::async_trait;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
-use state::{merge, BookState, BookmarkState, CatalogState, FolderState, HighlightState, ProgressState, SyncState, TagState, Tombstone};
+use state::{merge, BookState, BookmarkState, CatalogState, CharacterState, FolderState, HighlightState, ProgressState, SyncState, TagState, Tombstone};
 use std::{
     collections::BTreeMap,
     sync::atomic::{AtomicBool, Ordering},
@@ -232,6 +232,29 @@ fn read_local(db: &Connection) -> Result<SyncState, String> {
             .map_err(err)?;
 
         let mut q = db
+            .prepare(
+                "SELECT id, name, aliases, about, cfi, progress, created_at, updated_at
+                 FROM characters WHERE book_id = ?1 ORDER BY created_at",
+            )
+            .map_err(err)?;
+        book.characters = q
+            .query_map([&id], |r| {
+                Ok(CharacterState {
+                    id: r.get(0)?,
+                    name: r.get(1)?,
+                    aliases: r.get(2)?,
+                    about: r.get(3)?,
+                    cfi: r.get(4)?,
+                    progress: r.get(5)?,
+                    created_at: r.get(6)?,
+                    updated_at: r.get(7)?,
+                })
+            })
+            .map_err(err)?
+            .collect::<Result<_, _>>()
+            .map_err(err)?;
+
+        let mut q = db
             .prepare("SELECT kind, cfi, deleted_at FROM tombstones WHERE book_id = ?1 AND kind != 'book'")
             .map_err(err)?;
         book.tombstones = q
@@ -378,6 +401,15 @@ fn apply(db: &mut Connection, local: &SyncState, merged: &SyncState) -> Result<u
                 "INSERT INTO bookmarks (book_id, cfi, name, section, label, excerpt, progress, created_at, updated_at)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
                 params![id, m.cfi, m.name, m.section, m.label, m.excerpt, m.progress, m.created_at, m.updated_at],
+            )
+            .map_err(err)?;
+        }
+        tx.execute("DELETE FROM characters WHERE book_id = ?1", [id]).map_err(err)?;
+        for c in &book.characters {
+            tx.execute(
+                "INSERT INTO characters (book_id, id, name, aliases, about, cfi, progress, created_at, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                params![id, c.id, c.name, c.aliases, c.about, c.cfi, c.progress, c.created_at, c.updated_at],
             )
             .map_err(err)?;
         }

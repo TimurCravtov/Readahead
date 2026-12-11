@@ -1,0 +1,108 @@
+//! The characters of a book, as the reader describes them: who is who, to come back to later.
+
+use rusqlite::params;
+use serde::{Deserialize, Serialize};
+use tauri::State;
+
+use crate::library::{err, now, Library};
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Character {
+    /// Made up by the app; the same on every device.
+    id: String,
+    name: String,
+    /// Other names they go by ("Lizzy", "Miss Bennet"), one per line.
+    #[serde(default)]
+    aliases: String,
+    /// Who they are, in the reader's words.
+    #[serde(default)]
+    about: String,
+    /// Where in the book they were added from; None if added from the list.
+    #[serde(default)]
+    cfi: Option<String>,
+    /// 0..1 through the book at that place.
+    #[serde(default)]
+    progress: Option<f64>,
+    #[serde(default)]
+    created_at: i64,
+    #[serde(default)]
+    updated_at: i64,
+}
+
+#[tauri::command]
+pub async fn list_characters(lib: State<'_, Library>, book_id: String) -> Result<Vec<Character>, String> {
+    let db = lib.db.lock().map_err(err)?;
+    let mut stmt = db
+        .prepare(
+            "SELECT id, name, aliases, about, cfi, progress, created_at, updated_at FROM characters
+             WHERE book_id = ?1 ORDER BY created_at",
+        )
+        .map_err(err)?;
+    let rows = stmt
+        .query_map([&book_id], |r| {
+            Ok(Character {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                aliases: r.get(2)?,
+                about: r.get(3)?,
+                cfi: r.get(4)?,
+                progress: r.get(5)?,
+                created_at: r.get(6)?,
+                updated_at: r.get(7)?,
+            })
+        })
+        .map_err(err)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(err)?;
+    Ok(rows)
+}
+
+/// Add a character, or change the one with the same id. Where they were first added stays.
+#[tauri::command]
+pub async fn save_character(lib: State<'_, Library>, book_id: String, character: Character) -> Result<(), String> {
+    let c = character;
+    let name = c.name.trim();
+    if name.is_empty() {
+        return Err("A character needs a name".into());
+    }
+    let at = now();
+    let db = lib.db.lock().map_err(err)?;
+    db.execute(
+        "INSERT INTO characters (book_id, id, name, aliases, about, cfi, progress, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+         ON CONFLICT(book_id, id) DO UPDATE SET
+             name = excluded.name, aliases = excluded.aliases, about = excluded.about, updated_at = excluded.updated_at",
+        params![
+            book_id,
+            c.id,
+            name,
+            c.aliases.trim(),
+            c.about.trim(),
+            c.cfi,
+            c.progress.map(|p| p.clamp(0.0, 1.0)),
+            if c.created_at > 0 { c.created_at } else { at },
+            at
+        ],
+    )
+    .map_err(err)?;
+    db.execute(
+        "DELETE FROM tombstones WHERE book_id = ?1 AND kind = 'character' AND cfi = ?2",
+        params![book_id, c.id],
+    )
+    .map_err(err)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn delete_character(lib: State<'_, Library>, book_id: String, id: String) -> Result<(), String> {
+    let db = lib.db.lock().map_err(err)?;
+    db.execute("DELETE FROM characters WHERE book_id = ?1 AND id = ?2", params![book_id, id]).map_err(err)?;
+    // A tombstone's address column holds the character's id.
+    db.execute(
+        "INSERT OR REPLACE INTO tombstones (book_id, kind, cfi, deleted_at) VALUES (?1, 'character', ?2, ?3)",
+        params![book_id, id, now()],
+    )
+    .map_err(err)?;
+    Ok(())
+}

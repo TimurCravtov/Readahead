@@ -1,4 +1,5 @@
 mod awake;
+mod characters;
 mod jumplist;
 mod library;
 mod opds;
@@ -97,6 +98,9 @@ pub fn run() {
             library::save_bookmark,
             library::delete_bookmark,
             library::rename_bookmark,
+            characters::list_characters,
+            characters::save_character,
+            characters::delete_character,
             organize::list_folders,
             organize::create_folder,
             organize::rename_folder,

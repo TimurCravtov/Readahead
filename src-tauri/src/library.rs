@@ -59,7 +59,20 @@ CREATE TABLE IF NOT EXISTS bookmarks (
     created_at INTEGER NOT NULL,
     PRIMARY KEY (book_id, cfi)
 );
--- Deleted highlights and bookmarks, so a deletion can reach other devices when syncing.
+-- The characters of a book, as the reader describes them (characters.rs). `aliases`: one name a line.
+CREATE TABLE IF NOT EXISTS characters (
+    book_id    TEXT NOT NULL,
+    id         TEXT NOT NULL,
+    name       TEXT NOT NULL,
+    aliases    TEXT NOT NULL DEFAULT '',
+    about      TEXT NOT NULL DEFAULT '',
+    cfi        TEXT,
+    progress   REAL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (book_id, id)
+);
+-- Deleted highlights, bookmarks and characters, so a deletion can reach other devices when syncing.
 CREATE TABLE IF NOT EXISTS tombstones (
     book_id    TEXT NOT NULL,
     kind       TEXT NOT NULL,
@@ -838,6 +851,7 @@ impl Library {
                 .flatten();
             db.execute("DELETE FROM highlights WHERE book_id = ?1", [id]).map_err(err)?;
             db.execute("DELETE FROM bookmarks WHERE book_id = ?1", [id]).map_err(err)?;
+            db.execute("DELETE FROM characters WHERE book_id = ?1", [id]).map_err(err)?;
             db.execute("DELETE FROM book_tags WHERE book_id = ?1", [id]).map_err(err)?;
             db.execute("DELETE FROM tombstones WHERE book_id = ?1", [id]).map_err(err)?;
             db.execute("DELETE FROM books WHERE id = ?1", [id]).map_err(err)?;
