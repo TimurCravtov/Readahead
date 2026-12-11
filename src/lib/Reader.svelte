@@ -1153,6 +1153,28 @@
     else showControls()
   }
 
+  // A mouse click on a word in the left or right quarter may be the first half of a double-click, which selects it:
+  // the page turn waits to see. A click beside the text turns at once.
+  const DOUBLE_CLICK_MS = 300
+  let pendingClick: ReturnType<typeof setTimeout> | undefined
+
+  function onPageClick(x: number, onWord: boolean) {
+    const r = stage.getBoundingClientRect()
+    const side = Math.abs((x - r.left) / r.width - 0.5) > 0.25
+    if (!isMobile && onWord && side && !(listOpen || note || settingsOpen || toolbar || drawer || tocOpen))
+      pendingClick = setTimeout(() => onZoneClick(x), DOUBLE_CLICK_MS)
+    else onZoneClick(x)
+  }
+
+  /** Whether a point (in the frame's own coordinates) is on a line of text. */
+  function onText(doc: Document, x: number, y: number) {
+    const node = doc.caretRangeFromPoint(x, y)?.startContainer
+    if (node?.nodeType !== Node.TEXT_NODE) return false
+    const r = doc.createRange()
+    r.selectNodeContents(node)
+    return [...r.getClientRects()].some((b) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom)
+  }
+
   // Foliate uses null (not undefined) for "no sub-chapters", so guard both.
   const flattenToc = (items: TocItem[] | null | undefined): string[] =>
     (items ?? []).flatMap((i) => [...(i.href ? [i.href] : []), ...flattenToc(i.subitems)])
@@ -1759,6 +1781,7 @@
       attachPull(doc, v.isFixedLayout)
       // Selecting across pages: see startDrag.
       doc.addEventListener('mousedown', (ev) => {
+        clearTimeout(pendingClick) // pressed again: not a page turn after all
         if (ev.button === 0) onSelectStart(doc, ev)
       })
       doc.addEventListener('mousedown', panStart)
@@ -1818,10 +1841,11 @@
         if ((ev.target as Element | null)?.closest?.('a, button, input, select, textarea, summary')) return
         if (selectedAtPress || doc.getSelection()?.isCollapsed === false) return
         const x = toWindow(ev)[0]
+        const onWord = onText(doc, ev.clientX, ev.clientY)
         // Foliate reports a click on a highlight in its own listener, which runs
         // just after this one: wait for it, and leave highlight clicks to the toolbar.
         setTimeout(() => {
-          if (Date.now() - highlightHitAt > 100) onZoneClick(x)
+          if (Date.now() - highlightHitAt > 100) onPageClick(x, onWord)
         }, 0)
       })
     })

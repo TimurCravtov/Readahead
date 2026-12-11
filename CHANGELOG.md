@@ -12,6 +12,7 @@ each with a list.
 ### Fixed
 
 - On narrower phones, Read aloud was cut off the end of the menu over selected text.
+- On a computer, double-clicking a word near the left or right side selects it instead of turning the page.
 
 ## 0.8.0 — 2026-12-10
 
