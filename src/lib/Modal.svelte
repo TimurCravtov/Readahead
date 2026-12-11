@@ -47,7 +47,9 @@
 
 <style>
   .backdrop {
-    position: fixed; inset: 0; z-index: 100; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; padding: 1rem;
+    position: fixed; inset: 0; z-index: 100; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; padding: 1rem;
+    /* Taller than the screen (a phone on its side, the keyboard up): it scrolls, and starts at its top, not cut off. */
+    align-content: safe center; overflow-y: auto; overscroll-behavior: contain;
     background: rgb(0 0 0 / 0.45); backdrop-filter: blur(2px);
   }
   .dialog {

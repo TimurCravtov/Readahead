@@ -37,6 +37,10 @@
     second.scrollTop = second.scrollHeight
   })
 
+  /** The field typed in stays in sight when the keyboard comes up. */
+  const keepInView = (e: FocusEvent) =>
+    setTimeout(() => (e.target as HTMLElement).scrollIntoView({ block: 'center', behavior: 'smooth' }), 300)
+
   function save() {
     if (!name.trim()) return first.focus()
     onSave({ ...start, name: name.trim(), aliases: aliases.trim(), about: about.trim() })
@@ -53,14 +57,14 @@
 <Modal title={isNew ? 'New character' : 'Edit character'} onConfirm={save} {onCancel}>
   {#if quote && quote !== name}<p class="quote">{quote}</p>{/if}
   <!-- svelte-ignore a11y_no_static_element_interactions (Ctrl+Enter saves from any field) -->
-  <div class="fields" onkeydown={keydown}>
+  <div class="fields" onkeydown={keydown} onfocusin={keepInView}>
     <label>
       <span>Name</span>
       <input bind:this={first} type="text" bind:value={name} maxlength="200" placeholder="Anna Karenina" />
     </label>
     <label>
       <span>Who they are</span>
-      <textarea bind:this={second} bind:value={about} rows="4" maxlength="5000" placeholder="Stiva's sister, married to Karenin…"></textarea>
+      <textarea class="about" bind:this={second} bind:value={about} rows="6" maxlength="5000" placeholder="Stiva's sister, married to Karenin…"></textarea>
     </label>
     <label>
       <span>Also called <small>one name a line</small></span>
@@ -76,16 +80,19 @@
     display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
   }
   .fields { display: flex; flex-direction: column; gap: 0.7rem; }
-  label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.82rem; color: var(--muted); }
-  small { margin-left: 0.3rem; opacity: 0.8; }
+  label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.85rem; font-weight: 600; color: var(--fg); }
+  small { font-weight: 400; color: var(--muted); }
+  small { margin-left: 0.3rem; }
   textarea {
     display: block; width: 100%; box-sizing: border-box; resize: vertical; padding: 0.55rem 0.7rem; border-radius: 9px; font: inherit;
     font-size: 0.9rem; line-height: 1.45; color: var(--fg); background: var(--bg); outline: none;
     border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
   }
   textarea:focus { border-color: var(--accent); }
+  .about { min-height: 8em; font-size: 0.95rem; line-height: 1.5; }
   .delete { margin-top: 0.9rem; padding: 0; border: none; background: none; color: #e5484d; font-size: 0.85rem; }
   :global(html.mobile) textarea { font-size: 1rem; }
+  :global(html.mobile) .about { font-size: 1.05rem; }
   :global(html.mobile) label { font-size: 0.9rem; }
   :global(html.mobile) .delete { min-height: 0; font-size: 0.95rem; }
 </style>
