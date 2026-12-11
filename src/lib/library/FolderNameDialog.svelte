@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte'
-  import Modal from '../ui/Modal.svelte'
+  import Dialog from '../ui/Dialog.svelte'
 
+  // Naming a folder (or something else with a short name): one field, so a phone docks it at the bottom, over the
+  // keyboard (ui/Dialog's compact).
   let {
     title,
     confirmLabel,
@@ -37,11 +39,27 @@
   }
 </script>
 
-<Modal {title} {confirmLabel} onConfirm={save} {onCancel}>
-  <input type="text" bind:this={input} bind:value={name} oninput={() => (error = '')} {maxlength} placeholder={label} aria-label={label} />
-  {#if error}<p role="alert">{error}</p>{/if}
-</Modal>
+<Dialog {title} compact width={400} onClose={onCancel} action={{ label: confirmLabel, run: save, disabled: !name.trim() }}>
+  <div class="field">
+    <input
+      class="filled"
+      class:bad={error}
+      type="text"
+      bind:this={input}
+      bind:value={name}
+      oninput={() => (error = '')}
+      onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), name.trim() && save())}
+      {maxlength}
+      placeholder={label}
+      aria-label={label}
+      enterkeyhint="done"
+    />
+    {#if error}<p role="alert">{error}</p>{/if}
+  </div>
+</Dialog>
 
 <style>
-  p { margin: 0.5rem 0 0; font-size: 0.82rem; color: #e5484d; }
+  .field { display: flex; flex-direction: column; gap: 0.45rem; }
+  .field .filled.bad { box-shadow: inset 0 -2px 0 #e5484d; }
+  p { margin: 0; padding-left: 0.2rem; font-size: 0.82rem; color: #e5484d; }
 </style>
