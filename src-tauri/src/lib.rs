@@ -5,6 +5,7 @@ mod library;
 mod opds;
 mod opened;
 mod organize;
+mod pictures;
 mod sync;
 mod updater;
 
@@ -86,6 +87,7 @@ pub fn run() {
             library::set_book_meta,
             library::save_cover,
             library::share_copy,
+            pictures::save_picture,
             library::save_progress,
             library::remove_book,
             library::set_book_sync,

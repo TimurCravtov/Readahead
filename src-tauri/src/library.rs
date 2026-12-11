@@ -535,7 +535,7 @@ pub async fn share_copy(app: tauri::AppHandle, lib: State<'_, Library>, id: Stri
 }
 
 /// The bytes of a binary request. Android's webview cannot send them raw: there they arrive as a JSON list of numbers.
-fn body_bytes(body: &InvokeBody) -> Result<Cow<'_, [u8]>, String> {
+pub(crate) fn body_bytes(body: &InvokeBody) -> Result<Cow<'_, [u8]>, String> {
     match body {
         InvokeBody::Raw(bytes) => Ok(Cow::Borrowed(bytes)),
         InvokeBody::Json(list) => Vec::<u8>::deserialize(list).map(Cow::Owned).map_err(|_| "Expected image bytes".into()),
