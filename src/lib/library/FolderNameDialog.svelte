@@ -28,7 +28,12 @@
   let error = $state('')
   let input: HTMLInputElement
 
-  onMount(() => input.select())
+  // Focused without scrolling: the dialog is still coming in (from below the screen, on a phone) and the page under it
+  // would scroll to bring the field into view.
+  onMount(() => {
+    input.focus({ preventScroll: true })
+    input.select()
+  })
 
   async function save() {
     try {

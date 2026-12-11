@@ -38,8 +38,9 @@
   // A name already in from the selection: straight on to who they are, at the end of what is written (where an added
   // passage is).
   onMount(() => {
-    if (!start.name) return first.focus()
-    second.focus()
+    // (Without scrolling: the dialog is still coming in, and the page under it would scroll to the field.)
+    if (!start.name) return first.focus({ preventScroll: true })
+    second.focus({ preventScroll: true })
     second.setSelectionRange(about.length, about.length)
     second.scrollTop = second.scrollHeight
   })

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import Dialog from '../ui/Dialog.svelte'
   import Icon from '../ui/Icon.svelte'
   import { hasTag } from './folders'
@@ -25,6 +25,12 @@
   let draft = $state('')
   let field: HTMLInputElement
   const all = $derived([...known, ...picked.filter((t) => !hasTag(known, t))])
+
+  // Focused without scrolling: the dialog is still coming in (from below the screen, on a phone) and the page under it
+  // would scroll to bring the field into view.
+  onMount(() => {
+    if (!all.length) field.focus({ preventScroll: true })
+  })
 
   const toggle = (tag: string) =>
     (picked = hasTag(picked, tag) ? picked.filter((t) => t.toLowerCase() !== tag.toLowerCase()) : [...picked, tag])
@@ -55,7 +61,6 @@
 <Dialog {title} onClose={onCancel} action={{ label: 'Save', run: save }}>
   <div class="new filled">
     <Icon name="tag" size={18} />
-    <!-- svelte-ignore a11y_autofocus -->
     <input
       bind:this={field}
       type="text"
@@ -64,7 +69,6 @@
       placeholder="New tag"
       aria-label="New tag"
       enterkeyhint="done"
-      autofocus={!all.length}
       onkeydown={key}
     />
     {#if draft.trim()}
