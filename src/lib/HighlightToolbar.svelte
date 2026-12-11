@@ -14,6 +14,7 @@
     onColor,
     onCopy,
     onRead,
+    onCharacter,
     onDelete,
   }: {
     /** The selected text's box, in window coordinates. */
@@ -31,6 +32,8 @@
     onCopy?: () => void
     /** Read aloud from here. */
     onRead?: () => void
+    /** The selected words name a character. */
+    onCharacter?: () => void
     onDelete?: () => void
   } = $props()
 
@@ -104,37 +107,49 @@
     {/each}
   </div>
 
-  <span class="divider"></span>
-  <button class="tool" title={note ? 'Edit note' : 'Add a note'} aria-label={note ? 'Edit note' : 'Add a note'} onclick={onNote}>
-    <Icon name="pencil" size={16} />
-  </button>
-  {#if mode === 'new' && onCopy}
-    <button class="tool" title="Copy" aria-label="Copy" onclick={onCopy}><Icon name="copy" size={16} /></button>
-    {#if onRead}
-      <button class="tool" title="Read aloud from here" aria-label="Read aloud from here" onclick={onRead}><Icon name="listen" size={16} /></button>
-    {/if}
-  {:else if mode === 'edit' && onDelete}
-    <button class="tool danger" title="Remove highlight" aria-label="Remove highlight" onclick={onDelete}>
-      <Icon name="trash" size={16} />
+  </div>
+  <div class="actions">
+    <button class="tool" aria-label={note ? 'Edit note' : 'Add a note'} onclick={onNote}>
+      <Icon name="pencil" size={18} /><span>Note</span>
     </button>
-  {/if}
+    {#if mode === 'new' && onCopy}
+      <button class="tool" onclick={onCopy}><Icon name="copy" size={18} /><span>Copy</span></button>
+      {#if onRead}
+        <button class="tool" title="Read aloud from here" onclick={onRead}><Icon name="listen" size={18} /><span>Read aloud</span></button>
+      {/if}
+      {#if onCharacter}
+        <button class="tool" onclick={onCharacter}><Icon name="person" size={18} /><span>Character</span></button>
+      {/if}
+    {:else if mode === 'edit' && onDelete}
+      <button class="tool danger" title="Remove highlight" onclick={onDelete}><Icon name="trash" size={18} /><span>Remove</span></button>
+    {/if}
   </div>
   {#if note}<button class="written" onclick={onNote}>{note}</button>{/if}
 </div>
 
 <style>
   .toolbar {
-    position: fixed; z-index: 40; display: flex; flex-direction: column; padding: 5px 7px;
-    border-radius: 12px; background: var(--bg); color: var(--fg);
+    position: fixed; z-index: 40; display: flex; flex-direction: column; padding: 6px;
+    /* As wide as its buttons wherever it is put, and never wider than the screen. */
+    width: max-content; max-width: calc(100vw - 16px);
+    border-radius: 14px; background: var(--bg); color: var(--fg);
     border: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
     box-shadow: 0 8px 28px rgb(0 0 0 / 0.25);
     animation: pop 110ms ease-out;
   }
   @keyframes pop { from { opacity: 0; transform: translateY(4px) scale(0.97); } }
-  .divider { width: 1px; align-self: stretch; margin: 3px 2px; background: color-mix(in srgb, var(--muted) 30%, transparent); }
+  .divider { width: 1px; align-self: stretch; margin: 3px 4px; background: color-mix(in srgb, var(--muted) 30%, transparent); }
   button { border: none; padding: 0; }
 
-  .row { display: flex; align-items: center; gap: 0.35rem; }
+  .row { display: flex; align-items: center; justify-content: center; gap: 0.35rem; padding: 0 2px 5px; }
+  .actions {
+    display: flex; flex-wrap: wrap; gap: 2px; padding-top: 5px;
+    border-top: 1px solid color-mix(in srgb, var(--muted) 22%, transparent);
+  }
+  .tool {
+    display: flex; flex: 1 0 auto; flex-direction: column; align-items: center; gap: 3px; min-width: 56px;
+    padding: 6px 8px 5px; border-radius: 9px; font-size: 0.72rem; line-height: 1.2; white-space: nowrap;
+  }
   /* The note is no wider than the buttons above it. */
   .written {
     width: 0; min-width: 100%; max-height: 7.5em; overflow-y: auto; padding: 0.4rem 0.3rem 0.2rem; margin-top: 4px; text-align: left;
@@ -142,9 +157,7 @@
     border-radius: 0; border-top: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
   }
   .styles { display: flex; gap: 2px; }
-  .styles button, .tool {
-    display: grid; place-items: center; width: 30px; height: 28px; border-radius: 8px;
-  }
+  .styles button { display: grid; place-items: center; width: 30px; height: 28px; border-radius: 8px; }
   .styles button:hover, .tool:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
   .styles button.active { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
   .tool.danger:hover { background: color-mix(in srgb, #e5484d 16%, transparent); color: #e5484d; }
@@ -159,21 +172,11 @@
   .color:hover { transform: scale(1.18); color: #fff; }
   .color.current { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--c); }
 
-  /* A phone gives every button 44px of height, which made these tall and the colours pill-shaped: a little larger
-     than with a mouse is enough. */
+  /* A phone gives every button 44px of height, which would make the colours pill-shaped. */
   :global(html.mobile) button { min-height: 0; }
-  :global(html.mobile) .styles button, :global(html.mobile) .tool { width: 34px; height: 34px; }
-  :global(html.mobile) .row { gap: 0.2rem; }
+  :global(html.mobile) .styles button { width: 36px; height: 36px; }
+  :global(html.mobile) .color { width: 28px; height: 28px; }
+  :global(html.mobile) .colors { gap: 8px; }
+  :global(html.mobile) .tool { min-width: 62px; padding: 8px 8px 6px; font-size: 0.78rem; }
   :global(html.mobile) .written { font-size: 0.95rem; }
-  :global(html.mobile) .color { width: 26px; height: 26px; }
-  :global(html.mobile) .colors { gap: 6px; }
-
-  /* At those sizes the row is 373px: on a narrower phone the last button, read aloud, fell off the screen. */
-  @media (max-width: 400px) {
-    :global(html.mobile) .styles button, :global(html.mobile) .tool { width: 30px; }
-    :global(html.mobile) .row { gap: 0.1rem; }
-    :global(html.mobile) .divider { margin-inline: 0; }
-    :global(html.mobile) .color { width: 22px; height: 22px; }
-    :global(html.mobile) .colors { gap: 4px; }
-  }
 </style>

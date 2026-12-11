@@ -615,6 +615,13 @@
     }
   }
 
+  /** A mock-up for now: shows where characters will be. */
+  function addCharacter() {
+    toolbar?.doc.getSelection()?.removeAllRanges()
+    closeToolbar()
+    drawer = 'characters'
+  }
+
   function copySelection() {
     const text = toolbar?.text
     if (text) navigator.clipboard?.writeText(text).catch(console.error)
@@ -2301,6 +2308,7 @@
     onNote={writeNote}
     onCopy={copySelection}
     onRead={readSelection}
+    onCharacter={addCharacter}
     onDelete={removeHighlight}
   />
 {/if}

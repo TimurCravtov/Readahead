@@ -1,9 +1,9 @@
 <script lang="ts" module>
-  export type PanelTab = 'bookmarks' | 'notes'
+  export type PanelTab = 'bookmarks' | 'notes' | 'characters'
 </script>
 
 <script lang="ts">
-  import Icon from './Icon.svelte'
+  import Icon, { type IconName } from './Icon.svelte'
   import { sidePanel } from './sidePanel'
   import { colorValue, type Highlight } from './highlights'
   import type { Bookmark } from './bookmarks'
@@ -92,20 +92,32 @@
     el.select()
   }
   // In the order of their buttons in the title bar. (Searching has a line of its own, SearchBar.)
-  const TABS: { id: PanelTab; label: string }[] = [
-    { id: 'notes', label: 'Notes' },
-    { id: 'bookmarks', label: 'Bookmarks' },
+  const TABS: { id: PanelTab; label: string; icon: IconName }[] = [
+    { id: 'notes', label: 'Notes', icon: 'notes' },
+    { id: 'bookmarks', label: 'Bookmarks', icon: 'bookmark' },
+    { id: 'characters', label: 'Characters', icon: 'person' },
   ]
+  const counts = $derived({ notes: highlights.length, bookmarks: bookmarks.length, characters: 0 })
+
+  // The tabs scroll sideways when they don't all fit: the open one is brought into view.
+  let tabRow: HTMLDivElement
+  $effect(() => {
+    const on = tabRow.children[TABS.findIndex((t) => t.id === tab)] as HTMLElement
+    const left = on.offsetLeft - tabRow.offsetLeft
+    tabRow.scrollLeft = Math.max(left + on.offsetWidth - tabRow.clientWidth, Math.min(tabRow.scrollLeft, left))
+  })
 </script>
 
-<aside class="panel" aria-label="Notes and bookmarks" transition:sidePanel={{ from: 'right' }}>
+<aside class="panel" aria-label="Notes, bookmarks and characters" transition:sidePanel={{ from: 'right' }}>
   <header>
-    <div class="tabs" role="tablist">
+    <div class="tabs" role="tablist" bind:this={tabRow}>
       {#each TABS as t}
         <button role="tab" aria-selected={tab === t.id} class:active={tab === t.id} onclick={() => onTab(t.id)}>
-          {t.label}
-          {#if t.id === 'bookmarks'}<span class="count">{bookmarks.length}</span>
-          {:else if t.id === 'notes'}<span class="count">{highlights.length}</span>{/if}
+          <span class="ic">
+            <Icon name={t.icon} size={18} />
+            {#if counts[t.id]}<span class="count">{counts[t.id]}</span>{/if}
+          </span>
+          <span>{t.label}</span>
         </button>
       {/each}
     </div>
@@ -175,6 +187,10 @@
       {:else}
         <p class="empty">No bookmarks yet. Bookmark a page to come back to it later.</p>
       {/if}
+    {:else if tab === 'characters'}
+      <!-- A mock-up: the button does nothing yet. -->
+      <button class="add"><Icon name="person" size={16} /> Add a character</button>
+      <p class="empty">No characters yet. Adding them doesn't work yet.</p>
     {:else}
       {#if highlights.length}
         <label class="field">
@@ -223,14 +239,18 @@
     box-shadow: -12px 0 32px rgb(0 0 0 / 0.14);
   }
 
-  header { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.6rem 0.5rem 0.75rem; border-bottom: 1px solid color-mix(in srgb, var(--muted) 22%, transparent); }
-  .tabs { display: flex; gap: 0.25rem; flex: 1; }
+  header { display: flex; align-items: center; gap: 0.25rem; padding: 0.4rem 0.4rem 0.35rem; border-bottom: 1px solid color-mix(in srgb, var(--muted) 22%, transparent); }
+  .tabs { display: flex; gap: 2px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
   .tabs button {
-    padding: 0.3rem 0.7rem; border: none; border-radius: 8px; font-size: 0.85rem; font-weight: 600; color: var(--muted);
+    display: flex; flex: 1 0 auto; flex-direction: column; align-items: center; gap: 2px;
+    padding: 0.25rem 0.4rem; border: none; border-radius: 10px; font-size: 0.75rem; white-space: nowrap; color: var(--muted);
   }
-  .tabs button:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }
-  .tabs button.active { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
-  .count { font-weight: 400; opacity: 0.7; font-variant-numeric: tabular-nums; }
+  .tabs button:hover { color: var(--fg); }
+  .tabs button.active { color: var(--fg); font-weight: 600; }
+  .ic { position: relative; display: grid; place-items: center; width: 44px; height: 26px; border-radius: 13px; }
+  .tabs button:hover .ic { background: color-mix(in srgb, var(--fg) 7%, transparent); }
+  .tabs button.active .ic { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+  .count { position: absolute; top: 0; left: calc(50% + 10px); font-size: 0.65rem; font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
   .close { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: none; border-radius: 8px; }
   .close:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
 
@@ -295,8 +315,7 @@
   :global(html.mobile) .panel { width: min(max(67%, 260px), 440px); top: 52px; }
   /* The tabs and the close button share the narrower width. */
   :global(html.mobile) header { gap: 0; padding: 0.35rem 0.25rem; }
-  :global(html.mobile) .tabs { gap: 0; }
-  :global(html.mobile) .tabs button { flex: 1 1 auto; padding: 0.6rem 0.15rem; font-size: 0.88rem; white-space: nowrap; }
+  :global(html.mobile) .tabs button { padding: 0.35rem 0.25rem; font-size: 0.8rem; }
   :global(html.mobile) .close { width: 34px; height: 44px; flex-shrink: 0; }
   :global(html.mobile) kbd { display: none; }
   :global(html.mobile) .add { padding: 0.8rem; font-size: 1rem; }
