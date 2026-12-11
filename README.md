@@ -25,11 +25,15 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/desktop-reading.webp" alt="A Tale of Two Cities in two columns on Windows, with a highlighted line" width="100%" />
+  <img src="docs/screenshots/desktop-reading.webp" alt="Pride and Prejudice in two columns on Windows, with highlights and an underline" width="100%" />
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/phone-library.webp" alt="The library on an Android phone" width="31%" />
+  <img src="docs/screenshots/desktop-characters.webp" alt="The characters of Pride and Prejudice beside the text: Mr. Darcy opened, with his other names, who he is and a quote" width="100%" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/phone-library.webp" alt="The library on an Android phone, in the dark theme" width="31%" />
   <img src="docs/screenshots/phone-reading.webp" alt="Reading with highlights on a phone" width="31%" />
   <img src="docs/screenshots/phone-themes.webp" alt="Choosing a theme on a phone" width="31%" />
 </p>
