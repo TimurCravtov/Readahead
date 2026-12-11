@@ -19,7 +19,8 @@ each with a list.
   their own tab next to your notes, show on the book's page, and sync. Not reading fiction? Turn them off in Settings.
 - Keep passages as a character's quotes: select one, tap the person button and pick who it is about. It is
   highlighted in the book, and tapping the quote takes you back to it.
-
+- Tap a picture in a book, or hold the cover on a book's page, to see it over the whole screen. Zoom with a pinch,
+  the mouse wheel or Ctrl and +, and save it.
 - A Select button next to New folder in the library, to pick several books with a tap each.
 
 ### Fixed
