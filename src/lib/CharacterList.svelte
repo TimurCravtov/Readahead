@@ -141,13 +141,21 @@
   .head:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 6%, transparent); }
   .who { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 0.1rem; }
   .who strong { overflow-wrap: anywhere; }
-  .line { color: var(--muted); font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Who they are, in two lines, readable at a glance without opening them. */
+  .line {
+    color: color-mix(in srgb, var(--fg) 72%, transparent); font-size: 0.84rem; line-height: 1.4;
+    display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+  }
   .chev { display: grid; color: var(--muted); transition: transform 160ms ease; }
   .chev.down { transform: rotate(90deg); }
   .body { padding: 0 0.7rem 0.6rem; font-size: 0.85rem; }
   .names { flex-direction: row; flex-wrap: wrap; gap: 0.3rem; margin-bottom: 0.45rem; }
   .names li { padding: 0.1rem 0.55rem; border-radius: 999px; font-size: 0.78rem; background: color-mix(in srgb, var(--fg) 8%, transparent); }
-  .about { margin: 0; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .about {
+    margin: 0; padding: 0.5rem 0.65rem; border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0;
+    font-size: 0.95rem; line-height: 1.55; color: var(--fg); white-space: pre-wrap; overflow-wrap: anywhere;
+    background: color-mix(in srgb, var(--fg) 4%, transparent);
+  }
   .empty-about { margin: 0; color: var(--muted); font-size: 0.8rem; }
   .actions { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.55rem; }
   .actions button {
@@ -163,8 +171,9 @@
   :global(html.mobile) .field input { font-size: 1rem; }
   :global(html.mobile) .add { padding: 0.8rem; font-size: 1rem; }
   :global(html.mobile) .head { padding: 0.75rem 0.6rem 0.75rem 0.8rem; font-size: 1rem; }
-  :global(html.mobile) .line { font-size: 0.88rem; }
+  :global(html.mobile) .line { font-size: 0.92rem; }
   :global(html.mobile) .body { font-size: 0.95rem; }
+  :global(html.mobile) .about { font-size: 1.02rem; }
   :global(html.mobile) .actions button { min-height: 36px; padding: 0 0.8rem; font-size: 0.88rem; }
   :global(html.mobile) .link { min-height: 0; }
 </style>

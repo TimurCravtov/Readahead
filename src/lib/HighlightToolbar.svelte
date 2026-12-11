@@ -176,10 +176,13 @@
   /* Who the selected name is, as wide as the buttons above. */
   .who {
     display: flex; align-items: center; gap: 0.4rem; width: 0; min-width: 100%; padding: 0.35rem 0.5rem; border-radius: 10px;
-    font-size: 0.82rem; text-align: left; color: var(--fg); background: color-mix(in srgb, var(--accent) 12%, transparent);
+    font-size: 0.88rem; text-align: left; color: var(--fg); background: color-mix(in srgb, var(--accent) 12%, transparent);
   }
   .who :global(svg) { flex-shrink: 0; color: var(--accent); }
-  .who span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.35; }
+  .who span {
+    overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
   .who:hover { color: var(--fg); background: color-mix(in srgb, var(--accent) 20%, transparent); }
   .styles { display: flex; gap: 2px; }
   .styles button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; }
@@ -205,5 +208,5 @@
   :global(html.mobile) .colors { gap: 6px; }
   :global(html.mobile) .tool { height: 32px; }
   :global(html.mobile) .written { font-size: 0.95rem; }
-  :global(html.mobile) .who { padding: 0.5rem 0.6rem; font-size: 0.9rem; }
+  :global(html.mobile) .who { padding: 0.55rem 0.65rem; font-size: 0.98rem; }
 </style>
