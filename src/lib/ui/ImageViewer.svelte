@@ -1,12 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { fade } from 'svelte/transition'
-  import Icon from '../ui/Icon.svelte'
+  import Icon from './Icon.svelte'
   import { settings } from '../settings/settings.svelte'
   import { isMobile } from '../platform/platform'
-  import { savePicture, type Picture } from './pictures'
+  import { savePicture, type Picture } from './picture'
 
-  // A picture from the book over the whole window, to look at closely: a pinch, the mouse wheel, Ctrl and + or −, or a
+  // A picture (from a book, or its cover) over the whole window, to look at closely: a pinch, the mouse wheel, Ctrl and + or −, or a
   // double tap zooms it (around where it is pointed at); a drag moves it about once it is larger than the window. It
   // can be saved. Escape, ✕, a tap beside it or (not zoomed) a swipe down closes it.
   let { picture, name, onClose }: { picture: Picture; /** For the saved file. */ name: string; onClose: () => void } = $props()
