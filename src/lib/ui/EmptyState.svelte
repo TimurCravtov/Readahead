@@ -38,14 +38,15 @@
   @keyframes rise { from { opacity: 0; translate: 0 6px; } }
   .round {
     display: grid; place-items: center; width: 60px; height: 60px; margin-bottom: 0.35rem; border-radius: 50%;
-    color: var(--accent); background: color-mix(in srgb, var(--accent) 13%, transparent);
+    color: color-mix(in srgb, var(--accent) 80%, var(--fg)); background: color-mix(in srgb, var(--accent) 9%, transparent);
   }
   strong { font-size: 1rem; }
   p { margin: 0; max-width: 26ch; color: var(--muted); font-size: 0.85rem; line-height: 1.5; }
   button {
     display: inline-flex; align-items: center; gap: 0.45rem; margin-top: 0.6rem; padding: 0.55rem 1.1rem; border: none;
-    border-radius: 999px; font-size: 0.9rem; font-weight: 600; color: #fff; background: var(--accent);
+    border-radius: 999px; font-size: 0.9rem; font-weight: 600;
+    color: color-mix(in srgb, var(--accent) 85%, var(--fg)); background: color-mix(in srgb, var(--accent) 13%, transparent);
   }
-  button:hover { color: #fff; background: var(--accent); filter: brightness(1.08); }
+  button:hover { color: var(--accent); background: color-mix(in srgb, var(--accent) 20%, transparent); }
   :global(html.mobile) .empty button { padding: 0.7rem 1.3rem; font-size: 1rem; }
 </style>
