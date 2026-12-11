@@ -44,40 +44,60 @@
     return true
   }
 
-  function down(e: TouchEvent) {
-    if (e.touches.length !== 1 || !canPull(e.target, e.currentTarget as HTMLElement)) return
-    const t = e.touches[0]!
-    from = { x: t.clientX, y: t.clientY, t: e.timeStamp }
-    last = { y: t.clientY, t: e.timeStamp, speed: 0 }
+  // A drag, by finger anywhere on the sheet or by mouse on its grab bar: `begin`, `drag` (true while it pulls the
+  // sheet), `end`.
+  function begin(x: number, y: number, t: number) {
+    from = { x, y, t }
+    last = { y, t, speed: 0 }
     decided = false
   }
 
-  function move(e: TouchEvent) {
-    if (!from) return
-    const t = e.touches[0]!
-    const dx = t.clientX - from.x
-    const dy = t.clientY - from.y
+  function drag(x: number, y: number, t: number) {
+    if (!from) return false
+    const dx = x - from.x
+    const dy = y - from.y
     // The first few pixels decide: down pulls the sheet; up or across is the page's own (scrolling, a row of chips).
     if (!decided) {
-      if (Math.hypot(dx, dy) < 8) return
+      if (Math.hypot(dx, dy) < 8) return false
       if (dy <= 0 || Math.abs(dx) > dy) {
         from = null
-        return
+        return false
       }
       decided = true
     }
-    const dt = e.timeStamp - last.t
-    if (dt > 0) last = { y: t.clientY, t: e.timeStamp, speed: (t.clientY - last.y) / dt }
-    e.preventDefault() // the sheet has the gesture: nothing under it scrolls along
+    const dt = t - last.t
+    if (dt > 0) last = { y, t, speed: (y - last.y) / dt }
     pulled = Math.max(0, dy)
+    return true
   }
 
-  function up() {
+  function end() {
     if (from && decided && (pulled > 90 || (pulled > 24 && last.speed > 0.5))) onClose()
     else pulled = 0
     from = null
     decided = false
   }
+
+  function down(e: TouchEvent) {
+    if (e.touches.length !== 1 || !canPull(e.target, e.currentTarget as HTMLElement)) return
+    begin(e.touches[0]!.clientX, e.touches[0]!.clientY, e.timeStamp)
+  }
+
+  function move(e: TouchEvent) {
+    // While it pulls the sheet, nothing under the finger scrolls along.
+    if (drag(e.touches[0]!.clientX, e.touches[0]!.clientY, e.timeStamp)) e.preventDefault()
+  }
+
+  const up = end
+
+  // The mouse: the grab bar can be dragged down too (a touch goes through the sheet's own handlers above).
+  function grab(e: PointerEvent) {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return
+    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+    begin(e.clientX, e.clientY, e.timeStamp)
+  }
+  const pull = (e: PointerEvent) => e.pointerType === 'mouse' && drag(e.clientX, e.clientY, e.timeStamp)
+  const letGo = (e: PointerEvent) => e.pointerType === 'mouse' && end()
 
   function keydown(e: KeyboardEvent) {
     if (!escape || e.key !== 'Escape') return
@@ -126,7 +146,8 @@
   transition:rise
   {@attach swipe}
 >
-  <div class="handle"></div>
+  <!-- svelte-ignore a11y_no_static_element_interactions (a mouse's way to do what Escape and the scrim do) -->
+  <div class="grip" onpointerdown={grab} onpointermove={pull} onpointerup={letGo} onpointercancel={letGo}><div class="handle"></div></div>
   {@render children()}
 </div>
 
@@ -140,8 +161,11 @@
     transition: translate 180ms ease-out;
   }
   .sheet.held { transition: none; }
+  /* The grab bar, in a strip tall enough to catch with a mouse. */
+  .grip { flex-shrink: 0; padding: 0.8rem 0 0.6rem; touch-action: none; }
+  @media (hover: hover) { .grip { cursor: grab; } .held .grip { cursor: grabbing; } }
   .handle {
-    flex-shrink: 0; width: 32px; height: 4px; margin: 0.8rem auto 0.6rem; border-radius: 2px;
+    width: 32px; height: 4px; margin: 0 auto; border-radius: 2px;
     background: color-mix(in srgb, var(--fg) 30%, transparent);
   }
 </style>
