@@ -12,6 +12,8 @@
   import { readBookFile, saveProgress, type Book } from '../library/library'
   import { openLink } from '../platform/links'
   import LookupSheet from '../lookup/LookupSheet.svelte'
+  import ImageViewer from './ImageViewer.svelte'
+  import { pictureAt, type Picture } from './pictures'
   import { baseLanguage, searchEngines, searchWith, translate } from '../lookup/lookup'
   import { remindAbout } from '../settings/reminder'
   import { keepScreenOn, userActive } from '../platform/keepAwake'
@@ -622,6 +624,12 @@
 
   /** The words being searched for, while the sheet with the results is up. */
   let looking = $state<{ words: string; language: string } | null>(null)
+  /** A picture from the book, opened over everything to look at closely (ImageViewer). */
+  let viewing = $state<Picture | null>(null)
+  function closePicture() {
+    if (viewing?.own) URL.revokeObjectURL(viewing.src)
+    viewing = null
+  }
 
   /** The words the menu is over, put away with it. */
   function takeWords(): string {
@@ -1949,6 +1957,13 @@
         if (ev.defaultPrevented || ev.detail > 1) return
         if ((ev.target as Element | null)?.closest?.('a, button, input, select, textarea, summary')) return
         if (selectedAtPress || doc.getSelection()?.isCollapsed === false) return
+        // A picture opens to be looked at closely; not in a comic or other fixed-layout book, where a tap turns the page
+        // and the page itself zooms.
+        const picture = v.isFixedLayout ? null : pictureAt(ev.target)
+        if (picture) {
+          viewing = picture
+          return
+        }
         const x = toWindow(ev)[0]
         const onWord = onText(doc, ev.clientX, ev.clientY)
         // Foliate reports a click on a highlight in its own listener, which runs
@@ -2026,7 +2041,7 @@
   // The phone's volume buttons, when wanted, turn pages; with a panel or the search open they set the volume again.
   const volumeKeys = (window as unknown as { ReadaheadKeys?: { volumeTurnsPages(on: boolean): void } }).ReadaheadKeys
   $effect(() => {
-    volumeKeys?.volumeTurnsPages(settings.volumeKeys && !settingsOpen && !tocOpen && !drawer && !searchOpen && !noting && !looking && !picking && !editingChar)
+    volumeKeys?.volumeTurnsPages(settings.volumeKeys && !settingsOpen && !tocOpen && !drawer && !searchOpen && !noting && !looking && !picking && !editingChar && !viewing)
     return () => volumeKeys?.volumeTurnsPages(false)
   })
   const onVolume = (e: Event) => void ((e as CustomEvent<number>).detail > 0 ? view?.next() : view?.prev())
@@ -2072,7 +2087,8 @@
     if (target?.closest?.('input, select, textarea')) return
     if (e.key === ' ' && target?.closest?.('button')) return
     if (e.key === 'Escape') {
-      if (editingChar) editingChar = null
+      if (viewing) closePicture()
+      else if (editingChar) editingChar = null
       else if (picking) picking = null
       else if (looking) looking = null
       else if (noting) noting = null
@@ -2458,6 +2474,10 @@
     onDelete={editingChar.isNew ? undefined : () => removeCharacter(c.id)}
     onCancel={() => (editingChar = null)}
   />
+{/if}
+
+{#if viewing}
+  <ImageViewer picture={viewing} name="{book.title} - picture" onClose={closePicture} />
 {/if}
 
 {#if looking}
