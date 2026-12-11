@@ -2198,6 +2198,18 @@
     >
       <Icon name="bookmark" filled={bookmarked} />
     </button>
+    {#if settings.characters}
+      <button
+        class="ghost nav"
+        class:on={drawer === 'characters'}
+        aria-pressed={drawer === 'characters'}
+        onclick={() => toggleDrawer('characters')}
+        title="Characters"
+        aria-label="Characters"
+      >
+        <Icon name="person" />
+      </button>
+    {/if}
     {/if}
   {/snippet}
 </TitleBar>
