@@ -8,7 +8,7 @@
   import { coverUrl, readDetails, type Book, type BookDetails } from './library'
   import { listBookmarks, type Bookmark } from './bookmarks'
   import { colorValue, listHighlights, type Highlight } from './highlights'
-  import { ago } from './sync.svelte'
+  import { ago, sync } from './sync.svelte'
   import CharacterList from './CharacterList.svelte'
   import CharacterDialog from './CharacterDialog.svelte'
   import { byAppearance, deleteCharacter, listCharacters, newCharacter, saveCharacter, type Character } from './characters'
@@ -114,10 +114,15 @@
     glide.cancel()
   }
 
+  // Characters, again after each sync: one may have brought some from another device.
+  $effect(() => {
+    void sync.changes
+    listCharacters(book.id).then((x) => (characters = [...x].sort(byAppearance)), console.error)
+  })
+
   onMount(() => {
     listBookmarks(book.id).then((x) => (bookmarks = [...x].sort((a, b) => a.progress - b.progress)))
     listHighlights(book.id).then((x) => (highlights = [...x].sort((a, b) => (a.progress ?? 0) - (b.progress ?? 0))))
-    listCharacters(book.id).then((x) => (characters = [...x].sort(byAppearance)), console.error)
     readDetails(book).then(
       (d) => (details = d),
       (e) => {
