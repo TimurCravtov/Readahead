@@ -33,7 +33,7 @@
   import BookmarkCorner from './BookmarkCorner.svelte'
   import CharacterSheet from './CharacterSheet.svelte'
   import CharacterDialog from './CharacterDialog.svelte'
-  import { byAppearance, deleteCharacter, findCharacters, listCharacters, newCharacter, saveCharacter, withAlias, type Character } from './characters'
+  import { byAppearance, deleteCharacter, findCharacters, isPassage, listCharacters, newCharacter, saveCharacter, withAlias, withPassage, type Character } from './characters'
   import {
     colorValue,
     deleteHighlight,
@@ -649,7 +649,8 @@
   let characters = $state<Character[]>([])
   type Place = { cfi: string; progress: number | null }
   let picking = $state<{ words: string; at: Place } | null>(null)
-  let editingChar = $state<{ character: Character; isNew: boolean; quote: string } | null>(null)
+  /** `done`: saving it puts the sheet of characters away too. */
+  let editingChar = $state<{ character: Character; isNew: boolean; quote: string; done?: boolean } | null>(null)
   const sortedCharacters = $derived([...characters].sort(byAppearance))
   /** Who a selected name is: shown in the menu over it. Only for a few words, and only a close match. */
   const selectedWho = $derived.by(() => {
@@ -663,21 +664,32 @@
     const t = toolbar
     if (!t) return
     const at = { cfi: t.cfi, progress: highlights.find((h) => h.cfi === t.cfi)?.progress ?? lastDetail?.fraction ?? null }
-    const words = takeWords().slice(0, 200)
+    const words = takeWords().slice(0, 2000)
     if (!words) return
     if (characters.length) picking = { words, at }
-    else editingChar = { character: newCharacter(words, at), isNew: true, quote: words }
+    else startCharacter('', { words, at })
   }
 
   /** A new character from the sheet: named by what is in its box, or the words selected. */
-  function startCharacter(name: string) {
+  function startCharacter(name: string, p = picking) {
+    if (!p) return
+    // A passage is about them, not their name.
+    const long = isPassage(p.words)
+    const c = newCharacter(name || (long ? '' : p.words), p.at)
+    if (long) c.about = withPassage('', p.words, pageOf(p.at.progress))
+    editingChar = { character: c, isNew: true, quote: long ? '' : p.words }
+  }
+
+  /** The selected passage added to what is written about someone, to be looked over before it is saved. */
+  function addPassage(c: Character) {
     const p = picking
-    editingChar = { character: newCharacter(name || p?.words || '', p?.at), isNew: true, quote: p?.words ?? '' }
+    if (!p) return
+    editingChar = { character: { ...c, about: withPassage(c.about, p.words, pageOf(p.at.progress)) }, isNew: false, quote: '', done: true }
   }
 
   async function storeCharacter(c: Character) {
     const next = { ...c, updatedAt: Date.now() }
-    if (editingChar?.isNew) picking = null // added: back to the book
+    if (editingChar?.isNew || editingChar?.done) picking = null // added: back to the book
     editingChar = null
     characters = [...characters.filter((x) => x.id !== c.id), next]
     await saveCharacter(book.id, next).catch((e) => console.error('Could not save the character', e))
@@ -2398,6 +2410,7 @@
     onAdd={startCharacter}
     onEdit={(c) => (editingChar = { character: c, isNew: false, quote: '' })}
     onAlias={(c, w) => storeCharacter(withAlias(c, w))}
+    onPassage={addPassage}
     onJump={(cfi) => ((picking = null), jumpTo(cfi))}
     onClose={() => (picking = null)}
   />

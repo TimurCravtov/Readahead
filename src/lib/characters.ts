@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 
-export { filterCharacters, findCharacters, names } from './characterMatch'
+export { filterCharacters, findCharacters, isPassage, mentionedIn, names } from './characterMatch'
 
 /** A character of a book, as the Rust library stores it (characters.rs). */
 export interface Character {
@@ -44,6 +44,12 @@ export function withAlias(c: Character, alias: string): Character {
   const name = alias.trim()
   const known = [c.name, ...c.aliases.split('\n')].some((n) => n.trim().toLowerCase() === name.toLowerCase())
   return known || !name ? c : { ...c, aliases: [c.aliases.trim(), name].filter(Boolean).join('\n') }
+}
+
+/** A passage of the book added to what is written about a character, with where it is. */
+export function withPassage(about: string, passage: string, page: string): string {
+  const quote = `“${passage.trim()}”${page ? ` (${page})` : ''}`
+  return about.trim() ? `${about.trim()}\n\n${quote}` : quote
 }
 
 /** Sorted the way the book introduces them: where they were added, then when. */

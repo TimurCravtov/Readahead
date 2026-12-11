@@ -74,6 +74,24 @@ export function findCharacters<T extends Named>(text: string, all: T[], min = 0.
     .map((x) => x.c)
 }
 
+/** A selection longer than a name: a passage, to be told about someone rather than to find them by. */
+export const isPassage = (text: string) => words(text).length > 4 || text.trim().length > 40
+
+/** The characters a passage names (by a whole word of one of their names, endings aside), in the order they come up. */
+export function mentionedIn<T extends Named>(text: string, all: T[]): T[] {
+  const passage = words(text)
+  const at = (c: T) => {
+    const own = names(c).flatMap(words).filter((w) => !FILLER.has(w) && w.length >= 3)
+    const i = passage.findIndex((p) => own.some((w) => wordScore(p, w) >= 0.75))
+    return i < 0 ? Infinity : i
+  }
+  return all
+    .map((c) => ({ c, i: at(c) }))
+    .filter((x) => x.i < Infinity)
+    .sort((a, b) => a.i - b.i)
+    .map((x) => x.c)
+}
+
 /** For a filter box: the text anywhere in the names, the description too, or a fuzzy match on the names. */
 export function filterCharacters<T extends Named & { about: string }>(text: string, all: T[]): T[] {
   const q = normalize(text)

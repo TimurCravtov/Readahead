@@ -3,7 +3,7 @@
   import { slide } from 'svelte/transition'
   import Icon from './Icon.svelte'
   import { settings } from './settings.svelte'
-  import { filterCharacters, names, type Character } from './characters'
+  import { filterCharacters, isPassage, names, type Character } from './characters'
 
   // A book's characters: a box to find one (forgiving, see characterMatch.ts), and a row each that opens to show who
   // they are. Used over a selection, in the reader's side panel and on the book's page.
@@ -16,6 +16,7 @@
     onEdit,
     onAdd,
     onAlias,
+    onPassage,
     onJump,
   }: {
     characters: Character[]
@@ -30,6 +31,8 @@
     /** A new character, named by the text in the box (or nothing). */
     onAdd?: (name: string) => void
     onAlias?: (c: Character, alias: string) => void
+    /** The selected words added to what is written about them. */
+    onPassage?: (c: Character) => void
     onJump?: (cfi: string) => void
   } = $props()
 
@@ -91,7 +94,10 @@
               {#if c.about}<p class="about">{c.about}</p>{:else}<p class="empty-about">Nothing written about them yet.</p>{/if}
               <div class="actions">
                 {#if onEdit}<button onclick={() => onEdit(c)}><Icon name="pencil" size={14} /> Edit</button>{/if}
-                {#if onAlias && words.trim() && !knownAs(c, words)}
+                {#if onPassage && words.trim()}
+                  <button onclick={() => onPassage(c)}><Icon name="notes" size={14} /> Add to their description</button>
+                {/if}
+                {#if onAlias && words.trim() && !isPassage(words) && !knownAs(c, words)}
                   <button onclick={() => onAlias(c, words)}><Icon name="plus" size={14} /> “{words.trim()}” is them</button>
                 {/if}
                 {#if onJump && c.cfi}

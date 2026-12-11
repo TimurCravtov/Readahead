@@ -29,7 +29,13 @@
   let second: HTMLTextAreaElement
 
   // A name already in from the selection: straight on to who they are.
-  onMount(() => (start.name ? second : first).focus())
+  // At the end of what is written, where an added passage is.
+  onMount(() => {
+    if (!start.name) return first.focus()
+    second.focus()
+    second.setSelectionRange(about.length, about.length)
+    second.scrollTop = second.scrollHeight
+  })
 
   function save() {
     if (!name.trim()) return first.focus()
