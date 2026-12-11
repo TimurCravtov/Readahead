@@ -59,13 +59,15 @@ CREATE TABLE IF NOT EXISTS bookmarks (
     created_at INTEGER NOT NULL,
     PRIMARY KEY (book_id, cfi)
 );
--- The characters of a book, as the reader describes them (characters.rs). `aliases`: one name a line.
+-- The characters of a book, as the reader describes them (characters.rs). `aliases`: one name a line; `quotes`: the
+-- passages added to them, as JSON (the app reads it).
 CREATE TABLE IF NOT EXISTS characters (
     book_id    TEXT NOT NULL,
     id         TEXT NOT NULL,
     name       TEXT NOT NULL,
     aliases    TEXT NOT NULL DEFAULT '',
     about      TEXT NOT NULL DEFAULT '',
+    quotes     TEXT NOT NULL DEFAULT '',
     cfi        TEXT,
     progress   REAL,
     created_at INTEGER NOT NULL,
@@ -261,6 +263,7 @@ impl Library {
         add_column(&db, "books", "folder_id", "TEXT");
         add_column(&db, "books", "folder_at", "INTEGER NOT NULL DEFAULT 0");
         add_column(&db, "bookmarks", "updated_at", "INTEGER NOT NULL DEFAULT 0");
+        add_column(&db, "characters", "quotes", "TEXT NOT NULL DEFAULT ''");
         Ok(Self { db: Mutex::new(db), root })
     }
 

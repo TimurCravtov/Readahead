@@ -233,7 +233,7 @@ fn read_local(db: &Connection) -> Result<SyncState, String> {
 
         let mut q = db
             .prepare(
-                "SELECT id, name, aliases, about, cfi, progress, created_at, updated_at
+                "SELECT id, name, aliases, about, quotes, cfi, progress, created_at, updated_at
                  FROM characters WHERE book_id = ?1 ORDER BY created_at",
             )
             .map_err(err)?;
@@ -244,10 +244,11 @@ fn read_local(db: &Connection) -> Result<SyncState, String> {
                     name: r.get(1)?,
                     aliases: r.get(2)?,
                     about: r.get(3)?,
-                    cfi: r.get(4)?,
-                    progress: r.get(5)?,
-                    created_at: r.get(6)?,
-                    updated_at: r.get(7)?,
+                    quotes: r.get(4)?,
+                    cfi: r.get(5)?,
+                    progress: r.get(6)?,
+                    created_at: r.get(7)?,
+                    updated_at: r.get(8)?,
                 })
             })
             .map_err(err)?
@@ -407,9 +408,9 @@ fn apply(db: &mut Connection, local: &SyncState, merged: &SyncState) -> Result<u
         tx.execute("DELETE FROM characters WHERE book_id = ?1", [id]).map_err(err)?;
         for c in &book.characters {
             tx.execute(
-                "INSERT INTO characters (book_id, id, name, aliases, about, cfi, progress, created_at, updated_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-                params![id, c.id, c.name, c.aliases, c.about, c.cfi, c.progress, c.created_at, c.updated_at],
+                "INSERT INTO characters (book_id, id, name, aliases, about, quotes, cfi, progress, created_at, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                params![id, c.id, c.name, c.aliases, c.about, c.quotes, c.cfi, c.progress, c.created_at, c.updated_at],
             )
             .map_err(err)?;
         }

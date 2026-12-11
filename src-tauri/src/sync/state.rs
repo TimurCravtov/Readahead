@@ -137,6 +137,9 @@ pub struct CharacterState {
     pub name: String,
     pub aliases: String,
     pub about: String,
+    /// JSON, as the app wrote it.
+    #[serde(default)]
+    pub quotes: String,
     pub cfi: Option<String>,
     pub progress: Option<f64>,
     pub created_at: i64,
@@ -391,6 +394,7 @@ mod tests {
             name: "Anna".into(),
             aliases: String::new(),
             about: about.into(),
+            quotes: String::new(),
             cfi: None,
             progress: None,
             created_at: 1,

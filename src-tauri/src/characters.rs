@@ -18,6 +18,9 @@ pub struct Character {
     /// Who they are, in the reader's words.
     #[serde(default)]
     about: String,
+    /// Passages of the book added to them, as JSON: [{cfi, text, progress}]. Kept as the app wrote it.
+    #[serde(default)]
+    quotes: String,
     /// Where in the book they were added from; None if added from the list.
     #[serde(default)]
     cfi: Option<String>,
@@ -35,7 +38,7 @@ pub async fn list_characters(lib: State<'_, Library>, book_id: String) -> Result
     let db = lib.db.lock().map_err(err)?;
     let mut stmt = db
         .prepare(
-            "SELECT id, name, aliases, about, cfi, progress, created_at, updated_at FROM characters
+            "SELECT id, name, aliases, about, quotes, cfi, progress, created_at, updated_at FROM characters
              WHERE book_id = ?1 ORDER BY created_at",
         )
         .map_err(err)?;
@@ -46,10 +49,11 @@ pub async fn list_characters(lib: State<'_, Library>, book_id: String) -> Result
                 name: r.get(1)?,
                 aliases: r.get(2)?,
                 about: r.get(3)?,
-                cfi: r.get(4)?,
-                progress: r.get(5)?,
-                created_at: r.get(6)?,
-                updated_at: r.get(7)?,
+                quotes: r.get(4)?,
+                cfi: r.get(5)?,
+                progress: r.get(6)?,
+                created_at: r.get(7)?,
+                updated_at: r.get(8)?,
             })
         })
         .map_err(err)?
@@ -69,16 +73,18 @@ pub async fn save_character(lib: State<'_, Library>, book_id: String, character:
     let at = now();
     let db = lib.db.lock().map_err(err)?;
     db.execute(
-        "INSERT INTO characters (book_id, id, name, aliases, about, cfi, progress, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+        "INSERT INTO characters (book_id, id, name, aliases, about, quotes, cfi, progress, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
          ON CONFLICT(book_id, id) DO UPDATE SET
-             name = excluded.name, aliases = excluded.aliases, about = excluded.about, updated_at = excluded.updated_at",
+             name = excluded.name, aliases = excluded.aliases, about = excluded.about, quotes = excluded.quotes,
+             updated_at = excluded.updated_at",
         params![
             book_id,
             c.id,
             name,
             c.aliases.trim(),
             c.about.trim(),
+            c.quotes,
             c.cfi,
             c.progress.map(|p| p.clamp(0.0, 1.0)),
             if c.created_at > 0 { c.created_at } else { at },
