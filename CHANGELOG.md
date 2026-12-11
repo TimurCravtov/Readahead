@@ -9,6 +9,11 @@ each with a list.
 
 ## Unreleased
 
+### Fixed
+
+- Drawings with a see-through background, such as a book's line illustrations, show on white when opened full screen;
+  they were lost on the dark.
+
 ## 0.9.0 — 2026-12-11
 
 ### New
