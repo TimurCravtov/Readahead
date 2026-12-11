@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import Icon from '../ui/Icon.svelte'
+  import Sheet from '../ui/Sheet.svelte'
   import { openLink } from '../platform/links'
   import { previews, searchEngines, searchWith, type Preview } from './lookup'
 
@@ -31,51 +32,45 @@
   })
 </script>
 
-<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (Escape is the reader's) -->
-<div class="backdrop" onclick={onClose}></div>
-<div class="sheet" role="dialog" aria-label="Search">
-  <form
-    onsubmit={(e) => {
-      e.preventDefault()
-      if (query.trim()) asked = query.trim()
-    }}
-  >
-    <label class="field"><Icon name="search" size={15} /><input type="search" enterkeyhint="search" aria-label="Search for" bind:value={query} /></label>
-    <button type="button" class="close" aria-label="Close" onclick={onClose}><Icon name="close" size={16} /></button>
-  </form>
+<!-- Escape is the reader's: it closes what is on top. -->
+<Sheet label="Search" {onClose} escape={false} layer={46}>
+  <div class="body">
+    <form
+      onsubmit={(e) => {
+        e.preventDefault()
+        if (query.trim()) asked = query.trim()
+      }}
+    >
+      <label class="field"><Icon name="search" size={15} /><input type="search" enterkeyhint="search" aria-label="Search for" bind:value={query} /></label>
+      <button type="button" class="close" aria-label="Close" onclick={onClose}><Icon name="close" size={16} /></button>
+    </form>
 
-  <h3>Wikipedia <span>{language}</span></h3>
-  <ul>
-    {#each results ?? [] as r (r.url)}
-      <li>
-        <button onclick={() => openLink(r.url)}>
-          <span class="about"><strong>{r.title}</strong><span>{r.text}</span></span>
-          {#if r.image}<img src={r.image} alt="" />{/if}
-        </button>
-      </li>
-    {/each}
-  </ul>
-  {#if failed}<p class="state">Couldn't reach Wikipedia.</p>
-  {:else if !results}<p class="state">Searching…</p>
-  {:else if !results.length}<p class="state">Nothing on Wikipedia for this.</p>{/if}
+    <h3>Wikipedia <span>{language}</span></h3>
+    <ul>
+      {#each results ?? [] as r (r.url)}
+        <li>
+          <button onclick={() => openLink(r.url)}>
+            <span class="about"><strong>{r.title}</strong><span>{r.text}</span></span>
+            {#if r.image}<img src={r.image} alt="" />{/if}
+          </button>
+        </li>
+      {/each}
+    </ul>
+    {#if failed}<p class="state">Couldn't reach Wikipedia.</p>
+    {:else if !results}<p class="state">Searching…</p>
+    {:else if !results.length}<p class="state">Nothing on Wikipedia for this.</p>{/if}
 
-  <div class="engines" role="group" aria-label="Search in the browser">
-    <span>Open in browser:</span>
-    {#each engines as engine (engine.id)}
-      <button onclick={() => searchWith(engine, query.trim() || asked, language)}>{engine.label} ↗</button>
-    {/each}
+    <div class="engines" role="group" aria-label="Search in the browser">
+      <span>Open in browser:</span>
+      {#each engines as engine (engine.id)}
+        <button onclick={() => searchWith(engine, query.trim() || asked, language)}>{engine.label} ↗</button>
+      {/each}
+    </div>
   </div>
-</div>
+</Sheet>
 
 <style>
-  .backdrop { position: fixed; inset: 0; z-index: 45; background: rgb(0 0 0 / 0.3); }
-  .sheet {
-    position: fixed; z-index: 46; left: 50%; bottom: 0; transform: translateX(-50%); width: min(560px, 100%); max-height: 70vh;
-    display: flex; flex-direction: column; gap: 0.6rem; padding: 0.7rem 0.7rem calc(0.5rem + env(safe-area-inset-bottom));
-    border-radius: 18px 18px 0 0; background: var(--bg); color: var(--fg);
-    border: 1px solid color-mix(in srgb, var(--muted) 28%, transparent); border-bottom: none;
-    box-shadow: 0 -10px 36px rgb(0 0 0 / 0.25);
-  }
+  .body { display: flex; flex-direction: column; gap: 0.6rem; min-height: 0; padding: 0 0.8rem 0.6rem; }
   form { display: flex; gap: 0.4rem; }
   .field {
     display: flex; flex: 1; min-width: 0; align-items: center; gap: 0.5rem; padding: 0 0.7rem; height: 38px; border-radius: 19px;
