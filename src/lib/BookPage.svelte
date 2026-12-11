@@ -9,6 +9,9 @@
   import { listBookmarks, type Bookmark } from './bookmarks'
   import { colorValue, listHighlights, type Highlight } from './highlights'
   import { ago } from './sync.svelte'
+  import CharacterList from './CharacterList.svelte'
+  import CharacterDialog from './CharacterDialog.svelte'
+  import { byAppearance, deleteCharacter, listCharacters, newCharacter, saveCharacter, type Character } from './characters'
   import { settings } from './settings.svelte'
 
   // A book's own page: Read at the top, then what the file says about it, and the places marked in it.
@@ -45,6 +48,20 @@
   let unreadable = $state(false)
   let bookmarks = $state<Bookmark[]>([])
   let highlights = $state<Highlight[]>([])
+  let characters = $state<Character[]>([])
+  let editing = $state<{ character: Character; isNew: boolean } | null>(null)
+
+  async function store(c: Character) {
+    editing = null
+    const next = { ...c, updatedAt: Date.now() }
+    characters = [...characters.filter((x) => x.id !== c.id), next].sort(byAppearance)
+    await saveCharacter(book.id, next).catch((e) => console.error('Could not save the character', e))
+  }
+  async function remove(id: string) {
+    editing = null
+    characters = characters.filter((x) => x.id !== id)
+    await deleteCharacter(book.id, id).catch((e) => console.error('Could not delete the character', e))
+  }
   /** The reader's choice (what the button says), and whether the text is really free of its 6-line cut: it stays cut
    *  until the shrinking has finished. */
   let wholeSummary = $state(false)
@@ -100,6 +117,7 @@
   onMount(() => {
     listBookmarks(book.id).then((x) => (bookmarks = [...x].sort((a, b) => a.progress - b.progress)))
     listHighlights(book.id).then((x) => (highlights = [...x].sort((a, b) => (a.progress ?? 0) - (b.progress ?? 0))))
+    listCharacters(book.id).then((x) => (characters = [...x].sort(byAppearance)), console.error)
     readDetails(book).then(
       (d) => (details = d),
       (e) => {
@@ -263,7 +281,29 @@
   {:else}
     <p class="none">No notes yet. Select text while reading to highlight it.</p>
   {/if}
+
+  {#if settings.characters}
+    <h3>Characters <span class="count">{characters.length}</span></h3>
+    <CharacterList
+      {characters}
+      open={null}
+      onAdd={(name) => (editing = { character: newCharacter(name), isNew: true })}
+      onEdit={(c) => (editing = { character: c, isNew: false })}
+      onJump={(cfi) => onRead(book, cfi)}
+    />
+  {/if}
 </section>
+
+{#if editing}
+  {@const c = editing.character}
+  <CharacterDialog
+    character={c}
+    isNew={editing.isNew}
+    onSave={store}
+    onDelete={editing.isNew ? undefined : () => remove(c.id)}
+    onCancel={() => (editing = null)}
+  />
+{/if}
 
 <style>
   .book { max-width: 760px; margin: 0 auto; }
