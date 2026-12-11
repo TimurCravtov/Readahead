@@ -33,7 +33,7 @@
   import BookmarkCorner from './BookmarkCorner.svelte'
   import CharacterSheet from './CharacterSheet.svelte'
   import CharacterDialog from './CharacterDialog.svelte'
-  import { deleteCharacter, listCharacters, newCharacter, saveCharacter, withAlias, type Character } from './characters'
+  import { byAppearance, deleteCharacter, listCharacters, newCharacter, saveCharacter, withAlias, type Character } from './characters'
   import {
     colorValue,
     deleteHighlight,
@@ -650,6 +650,7 @@
   type Place = { cfi: string; progress: number | null }
   let picking = $state<{ words: string; at: Place } | null>(null)
   let editingChar = $state<{ character: Character; isNew: boolean; quote: string } | null>(null)
+  const sortedCharacters = $derived([...characters].sort(byAppearance))
 
   function addCharacter() {
     const t = toolbar
@@ -2257,6 +2258,9 @@
       onDeleteBookmark={removeBookmark}
       onDeleteHighlight={removeHighlightAt}
       onEditNote={(cfi) => (noting = highlights.find((h) => h.cfi === cfi) ?? null)}
+      characters={sortedCharacters}
+      onAddCharacter={(name) => (editingChar = { character: newCharacter(name), isNew: true, quote: '' })}
+      onEditCharacter={(c) => (editingChar = { character: c, isNew: false, quote: '' })}
     />
   {/if}
   {#if aloud && openView()}

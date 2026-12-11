@@ -8,11 +8,14 @@
   import { settings } from './settings.svelte'
   import { colorValue, type Highlight } from './highlights'
   import type { Bookmark } from './bookmarks'
+  import CharacterList from './CharacterList.svelte'
+  import type { Character } from './characters'
 
   let {
     tab,
     bookmarks,
     highlights,
+    characters,
     bookmarked,
     renameCfi,
     pageOf,
@@ -25,11 +28,15 @@
     onRenameShown,
     onDeleteHighlight,
     onEditNote,
+    onAddCharacter,
+    onEditCharacter,
   }: {
     tab: PanelTab
     /** Both lists arrive in book order. */
     bookmarks: Bookmark[]
     highlights: Highlight[]
+    /** In the order the book brings them in. */
+    characters: Character[]
     /** Whether the page on screen is bookmarked. */
     bookmarked: boolean
     /** A bookmark that was just made, to be named straight away. */
@@ -45,10 +52,13 @@
     onRenameShown: () => void
     onDeleteHighlight: (cfi: string) => void
     onEditNote: (cfi: string) => void
+    onAddCharacter: (name: string) => void
+    onEditCharacter: (c: Character) => void
   } = $props()
 
   // Bookmarks and notes are filtered here.
-  let filter = $state({ bookmarks: '', notes: '' })
+  let filter = $state({ bookmarks: '', notes: '', characters: '' })
+  let openCharacter = $state<string | null>(null)
   let editing = $state<string | null>(null)
   let draft = $state('')
 
@@ -99,7 +109,7 @@
     { id: 'characters', label: 'Characters', icon: 'person' },
   ]
   const tabs = $derived(ALL_TABS.filter((t) => t.id !== 'characters' || settings.characters))
-  const counts = $derived({ notes: highlights.length, bookmarks: bookmarks.length, characters: 0 })
+  const counts = $derived({ notes: highlights.length, bookmarks: bookmarks.length, characters: characters.length })
 
   // The tabs scroll sideways when they don't all fit: the open one is brought into view.
   let tabRow: HTMLDivElement
@@ -190,9 +200,15 @@
         <p class="empty">No bookmarks yet. Bookmark a page to come back to it later.</p>
       {/if}
     {:else if tab === 'characters'}
-      <!-- A mock-up: the button does nothing yet. -->
-      <button class="add"><Icon name="person" size={16} /> Add a character</button>
-      <p class="empty">No characters yet. Adding them doesn't work yet.</p>
+      <CharacterList
+        {characters}
+        bind:query={filter.characters}
+        bind:open={openCharacter}
+        {pageOf}
+        onAdd={onAddCharacter}
+        onEdit={onEditCharacter}
+        {onJump}
+      />
     {:else}
       {#if highlights.length}
         <label class="field">
