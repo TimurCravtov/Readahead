@@ -14,6 +14,8 @@
     onColor,
     onCopy,
     onRead,
+    onSearch,
+    onTranslate,
     onCharacter,
     onDelete,
   }: {
@@ -32,6 +34,8 @@
     onCopy?: () => void
     /** Read aloud from here. */
     onRead?: () => void
+    onSearch?: () => void
+    onTranslate?: () => void
     /** The selected words name a character. */
     onCharacter?: () => void
     onDelete?: () => void
@@ -108,6 +112,10 @@
   </div>
 
   </div>
+  {#snippet lookUp()}
+    {#if onSearch}<button class="tool" title="Search" aria-label="Search" onclick={onSearch}><Icon name="search" size={16} /></button>{/if}
+    {#if onTranslate}<button class="tool" title="Translate" aria-label="Translate" onclick={onTranslate}><Icon name="translate" size={16} /></button>{/if}
+  {/snippet}
   <div class="actions">
     <button class="tool" title={note ? 'Edit note' : 'Add a note'} aria-label={note ? 'Edit note' : 'Add a note'} onclick={onNote}>
       <Icon name="pencil" size={16} />
@@ -117,10 +125,12 @@
       {#if onRead}
         <button class="tool" title="Read aloud from here" aria-label="Read aloud from here" onclick={onRead}><Icon name="listen" size={16} /></button>
       {/if}
+      {@render lookUp()}
       {#if onCharacter}
         <button class="tool" title="Add as a character" aria-label="Add as a character" onclick={onCharacter}><Icon name="person" size={16} /></button>
       {/if}
     {:else if mode === 'edit' && onDelete}
+      {@render lookUp()}
       <button class="tool danger" title="Remove highlight" aria-label="Remove highlight" onclick={onDelete}><Icon name="trash" size={16} /></button>
     {/if}
   </div>

@@ -9,6 +9,12 @@ each with a list.
 
 ## Unreleased
 
+### New
+
+- Search selected words: see what Wikipedia says without leaving the page, or open them in Google, DuckDuckGo and
+  other engines, or your own.
+- Translate selected words with your phone's translator or a web one. Choose both in Settings.
+
 ### Fixed
 
 - On narrower phones, Read aloud was cut off the end of the menu over selected text.

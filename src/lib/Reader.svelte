@@ -11,6 +11,8 @@
   import { bookCSS, onThemeChange } from './bookStyles'
   import { readBookFile, saveProgress, type Book } from './library'
   import { openLink } from './links'
+  import LookupSheet from './LookupSheet.svelte'
+  import { baseLanguage, searchEngines, searchWith, translate } from './lookup'
   import { remindAbout } from './reminder'
   import { keepScreenOn, userActive } from './keepAwake'
   import { screenBrightness } from './brightness'
@@ -613,6 +615,30 @@
       aloudFrom = range
       aloud = true
     }
+  }
+
+  /** The words being searched for, while the sheet with the results is up. */
+  let looking = $state<{ words: string; language: string } | null>(null)
+
+  /** The words the menu is over, put away with it. */
+  function takeWords(): string {
+    const t = toolbar
+    const words = (t?.text ?? highlights.find((h) => h.cfi === t?.cfi)?.text ?? '').replace(/\s+/g, ' ').trim()
+    t?.doc.getSelection()?.removeAllRanges()
+    closeToolbar()
+    return words
+  }
+  const language = () => baseLanguage((view?.book as { metadata?: { language?: unknown } } | undefined)?.metadata?.language)
+
+  function searchSelection() {
+    const words = takeWords().slice(0, 200)
+    if (!words) return
+    if (settings.searchPreview) looking = { words, language: language() }
+    else searchWith(searchEngines()[0]!, words, language())
+  }
+  function translateSelection() {
+    const words = takeWords()
+    if (words) translate(words, language())
   }
 
   /** A mock-up for now: shows where characters will be. */
@@ -1385,7 +1411,7 @@
   }
 
   /** Push the theme, font and layout settings into the open book. */
-  function applySettings(s: Omit<ReaderSettings, 'lightTheme' | 'darkTheme' | 'highlightStyle' | 'fullscreenInfo' | 'showContinue' | 'marginsChosen' | 'customTheme' | 'appCss' | 'highlightColors' | 'volumeKeys' | 'pdfInvert' | 'pdfLayout' | 'keepAwake' | 'speechRate' | 'speechPitch' | 'speechVoices' | 'brightness'>) {
+  function applySettings(s: Omit<ReaderSettings, 'lightTheme' | 'darkTheme' | 'highlightStyle' | 'fullscreenInfo' | 'showContinue' | 'marginsChosen' | 'customTheme' | 'appCss' | 'highlightColors' | 'volumeKeys' | 'pdfInvert' | 'pdfLayout' | 'keepAwake' | 'speechRate' | 'speechPitch' | 'speechVoices' | 'brightness' | 'searchEngine' | 'searchCustom' | 'searchPreview' | 'translator' | 'translateApp' | 'translateCustom' | 'translateTo'>) {
     const r = view?.renderer
     if (!view || !r) return
     r.setStyles?.(bookCSS(s))
@@ -1923,7 +1949,7 @@
   // The phone's volume buttons, when wanted, turn pages; with a panel or the search open they set the volume again.
   const volumeKeys = (window as unknown as { ReadaheadKeys?: { volumeTurnsPages(on: boolean): void } }).ReadaheadKeys
   $effect(() => {
-    volumeKeys?.volumeTurnsPages(settings.volumeKeys && !settingsOpen && !tocOpen && !drawer && !searchOpen && !noting)
+    volumeKeys?.volumeTurnsPages(settings.volumeKeys && !settingsOpen && !tocOpen && !drawer && !searchOpen && !noting && !looking)
     return () => volumeKeys?.volumeTurnsPages(false)
   })
   const onVolume = (e: Event) => void ((e as CustomEvent<number>).detail > 0 ? view?.next() : view?.prev())
@@ -1969,7 +1995,8 @@
     if (target?.closest?.('input, select, textarea')) return
     if (e.key === ' ' && target?.closest?.('button')) return
     if (e.key === 'Escape') {
-      if (noting) noting = null
+      if (looking) looking = null
+      else if (noting) noting = null
       else if (cornerOpen) cornerOpen = false
       else if (toolbar) closeToolbar()
       else if (tocOpen) tocOpen = false
@@ -2308,9 +2335,15 @@
     onNote={writeNote}
     onCopy={copySelection}
     onRead={readSelection}
+    onSearch={searchSelection}
+    onTranslate={translateSelection}
     onCharacter={addCharacter}
     onDelete={removeHighlight}
   />
+{/if}
+
+{#if looking}
+  <LookupSheet words={looking.words} language={looking.language} onClose={() => (looking = null)} />
 {/if}
 
 {#if noting}

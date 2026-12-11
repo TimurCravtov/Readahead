@@ -2,6 +2,7 @@ package dev.readahead.app
 
 import android.app.Activity
 import android.content.ClipData
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
@@ -12,6 +13,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.util.Base64
+import android.util.Log
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
@@ -61,6 +63,7 @@ class MainActivity : TauriActivity() {
     webView.addJavascriptInterface(speech, "ReadaheadSpeech")
     webView.addJavascriptInterface(Shortcuts(this), "ReadaheadShortcuts")
     webView.addJavascriptInterface(ContinueWidget.Bridge(applicationContext), "ReadaheadWidget")
+    webView.addJavascriptInterface(Translate(this), "ReadaheadTranslate")
   }
 
   /** Run a line of script in the page (from any thread). */
@@ -92,6 +95,51 @@ class MainActivity : TauriActivity() {
     super.onResume()
     // Back in front (Google's page sends the browser here when it is done): the sign-in service is not needed now.
     SignInService.stop(this)
+  }
+}
+
+/** Translating selected words with an app on the phone, the way Android's own selection menu does. */
+class Translate(private val activity: Activity) {
+  private class Target(val id: String, val name: String, val intent: Intent)
+
+  /** The apps that take a piece of text, other than this one. */
+  private fun targets(text: String): List<Target> {
+    val ask = Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain")
+    return activity.packageManager.queryIntentActivities(ask, 0)
+      .filter { it.activityInfo.exported && it.activityInfo.packageName != activity.packageName }
+      .map {
+        val component = ComponentName(it.activityInfo.packageName, it.activityInfo.name)
+        val intent = Intent(ask)
+          .setComponent(component)
+          .putExtra(Intent.EXTRA_PROCESS_TEXT, text)
+          .putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
+        Target(component.flattenToString(), it.loadLabel(activity.packageManager).toString(), intent)
+      }
+  }
+
+  @JavascriptInterface
+  fun apps(): String =
+    JSONArray(targets("").map { JSONObject().put("id", it.id).put("name", it.name) }).toString()
+
+  /** With the app picked in the settings; else with the one that is plainly a translator, or the reader picks. */
+  @JavascriptInterface
+  fun translate(text: String, app: String): Boolean {
+    val all = targets(text)
+    val translators = all.filter { Regex("translat|перев|traduc", RegexOption.IGNORE_CASE).containsMatchIn(it.name + " " + it.id) }
+    val one = all.firstOrNull { it.id == app } ?: translators.singleOrNull()
+    val intent = one?.intent ?: run {
+      val choices = translators.ifEmpty { all }.map { it.intent }
+      if (choices.isEmpty()) return false
+      Intent.createChooser(choices.first(), null).putExtra(Intent.EXTRA_INITIAL_INTENTS, choices.drop(1).toTypedArray())
+    }
+    activity.runOnUiThread {
+      try {
+        activity.startActivity(intent)
+      } catch (e: Exception) {
+        Log.w("Readahead", "Could not open the translator", e)
+      }
+    }
+    return true
   }
 }
 

@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  type Tab = 'theme' | 'text' | 'pages' | 'highlights' | 'library' | 'sync' | 'screen' | 'advanced' | 'about'
+  type Tab = 'theme' | 'text' | 'pages' | 'highlights' | 'lookup' | 'library' | 'sync' | 'screen' | 'advanced' | 'about'
   /** The tab used last, over a book and on the page, so each opens where you left it. */
   const lastTab: Record<'above' | 'page', Tab> = { above: 'theme', page: 'theme' }
 </script>
@@ -39,6 +39,7 @@
   import AboutDialog from './AboutDialog.svelte'
   import { fullscreen, toggleFullscreen } from './fullscreen.svelte'
   import { isMobile } from './platform'
+  import { LANGUAGES, SEARCH_ENGINES, TRANSLATORS, phoneTranslator, textApps, usableAddress } from './lookup'
 
   /** Fixed-layout books (comics) have no text to reflow, so only the theme applies. */
   // "above": a panel over the book, above the reader's controls. "page": the library's settings, on a page of their own.
@@ -49,19 +50,20 @@
   // for more, each with a heading, and for what is about the library rather than one book (sync, the reminder).
   type Section =
     | 'pdf' | 'theme' | 'highlights' | 'css' | 'font' | 'spacing' | 'layout' | 'buttons' | 'turn' | 'margins'
-    | 'library' | 'reminder' | 'sync' | 'brightness' | 'awake' | 'fullscreen' | 'motion' | 'update' | 'about'
+    | 'library' | 'reminder' | 'lookup' | 'sync' | 'brightness' | 'awake' | 'fullscreen' | 'motion' | 'update' | 'about'
   interface TabInfo { id: Tab; label: string; icon: IconName; about?: string; sections: Section[] }
   const PANEL_TABS: TabInfo[] = [
     { id: 'theme', label: 'Theme', icon: 'palette', sections: ['theme', 'css'] },
     { id: 'text', label: 'Text', icon: 'font', sections: ['font', 'spacing'] },
     { id: 'pages', label: 'Pages', icon: 'layoutDouble', sections: ['pdf', 'layout', 'turn', 'margins', 'buttons'] },
-    { id: 'highlights', label: 'Highlights', icon: 'marker', sections: ['highlights'] },
+    { id: 'highlights', label: 'Selection', icon: 'marker', sections: ['highlights', 'lookup'] },
     { id: 'screen', label: 'Screen', icon: 'screen', sections: ['brightness', 'awake', 'fullscreen', 'motion'] },
   ]
   const PAGE_TABS: TabInfo[] = [
     { id: 'theme', label: 'Appearance', icon: 'palette', about: 'Colours for every book you read.', sections: ['theme', 'highlights'] },
     { id: 'text', label: 'Text', icon: 'font', about: 'How the words look in books whose text flows.', sections: ['font', 'spacing'] },
     { id: 'pages', label: 'Pages', icon: 'layoutDouble', about: 'How a book is laid out and how you move through it.', sections: ['layout', 'turn', 'margins', 'buttons', 'pdf'] },
+    { id: 'lookup', label: 'Search', icon: 'search', about: 'What happens to words you select and look up.', sections: ['lookup'] },
     { id: 'library', label: 'Library', icon: 'book', about: 'Your books, and a nudge to read them.', sections: ['library', 'reminder'] },
     { id: 'sync', label: 'Sync', icon: 'cloud', about: 'Your books, places and notes on all your devices.', sections: ['sync'] },
     { id: 'screen', label: 'Screen', icon: 'screen', about: 'What the screen does while you read.', sections: ['brightness', 'awake', 'fullscreen', 'motion'] },
@@ -108,6 +110,12 @@
     if (page) tabRow?.querySelector(`[data-tab="${t}"]`)?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' })
     if (page) requestAnimationFrame(() => heading?.scrollIntoView({ block: 'nearest' }))
   }
+
+  const searchChoices = [...SEARCH_ENGINES, { id: 'custom', label: 'My own' }]
+  const translatorChoices = [...(phoneTranslator ? [{ id: 'phone', label: 'Phone app' }] : []), ...TRANSLATORS, { id: 'custom', label: 'My own' }]
+  /** The translator in force: a computer has no phone app to use. */
+  const translator = $derived(settings.translator === 'phone' && !phoneTranslator ? 'google' : settings.translator)
+  const apps = textApps()
 
   const keepAt = $derived(Math.max(0, KEEP_AWAKE.findIndex((k) => k.id === settings.keepAwake)))
   /** The margin step in words: only the ends have names. */
@@ -337,6 +345,54 @@
           />
         {/each}
       </div>
+    </section>
+  {/if}
+
+  {#if show('lookup')}
+    <section>
+      <h3>Search</h3>
+      <div class="aligns">
+        {#each searchChoices as e (e.id)}
+          <button class="align" class:active={settings.searchEngine === e.id} aria-pressed={settings.searchEngine === e.id} onclick={() => updateSettings({ searchEngine: e.id })}>{e.label}</button>
+        {/each}
+      </div>
+      {#if settings.searchEngine === 'custom'}
+        <input class="address" type="url" aria-label="Search address" placeholder="https://example.com/?q=%s" value={settings.searchCustom} onchange={(e) => updateSettings({ searchCustom: e.currentTarget.value.trim() })} />
+        {#if !usableAddress(settings.searchCustom)}<p class="note">An address starting with https:// with %s where the words go.</p>{/if}
+      {/if}
+      <label class="switch">
+        <span>Preview from Wikipedia first</span>
+        <input type="checkbox" role="switch" checked={settings.searchPreview} onchange={(e) => updateSettings({ searchPreview: e.currentTarget.checked })} />
+      </label>
+    </section>
+    <section>
+      <h3>Translate</h3>
+      <div class="aligns">
+        {#each translatorChoices as t (t.id)}
+          <button class="align" class:active={translator === t.id} aria-pressed={translator === t.id} onclick={() => updateSettings({ translator: t.id })}>{t.label}</button>
+        {/each}
+      </div>
+      {#if translator === 'phone'}
+        <label class="pick">
+          <span>App</span>
+          <select value={settings.translateApp} onchange={(e) => updateSettings({ translateApp: e.currentTarget.value })}>
+            <option value="">Automatic</option>
+            {#each apps as a (a.id)}<option value={a.id}>{a.name}</option>{/each}
+          </select>
+        </label>
+      {:else}
+        {#if translator === 'custom'}
+          <input class="address" type="url" aria-label="Translator address" placeholder="https://example.com/?to=%l&text=%s" value={settings.translateCustom} onchange={(e) => updateSettings({ translateCustom: e.currentTarget.value.trim() })} />
+          {#if !usableAddress(settings.translateCustom)}<p class="note">With %s where the words go, and %l for the language.</p>{/if}
+        {/if}
+        <label class="pick">
+          <span>Translate into</span>
+          <select value={settings.translateTo} onchange={(e) => updateSettings({ translateTo: e.currentTarget.value })}>
+            <option value="">Device language</option>
+            {#each LANGUAGES as [code, name] (code)}<option value={code}>{name}</option>{/each}
+          </select>
+        </label>
+      {/if}
     </section>
   {/if}
 
@@ -746,6 +802,15 @@
   .reset:disabled { visibility: hidden; }
   .row input[type='range'] { width: 100%; accent-color: var(--accent); }
   .aligns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.3rem; }
+  .address, .pick select {
+    box-sizing: border-box; min-width: 0; height: 34px; padding: 0 0.6rem; border-radius: 8px; font: inherit; font-size: 0.85rem; color: var(--fg);
+    background: var(--bg); border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
+  }
+  .address { width: 100%; margin-top: 0.4rem; }
+  .pick { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.6rem; }
+  .pick select { max-width: 60%; }
+  .aligns + .switch { margin-top: 0.7rem; }
+  :global(html.mobile) .address, :global(html.mobile) .pick select { height: 46px; font-size: 1rem; }
   .aligns.turns { grid-template-columns: repeat(4, 1fr); }
   .aligns.pdf-layouts { grid-template-columns: repeat(3, 1fr); }
   .align { padding: 0.4rem 0; border-radius: 8px; font-size: 0.8rem; background: color-mix(in srgb, var(--fg) 5%, transparent); }

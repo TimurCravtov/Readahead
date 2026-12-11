@@ -70,6 +70,20 @@ export interface ReaderSettings {
   speechVoices: Record<string, string>
   /** How bright the screen is while a book is open, 0.05..1; null leaves it to the system. See BRIGHTNESS. */
   brightness: number | null
+  /** The search engine tried first, by id (lookup.ts), or "custom". */
+  searchEngine: string
+  /** The reader's own search address, with %s where the words go. */
+  searchCustom: string
+  /** Search shows what Wikipedia says first; off, it goes straight to the engine. */
+  searchPreview: boolean
+  /** "phone" (an app on it), a web translator's id, or "custom". */
+  translator: string
+  /** The phone app that translates, by its id; '' picks one, or asks. */
+  translateApp: string
+  /** The reader's own translator address, with %s where the words go. */
+  translateCustom: string
+  /** The language web translators translate into; '' is the device's. */
+  translateTo: string
 }
 
 /** How fast reading aloud may go, and the speeds offered with one tap. */
@@ -275,6 +289,13 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   speechPitch: 1,
   speechVoices: {},
   brightness: null,
+  searchEngine: 'google',
+  searchCustom: '',
+  searchPreview: true,
+  translator: isMobile ? 'phone' : 'google',
+  translateApp: '',
+  translateCustom: '',
+  translateTo: '',
   // A system set to reduce motion starts with them off.
   animations: !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
 }
@@ -314,6 +335,9 @@ function load(): ReaderSettings {
     const picked = saved.speechVoices
     if (picked && typeof picked === 'object')
       s.speechVoices = Object.fromEntries(Object.entries(picked).filter(([k, v]) => typeof k === 'string' && typeof v === 'string'))
+    for (const key of ['searchEngine', 'searchCustom', 'translator', 'translateApp', 'translateCustom', 'translateTo'] as const)
+      if (typeof saved[key] === 'string') s[key] = saved[key].slice(0, 500)
+    if (typeof saved.searchPreview === 'boolean') s.searchPreview = saved.searchPreview
     s.lineHeight = clampOrNull(saved.lineHeight, LINE_HEIGHT)
     s.paragraphSpacing = clampOrNull(saved.paragraphSpacing, PARAGRAPH_SPACING)
     s.indent = clampOrNull(saved.indent, INDENT)
