@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon, { type IconName } from '../Icon.svelte'
+  import Icon, { type IconName } from './Icon.svelte'
 
   // A round button that is only its icon.
   let {
@@ -7,6 +7,7 @@
     label,
     size = 18,
     danger = false,
+    pressed,
     onclick,
   }: {
     icon: IconName
@@ -15,11 +16,13 @@
     size?: number
     /** It deletes something: red under the pointer. */
     danger?: boolean
+    /** A button that is on or off: on, it is filled with the accent. */
+    pressed?: boolean
     onclick: () => void
   } = $props()
 </script>
 
-<button class:danger {onclick} title={label} aria-label={label}>
+<button class:danger class:on={pressed} aria-pressed={pressed} {onclick} title={label} aria-label={label}>
   <Icon name={icon} {size} />
 </button>
 
@@ -29,6 +32,7 @@
     color: var(--muted); background: transparent;
   }
   button:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }
+  button.on, button.on:hover { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
   button.danger:hover { color: #e5484d; background: color-mix(in srgb, #e5484d 14%, transparent); }
   :global(html.mobile) button { width: 44px; height: 44px; }
 </style>

@@ -1,8 +1,8 @@
 <script lang="ts" generics="T extends string">
   import { tick } from 'svelte'
   import { cubicOut } from 'svelte/easing'
-  import Icon from '../Icon.svelte'
-  import { settings } from '../settings.svelte'
+  import Icon from './Icon.svelte'
+  import { settings } from '../settings/settings.svelte'
 
   // A choice that reads as a line of text (the sort order, how notes are grouped), with a list of our own that opens
   // under it: the system's looks different on every device.

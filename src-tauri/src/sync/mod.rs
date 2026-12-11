@@ -18,7 +18,7 @@ use crate::library::{err, now, Library, Removal};
 use async_trait::async_trait;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
-use state::{merge, BookState, BookmarkState, CatalogState, FolderState, HighlightState, ProgressState, SyncState, TagState, Tombstone};
+use state::{merge, BookState, BookmarkState, CatalogState, CharacterState, FolderState, HighlightState, ProgressState, SyncState, TagState, Tombstone};
 use std::{
     collections::BTreeMap,
     sync::atomic::{AtomicBool, Ordering},
@@ -232,6 +232,30 @@ fn read_local(db: &Connection) -> Result<SyncState, String> {
             .map_err(err)?;
 
         let mut q = db
+            .prepare(
+                "SELECT id, name, aliases, about, quotes, cfi, progress, created_at, updated_at
+                 FROM characters WHERE book_id = ?1 ORDER BY created_at",
+            )
+            .map_err(err)?;
+        book.characters = q
+            .query_map([&id], |r| {
+                Ok(CharacterState {
+                    id: r.get(0)?,
+                    name: r.get(1)?,
+                    aliases: r.get(2)?,
+                    about: r.get(3)?,
+                    quotes: r.get(4)?,
+                    cfi: r.get(5)?,
+                    progress: r.get(6)?,
+                    created_at: r.get(7)?,
+                    updated_at: r.get(8)?,
+                })
+            })
+            .map_err(err)?
+            .collect::<Result<_, _>>()
+            .map_err(err)?;
+
+        let mut q = db
             .prepare("SELECT kind, cfi, deleted_at FROM tombstones WHERE book_id = ?1 AND kind != 'book'")
             .map_err(err)?;
         book.tombstones = q
@@ -378,6 +402,15 @@ fn apply(db: &mut Connection, local: &SyncState, merged: &SyncState) -> Result<u
                 "INSERT INTO bookmarks (book_id, cfi, name, section, label, excerpt, progress, created_at, updated_at)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
                 params![id, m.cfi, m.name, m.section, m.label, m.excerpt, m.progress, m.created_at, m.updated_at],
+            )
+            .map_err(err)?;
+        }
+        tx.execute("DELETE FROM characters WHERE book_id = ?1", [id]).map_err(err)?;
+        for c in &book.characters {
+            tx.execute(
+                "INSERT INTO characters (book_id, id, name, aliases, about, quotes, cfi, progress, created_at, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                params![id, c.id, c.name, c.aliases, c.about, c.quotes, c.cfi, c.progress, c.created_at, c.updated_at],
             )
             .map_err(err)?;
         }
@@ -813,6 +846,62 @@ mod tests {
         // A second sync with nothing new uploads nothing.
         let report = block_on(run(&b, &cloud)).unwrap();
         assert!(!report.uploaded);
+    }
+
+    /** Each character on a device: name, description and quotes. */
+    fn characters(lib: &Library) -> Vec<(String, String, String)> {
+        let db = lib.db.lock().unwrap();
+        let mut q = db.prepare("SELECT name, about, quotes FROM characters WHERE book_id = 'book' ORDER BY name").unwrap();
+        q.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap().map(|r| r.unwrap()).collect()
+    }
+
+    #[test]
+    fn characters_and_their_quotes_travel_and_deletions_follow() {
+        let (a, b, cloud) = (device("chars-a"), device("chars-b"), Memory::default());
+        add_book(&a, "book");
+        add_book(&b, "book");
+        let save = |lib: &Library, id: &str, name: &str, about: &str, at: i64| {
+            lib.db
+                .lock()
+                .unwrap()
+                .execute(
+                    "INSERT OR REPLACE INTO characters (book_id, id, name, about, quotes, created_at, updated_at)
+                     VALUES ('book', ?1, ?2, ?3, '[{\"cfi\":\"x\",\"text\":\"q\",\"progress\":0.5}]', 1, ?4)",
+                    params![id, name, about, at],
+                )
+                .unwrap();
+        };
+        save(&a, "anna", "Anna", "Stiva's sister", now());
+        save(&b, "levin", "Levin", "", now());
+        block_on(async {
+            run(&a, &cloud).await.unwrap();
+            run(&b, &cloud).await.unwrap();
+            run(&a, &cloud).await.unwrap();
+        });
+        let both = characters(&a);
+        assert_eq!(both.len(), 2);
+        assert_eq!(both, characters(&b));
+        assert!(both[0].2.contains("\"text\":\"q\""), "the quotes came along");
+
+        // Edited on B, deleted on A: both arrive.
+        save(&b, "anna", "Anna", "Married to Karenin", now() + 1000);
+        {
+            let db = a.db.lock().unwrap();
+            db.execute("DELETE FROM characters WHERE id = 'levin'", []).unwrap();
+            db.execute(
+                "INSERT INTO tombstones (book_id, kind, cfi, deleted_at) VALUES ('book', 'character', 'levin', ?1)",
+                [now() + 1000],
+            )
+            .unwrap();
+        }
+        block_on(async {
+            run(&b, &cloud).await.unwrap();
+            run(&a, &cloud).await.unwrap();
+            run(&b, &cloud).await.unwrap();
+        });
+        assert_eq!(characters(&a), characters(&b));
+        assert_eq!(characters(&b).len(), 1);
+        assert_eq!(characters(&b)[0].1, "Married to Karenin");
     }
 
     fn book_ids(lib: &Library) -> Vec<String> {

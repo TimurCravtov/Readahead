@@ -1,0 +1,311 @@
+import { invoke, convertFileSrc } from '@tauri-apps/api/core'
+import { makeBook } from '../../../vendor/foliate-js/view.js'
+import { decodeText, makeTextBook, textKind, type TextBook } from '../formats/textbook'
+
+/** A catalogue entry, as the Rust library returns it. */
+export interface Book {
+  id: string
+  title: string
+  author: string
+  format: string
+  coverPath: string | null
+  addedAt: number
+  lastReadAt: number | null
+  /** foliate CFI of the last reading position. */
+  location: string | null
+  /** 0..1 through the book. */
+  progress: number
+  page: number | null
+  totalPages: number | null
+  /** This device keeps the book in sync (false: it stays on this device only). */
+  syncEnabled: boolean
+  /** When the book was last confirmed to be in the sync store; null if not yet. */
+  syncedAt: number | null
+  /** The folder the book is in; null at the top level. */
+  folderId: string | null
+  tags: string[]
+}
+
+/** Word, PowerPoint and spreadsheet files, which `office.ts` turns into books. */
+const OFFICE_FORMATS = ['docx', 'pptx', 'xlsx', 'csv']
+
+export const SUPPORTED_EXTENSIONS = ['epub', 'mobi', 'azw3', 'azw', 'fb2', 'fbz', 'cbz', 'pdf', 'txt', 'md', 'markdown', ...OFFICE_FORMATS]
+
+export const listBooks = () => invoke<Book[]>('list_books')
+
+/** `everywhere`: also remove it from your other devices and from sync; otherwise only from this one. */
+export const removeBook = (id: string, everywhere: boolean) => invoke<void>('remove_book', { id, everywhere })
+
+/** Keep a book in sync, or keep it on this device only. */
+export const setBookSync = (id: string, enabled: boolean) => invoke<void>('set_book_sync', { id, enabled })
+
+const APP_LINK = 'https://github.com/TimurCravtov/Readahead'
+
+// Android's share sheet (MainActivity.kt); desktop has none.
+const sharer = (window as unknown as { ReadaheadShare?: { file(path: string, text: string): boolean } }).ReadaheadShare
+export const canShare = !!sharer
+
+/** Send a book to another app (a messenger): its file, and a line saying where it was read. */
+export async function shareBook(book: Book): Promise<void> {
+  const path = await invoke<string>('share_copy', { id: book.id })
+  const by = book.author ? ` by ${book.author}` : ''
+  // A shared message is plain text, so the link cannot sit behind the app's name: it goes on its own line.
+  if (!sharer?.file(path, `I read ${book.title}${by} with Readahead\n${APP_LINK}`)) throw new Error('Android refused the file')
+}
+
+async function readBookBytes(book: Book): Promise<ArrayBuffer> {
+  return invoke<ArrayBuffer>('read_library_book', { id: book.id })
+}
+
+/**
+ * What to hand to foliate's `view.open()`: the file itself for the formats foliate
+ * reads, or a ready-made book object for text, Markdown and office files, which it does not.
+ */
+export async function readBookFile(book: Book): Promise<File | TextBook> {
+  return fileFrom(book, await readBookBytes(book))
+}
+
+async function fileFrom(book: Book, bytes: ArrayBuffer): Promise<File | TextBook> {
+  const kind = textKind(book.format)
+  if (kind) return makeTextBook(decodeText(bytes), kind)
+  // Loaded only when such a file is opened: the Word reader is large.
+  if (OFFICE_FORMATS.includes(book.format)) return (await import('../formats/office')).makeOfficeBook(bytes, book.format)
+  return new File([bytes], `${book.id}.${book.format}`)
+}
+
+export const saveProgress = (
+  id: string,
+  p: { location: string; progress: number; page: number | null; totalPages: number | null },
+) => invoke<void>('save_progress', { id, ...p })
+
+/** URL the webview can load the cover from (Tauri asset protocol). */
+export const coverUrl = (book: Book) =>
+  book.coverPath ? convertFileSrc(book.coverPath) : null
+
+/**
+ * Import a file: Rust copies it into the library, which is quick. The book is in the library from then on;
+ * its real title, author and cover are read afterwards by `readMetadata`.
+ */
+export async function importBook(path: string): Promise<{ book: Book; isNew: boolean }> {
+  if (!isContentUri(path) && !path.startsWith('file://')) return invoke<ImportResult>('import_book', { path })
+  // The link often does not hold the file's name (…/document/1234); Android knows it (MainActivity.kt).
+  const files = (window as unknown as { ReadaheadFiles?: { name(uri: string): string } }).ReadaheadFiles
+  let name: string | null = null
+  try {
+    name = files?.name(path) || null
+  } catch (e) {
+    console.warn('Could not get the file name', e)
+  }
+  return invoke<ImportResult>('import_book_uri', { uri: path, name })
+}
+
+/**
+ * A title from a book's own metadata, or '' when it is one that tools fill in by themselves ("Untitled", "Document1",
+ * "Microsoft Word - notes.docx"), which says less than the file name.
+ */
+export function usableTitle(title: string): string {
+  const t = title
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^Microsoft (Word|PowerPoint|Excel) - /i, '')
+    .replace(/\.(docx?|pptx?|xlsx?|odt|rtf|txt|tex|dvi|ps|pdf|indd|pages|key|html?|md)$/i, '')
+    .trim()
+  if (/^untitled\b/i.test(t) || /^(new )?(document|doc|presentation|title|no title|unknown|none|null|anonymous)[\s\d_-]*$/i.test(t)) return ''
+  return /[\p{L}\p{N}]/u.test(t) && !/^\d+$/.test(t) ? t : ''
+}
+
+/** Reading a book's metadata is given this long; a format that stalls (pdf.js in some webviews) must not hold anything up. */
+const METADATA_TIMEOUT_MS = 20_000
+
+/**
+ * Read a new book's real title, author and cover with foliate (which understands every format) and save them.
+ * Failing is fine: the book stays in the library under its file name.
+ */
+let metadataQueue: Promise<void> = Promise.resolve()
+
+/** Books whose cover has been seen to since the app started: one that fails is not tried again until the next start. */
+const coverTried = new Set<string>()
+
+/** One book at a time: a pile of imports must not parse a pile of books at once. */
+function queued(work: () => Promise<unknown>): Promise<void> {
+  const timeout = () =>
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('reading the book took too long')), METADATA_TIMEOUT_MS),
+    )
+  const run = metadataQueue.then(async () => {
+    try {
+      await Promise.race([work(), timeout()])
+    } catch (e) {
+      console.warn('Could not read the book', e)
+    }
+  })
+  metadataQueue = run
+  return run
+}
+
+export function readMetadata(book: Book): Promise<void> {
+  coverTried.add(book.id)
+  return queued(async () => {
+    const parsed = await parseBook(book)
+    try {
+      const title = usableTitle(formatLanguageMap(parsed.metadata?.title)) || book.title
+      const author = formatContributor(parsed.metadata?.author)
+      await invoke('set_book_meta', { id: book.id, title, author })
+      await saveCover(book, parsed)
+    } finally {
+      parsed.destroy?.()
+    }
+  })
+}
+
+/**
+ * Make the covers that are missing (a PDF's is its first page). Importing does that already; this is for books it missed:
+ * added before it did, too slow to read then, or added on Android while covers could not be saved there. Text,
+ * Markdown and office files have none. `onCover` is called after each one.
+ */
+export function fillMissingCovers(books: Book[], onCover: () => void) {
+  for (const book of books) {
+    if (textKind(book.format) || OFFICE_FORMATS.includes(book.format) || book.coverPath || coverTried.has(book.id)) continue
+    coverTried.add(book.id)
+    queued(async () => {
+      const parsed = await parseBook(book)
+      try {
+        if (await saveCover(book, parsed)) onCover()
+      } finally {
+        parsed.destroy?.()
+      }
+    })
+  }
+}
+
+async function parseBook(book: Book): Promise<ParsedBook> {
+  const file = await readBookFile(book)
+  return (file instanceof File ? await makeBook(file) : file) as unknown as ParsedBook
+}
+
+async function saveCover(book: Book, parsed: ParsedBook): Promise<boolean> {
+  const cover = await parsed.getCover?.()
+  if (!cover?.size) return false
+  await invoke<string>('save_cover', await cover.arrayBuffer(), {
+    headers: { 'x-book-id': book.id, 'content-type': cover.type || 'image/jpeg' },
+  })
+  return true
+}
+
+/** What a book's file says about itself, for the book's page; '' for what it does not say. */
+export interface BookDetails {
+  /** Plain text. */
+  description: string
+  subjects: string[]
+  series: string
+  publisher: string
+  published: string
+  language: string
+  translator: string
+  contributor: string
+  identifier: string
+  rights: string
+  /** The file's size in bytes. */
+  size: number
+  /** For books of fixed pages (PDF, comics, slides); 0 otherwise. */
+  pages: number
+}
+
+export async function readDetails(book: Book): Promise<BookDetails> {
+  const bytes = await readBookBytes(book)
+  const size = bytes.byteLength
+  const file = await fileFrom(book, bytes)
+  const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error('reading the book took too long')), METADATA_TIMEOUT_MS))
+  const parsed = (await Promise.race([file instanceof File ? makeBook(file) : Promise.resolve(file), timeout])) as unknown as ParsedBook
+  try {
+    const m = parsed.metadata ?? {}
+    const list = (x: unknown) => (x == null ? [] : Array.isArray(x) ? x : [x]) as Contributor[]
+    const names = (x: unknown) => list(x).map(formatContributor).filter(Boolean)
+    const series = list(m.belongsTo?.series)[0] as { name?: LanguageMap; position?: string | number } | undefined
+    const seriesName = series ? formatContributor(series as Contributor) : ''
+    return {
+      description: plainText(formatLanguageMap(m.description)),
+      subjects: [...new Set(names(m.subject))],
+      series: seriesName && series?.position && !Number.isNaN(Number(series.position)) ? `${seriesName}, book ${series.position}` : seriesName,
+      publisher: names(m.publisher).join(', '),
+      published: dateText(m.published),
+      language: names(m.language).map(languageName).join(', '),
+      translator: names(m.translator).join(', '),
+      contributor: names(m.contributor).join(', '),
+      identifier: String(m.identifier ?? '').replace(/^urn:(isbn|uuid):/i, (_, kind) => `${kind.toUpperCase()} `),
+      rights: plainText(formatLanguageMap(m.rights as LanguageMap)),
+      size,
+      pages: parsed.rendition?.layout === 'pre-paginated' ? (parsed.sections?.length ?? 0) : 0,
+    }
+  } finally {
+    parsed.destroy?.()
+  }
+}
+
+/** Descriptions often hold HTML: its words, with its paragraphs kept. */
+export function plainText(html: string): string {
+  const spaced = html.replace(/<\/(p|div|li|h\d)>|<br\s*\/?>/gi, '\n')
+  const text = new DOMParser().parseFromString(spaced, 'text/html').body.textContent ?? ''
+  return text.replace(/[ \t]+/g, ' ').replace(/\s*\n\s*(\n\s*)*/g, '\n').trim()
+}
+
+function dateText(value: unknown): string {
+  const text = String(value ?? '').trim()
+  const full = /^(\d{4})-(\d{2})-(\d{2})/.exec(text)
+  if (!full) return text
+  // Only a year is meant when it says 1 January, as many files do.
+  if (full[2] === '01' && full[3] === '01') return full[1]!
+  return new Date(`${full[0]}T12:00:00`).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' })
+}
+
+function languageName(code: string): string {
+  try {
+    return new Intl.DisplayNames([], { type: 'language' }).of(code) ?? code
+  } catch {
+    return code
+  }
+}
+
+type ImportResult = { book: Book; isNew: boolean }
+
+/** On Android the file picker returns content:// links, which only the system can open. */
+export const isContentUri = (path: string) => path.startsWith('content://')
+
+/** Read a file through the system and hand its bytes to Rust (which works out the format). */
+type LanguageMap = string | Record<string, string> | undefined
+
+/** The parts of a foliate book object we read on import. */
+interface ParsedBook {
+  metadata?: {
+    title?: LanguageMap
+    author?: Contributor | Contributor[]
+    description?: LanguageMap
+    subject?: unknown
+    belongsTo?: { series?: unknown }
+    publisher?: unknown
+    published?: unknown
+    language?: unknown
+    translator?: unknown
+    contributor?: unknown
+    identifier?: unknown
+    rights?: unknown
+  }
+  rendition?: { layout?: string }
+  sections?: unknown[]
+  getCover?: () => Promise<Blob | null>
+  destroy?: () => void
+}
+
+function formatLanguageMap(x: LanguageMap): string {
+  if (!x) return ''
+  if (typeof x === 'string') return x
+  return Object.values(x)[0] ?? ''
+}
+
+type Contributor = string | { name?: LanguageMap }
+
+function formatContributor(c: Contributor | Contributor[] | undefined): string {
+  const one = (x: Contributor) => (typeof x === 'string' ? x : formatLanguageMap(x?.name))
+  if (!c) return ''
+  return Array.isArray(c) ? c.map(one).filter(Boolean).join(', ') : one(c)
+}

@@ -60,6 +60,10 @@ html.mobile button { min-height: 44px; }
 html.mobile button.ghost { height: 44px; padding: 0 0.9rem; font-size: 1rem; }
 html.mobile button.ghost.nav { width: 44px; padding: 0; }
 html.mobile input[type='range'] { -webkit-appearance: none; appearance: none; height: 34px; background: transparent; }
+/* Sliders take no touches themselves: lib/platform/touchSliders.ts moves them on a sideways drag, so a scroll that
+   starts on one scrolls the page instead of changing it. */
+html.mobile input[type='range'] { pointer-events: none; }
+html.mobile :has(> input[type='range']) { touch-action: pan-y; }
 html.mobile input[type='range']::-webkit-slider-runnable-track {
   height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--fg) 22%, transparent);
 }

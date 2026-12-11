@@ -123,7 +123,7 @@ Readahead ships these fonts, so text looks the same on every device. They are fr
 [SIL Open Font License 1.1](https://openfontlicense.org), taken from the [Fontsource](https://fontsource.org) packages:
 [Literata](https://fonts.google.com/specimen/Literata), [Source Serif 4](https://fonts.google.com/specimen/Source+Serif+4),
 [Lora](https://fonts.google.com/specimen/Lora), [Atkinson Hyperlegible](https://brailleinstitute.org/freefont) and
-[OpenDyslexic](https://opendyslexic.org). The list is in `src/lib/fonts.ts`.
+[OpenDyslexic](https://opendyslexic.org). The list is in `src/lib/settings/fonts.ts`.
 
 ## Contributing
 

@@ -1,0 +1,930 @@
+<script lang="ts" module>
+  type Tab = 'theme' | 'text' | 'pages' | 'highlights' | 'lookup' | 'library' | 'sync' | 'screen' | 'advanced' | 'about'
+  /** The tab used last, over a book and on the page, so each opens where you left it. */
+  const lastTab: Record<'above' | 'page', Tab> = { above: 'theme', page: 'theme' }
+</script>
+
+<script lang="ts">
+  import {
+    settings,
+    updateSettings,
+    THEMES,
+    HIGHLIGHT_PALETTES,
+    FONTS,
+    LAYOUTS,
+    FONT_SIZE_MIN,
+    FONT_SIZE_MAX,
+    ALIGNS,
+    PAGE_TURNS,
+    KEEP_AWAKE,
+    PDF_LAYOUTS,
+    LINE_HEIGHT,
+    PARAGRAPH_SPACING,
+    INDENT,
+    MARGIN_MIN,
+    MARGIN_MAX,
+    BRIGHTNESS,
+    currentPalette,
+    customPalette,
+    type CustomColors,
+    type LayoutName,
+    type ThemeName,
+  } from './settings.svelte'
+  import Icon, { type IconName } from '../ui/Icon.svelte'
+  import StopSlider from './StopSlider.svelte'
+  import SyncSection from '../sync/SyncSection.svelte'
+  import UpdateSection from '../updates/UpdateSection.svelte'
+  import ReminderSection from './ReminderSection.svelte'
+  import { bridge as reminders } from './reminder'
+  import AboutDialog from '../updates/AboutDialog.svelte'
+  import { fullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
+  import { isMobile } from '../platform/platform'
+  import { LANGUAGES, SEARCH_ENGINES, TRANSLATORS, phoneTranslator, textApps, usableAddress } from '../lookup/lookup'
+
+  /** Fixed-layout books (comics) have no text to reflow, so only the theme applies. */
+  // "above": a panel over the book, above the reader's controls. "page": the library's settings, on a page of their own.
+  let { fixedLayout = false, pdf = false, placement = 'above' }: { fixedLayout?: boolean; pdf?: boolean; placement?: 'above' | 'page' } = $props()
+
+  // The settings are in tabs, each a few groups of them (sections). Over a book: four, in a panel of one fixed
+  // height, so the page behind it stays in view while a setting changes. On the library's settings page there is room
+  // for more, each with a heading, and for what is about the library rather than one book (sync, the reminder).
+  type Section =
+    | 'pdf' | 'theme' | 'highlights' | 'css' | 'font' | 'spacing' | 'layout' | 'buttons' | 'turn' | 'margins'
+    | 'library' | 'reminder' | 'lookup' | 'sync' | 'brightness' | 'awake' | 'fullscreen' | 'motion' | 'update' | 'about'
+  interface TabInfo { id: Tab; label: string; icon: IconName; about?: string; sections: Section[] }
+  const PANEL_TABS: TabInfo[] = [
+    { id: 'theme', label: 'Theme', icon: 'palette', sections: ['theme', 'css'] },
+    { id: 'text', label: 'Text', icon: 'font', sections: ['font', 'spacing'] },
+    { id: 'pages', label: 'Pages', icon: 'layoutDouble', sections: ['pdf', 'layout', 'turn', 'margins', 'buttons'] },
+    { id: 'highlights', label: 'Selection', icon: 'marker', sections: ['highlights', 'lookup'] },
+    { id: 'screen', label: 'Screen', icon: 'screen', sections: ['brightness', 'awake', 'fullscreen', 'motion'] },
+  ]
+  const PAGE_TABS: TabInfo[] = [
+    { id: 'theme', label: 'Appearance', icon: 'palette', about: 'Colours for every book you read.', sections: ['theme', 'highlights'] },
+    { id: 'text', label: 'Text', icon: 'font', about: 'How the words look in books whose text flows.', sections: ['font', 'spacing'] },
+    { id: 'pages', label: 'Pages', icon: 'layoutDouble', about: 'How a book is laid out and how you move through it.', sections: ['layout', 'turn', 'margins', 'buttons', 'pdf'] },
+    { id: 'lookup', label: 'Selection', icon: 'search', about: 'What you can do with the words you select.', sections: ['lookup'] },
+    { id: 'library', label: 'Library', icon: 'book', about: 'Your books, and a nudge to read them.', sections: ['library', 'reminder'] },
+    { id: 'sync', label: 'Sync', icon: 'cloud', about: 'Your books, places and notes on all your devices.', sections: ['sync'] },
+    { id: 'screen', label: 'Screen', icon: 'screen', about: 'What the screen does while you read.', sections: ['brightness', 'awake', 'fullscreen', 'motion'] },
+    { id: 'advanced', label: 'Advanced', icon: 'code', about: 'Your own styles, for the books and for the app.', sections: ['css'] },
+    { id: 'about', label: 'About', icon: 'info', sections: ['update', 'about'] },
+  ]
+  const page = $derived(placement === 'page')
+  /** Fixed-layout books (PDFs, comics) have no text to reflow: no Text tab, and Pages only for a PDF's own choices. */
+  const tabs = $derived(
+    page ? PAGE_TABS : PANEL_TABS.filter((t) => !fixedLayout || (t.id === 'pages' ? pdf : t.id !== 'text')),
+  )
+  // svelte-ignore state_referenced_locally (a panel never changes its placement)
+  let tab = $state<Tab>(lastTab[placement])
+  let aboutOpen = $state(false)
+  const current = $derived(tabs.find((t) => t.id === tab) ?? tabs[0]!)
+  const active = $derived(current.id)
+  $effect(() => {
+    lastTab[placement] = tab
+  })
+  /** Whether a group of settings is on show: only the chosen tab's. */
+  const show = (s: Section) => current.sections.includes(s)
+
+  let heading = $state<HTMLElement | null>(null)
+
+  // On the page, a thin line under the tabs shows where in the row you are, so it reads as one that scrolls sideways.
+  let tabRow = $state<HTMLElement | null>(null)
+  let rail = $state({ at: 0, size: 1 })
+  function measureTabs() {
+    if (!tabRow) return
+    const { scrollLeft, scrollWidth, clientWidth } = tabRow
+    rail = scrollWidth > clientWidth + 1 ? { at: scrollLeft / scrollWidth, size: clientWidth / scrollWidth } : { at: 0, size: 1 }
+  }
+  $effect(() => {
+    if (!tabRow || !page) return
+    measureTabs()
+    const watch = new ResizeObserver(measureTabs)
+    watch.observe(tabRow)
+    return () => watch.disconnect()
+  })
+  /** On the page, a tab chosen far down starts at its top. */
+  function choose(t: Tab) {
+    tab = t
+    // A tab half out of the row comes fully into it.
+    if (page) tabRow?.querySelector(`[data-tab="${t}"]`)?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' })
+    if (page) requestAnimationFrame(() => heading?.scrollIntoView({ block: 'nearest' }))
+  }
+
+  const searchChoices = [...SEARCH_ENGINES, { id: 'custom', label: 'My own' }]
+  const translatorChoices = [...(phoneTranslator ? [{ id: 'phone', label: 'Phone app' }] : []), ...TRANSLATORS, { id: 'custom', label: 'My own' }]
+  /** The translator in force: a computer has no phone app to use. */
+  const translator = $derived(settings.translator === 'phone' && !phoneTranslator ? 'google' : settings.translator)
+  const apps = textApps()
+
+  const keepAt = $derived(Math.max(0, KEEP_AWAKE.findIndex((k) => k.id === settings.keepAwake)))
+  /** The margin step in words: only the ends have names. */
+  const marginText = (n: number) => (n === MARGIN_MIN ? 'None' : n === MARGIN_MAX ? 'Large' : String(n))
+  const themeName = (id: string) => THEMES.find((t) => t.id === id)?.label ?? id
+
+  /** How a theme's swatch looks: its own colors; "System" is half light, half dark; an unmade custom theme a rainbow. */
+  function swatch(id: ThemeName): string {
+    const t = THEMES.find((x) => x.id === id)!
+    if (id === 'system') return 'background: linear-gradient(135deg, #fbfaf7 50%, #121212 50%); color: #888'
+    if (id === 'custom' && !settings.customTheme) return 'background: conic-gradient(#e5484d, #f5a524, #46a758, #3e8fd5, #8e4ec6, #e5484d); color: #fff'
+    const p = id === 'custom' ? customPalette(settings.customTheme) : t.palette!
+    return `background: ${p.bg}; color: ${p.fg}`
+  }
+
+  function pickTheme(id: ThemeName) {
+    // The first time, a custom theme starts from the colors on screen, so it is a tweak and not a blank page.
+    if (id === 'custom' && !settings.customTheme) {
+      const p = currentPalette()
+      updateSettings({ theme: id, customTheme: { bg: p.bg, fg: p.fg, accent: p.accent } })
+    } else updateSettings({ theme: id })
+  }
+
+  const COLORS: { key: keyof CustomColors; label: string }[] = [
+    { key: 'bg', label: 'Page' },
+    { key: 'fg', label: 'Text' },
+    { key: 'accent', label: 'Accent' },
+  ]
+
+  // CSS is applied while typing, but not on every key: re-laying out the book each time would stutter.
+  let cssTimer: ReturnType<typeof setTimeout> | undefined
+  function typeCss(key: 'bookCss' | 'appCss', value: string) {
+    clearTimeout(cssTimer)
+    cssTimer = setTimeout(() => updateSettings({ [key]: value }), 500)
+  }
+
+  const layoutIcon: Record<LayoutName, IconName> = {
+    scroll: 'layoutScroll',
+    single: 'layoutSingle',
+    double: 'layoutDouble',
+  }
+
+  /** A choice clicked gives a small bounce; marking it here, not by its being chosen, keeps the others still. */
+  function markPicked(e: MouseEvent) {
+    const b = (e.target as Element).closest<HTMLElement>('.palette, .align, .layout, .theme')
+    if (!b) return
+    b.classList.remove('picked')
+    void b.offsetWidth // start the bounce again on a second click
+    b.classList.add('picked')
+    b.addEventListener('animationend', () => b.classList.remove('picked'), { once: true })
+  }
+</script>
+
+<!-- A slider whose null value means "Book" (leave the book's own spacing alone). -->
+{#snippet slider(
+  label: string,
+  value: number | null,
+  r: { min: number; max: number; step: number; start: number },
+  fmt: (n: number) => string,
+  set: (v: number | null) => void,
+)}
+  <div class="row">
+    <div class="row-head">
+      <span>{label}</span>
+      <span class="val">{value === null ? 'Book' : fmt(value)}</span>
+      <button class="reset" disabled={value === null} onclick={() => set(null)} aria-label="Reset {label}">Reset</button>
+    </div>
+    <input
+      type="range"
+      min={r.min}
+      max={r.max}
+      step={r.step}
+      value={value ?? r.start}
+      aria-label={label}
+      oninput={(e) => set(+e.currentTarget.value)}
+    />
+  </div>
+{/snippet}
+
+<!-- svelte-ignore a11y_click_events_have_key_events (only marks the button clicked, for its bounce) -->
+<div class="panel" class:page role={page ? 'region' : 'dialog'} aria-label="Settings" onclick={markPicked}>
+  <div class="tabbar">
+    <div class="tabs" role="tablist" aria-orientation="horizontal" bind:this={tabRow} onscroll={measureTabs}>
+      {#each tabs as t (t.id)}
+        <button role="tab" data-tab={t.id} aria-selected={active === t.id} class:active={active === t.id} onclick={() => choose(t.id)}>
+          <span class="ic"><Icon name={t.icon} size={18} /></span><span>{t.label}</span>
+        </button>
+      {/each}
+    </div>
+    {#if page && rail.size < 1}
+      <div class="rail" aria-hidden="true"><i style:left="{rail.at * 100}%" style:width="{rail.size * 100}%"></i></div>
+    {/if}
+  </div>
+  <div class="body">
+  {#snippet pdfPages()}
+    <section>
+      <h3>PDF</h3>
+      <div class="row">
+        <div class="row-head"><span>Pages</span></div>
+        <div class="aligns pdf-layouts">
+          {#each PDF_LAYOUTS as l}
+            <button
+              class="align"
+              class:active={settings.pdfLayout === l.id}
+              onclick={() => updateSettings({ pdfLayout: l.id })}
+              aria-pressed={settings.pdfLayout === l.id}
+            >
+              {l.label}
+            </button>
+          {/each}
+        </div>
+      </div>
+      <label class="switch">
+        <span>Dark pages (invert colours)</span>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={settings.pdfInvert}
+          onchange={(e) => updateSettings({ pdfInvert: e.currentTarget.checked })}
+        />
+      </label>
+    </section>
+  {/snippet}
+  {#snippet cssFields()}
+      <p class="note">Your own styles. Add <code>!important</code> to override the theme.</p>
+      <label>
+        <span>Book pages</span>
+        <textarea
+          rows="5"
+          spellcheck="false"
+          autocapitalize="off"
+          autocomplete="off"
+          placeholder="p {'{'} letter-spacing: 0.02em !important; {'}'}"
+          value={settings.bookCss}
+          oninput={(e) => typeCss('bookCss', e.currentTarget.value)}
+        ></textarea>
+      </label>
+      <label>
+        <span>App</span>
+        <textarea
+          rows="5"
+          spellcheck="false"
+          autocapitalize="off"
+          autocomplete="off"
+          placeholder={'.panel { border-radius: 4px; }'}
+          value={settings.appCss}
+          oninput={(e) => typeCss('appCss', e.currentTarget.value)}
+        ></textarea>
+      </label>
+  {/snippet}
+  {#snippet customCss()}
+    <details class="css">
+      <summary>Custom CSS</summary>
+      {@render cssFields()}
+    </details>
+  {/snippet}
+
+  {#key active}
+  {#if page}
+    <header class="heading" bind:this={heading}>
+      <h2>{current.label}</h2>
+      {#if current.about}<p>{current.about}</p>{/if}
+    </header>
+  {/if}
+
+  {#if !page && pdf && show('pdf')}{@render pdfPages()}{/if}
+  {#if show('theme')}
+  <section>
+    <h3>Theme</h3>
+    <div class="themes">
+      {#each THEMES as t}
+        <button
+          class="theme"
+          class:active={settings.theme === t.id}
+          class:paired={settings.theme !== t.id && (settings.lightTheme === t.id || settings.darkTheme === t.id)}
+          onclick={() => pickTheme(t.id)}
+          aria-pressed={settings.theme === t.id}
+        >
+          <span class="swatch" style={swatch(t.id)}>Aa</span>
+          <span class="name">{t.label}</span>
+        </button>
+      {/each}
+    </div>
+    <p class="note">
+      The top left corner of a page switches between your last light and dark themes:
+      {themeName(settings.lightTheme)} and {themeName(settings.darkTheme)}.
+    </p>
+
+    {#if settings.theme === 'custom' && settings.customTheme}
+      <div class="colors">
+        {#each COLORS as c}
+          <label>
+            <input
+              type="color"
+              value={settings.customTheme[c.key]}
+              oninput={(e) => updateSettings({ customTheme: { ...settings.customTheme!, [c.key]: e.currentTarget.value } })}
+            />
+            <span>{c.label}</span>
+          </label>
+        {/each}
+      </div>
+    {/if}
+
+    {#if !page && show('css')}{@render customCss()}{/if}
+  </section>
+  {/if}
+  {#if show('highlights')}
+    <section>
+      <h3>Highlight colours</h3>
+      <div class="palettes">
+        {#each HIGHLIGHT_PALETTES as p}
+          {@const chosen = p.colors.join() === settings.highlightColors.join()}
+          <button class="palette" class:active={chosen} aria-pressed={chosen} onclick={() => updateSettings({ highlightColors: [...p.colors] })}>
+            <span class="dots">{#each p.colors as c}<i style="background: {c}"></i>{/each}</span>
+            <span>{p.name}</span>
+          </button>
+        {/each}
+      </div>
+      <p class="note">Or tap a colour to change it. Highlights you already made follow.</p>
+      <div class="shades">
+        {#each settings.highlightColors as c, i}
+          <input
+            type="color"
+            aria-label="Highlight colour {i + 1}"
+            value={c}
+            oninput={(e) => updateSettings({ highlightColors: settings.highlightColors.map((old, j) => (j === i ? e.currentTarget.value : old)) })}
+          />
+        {/each}
+      </div>
+    </section>
+  {/if}
+
+  {#if show('lookup')}
+    <section>
+      <h3>Search</h3>
+      <div class="aligns">
+        {#each searchChoices as e (e.id)}
+          <button class="align" class:active={settings.searchEngine === e.id} aria-pressed={settings.searchEngine === e.id} onclick={() => updateSettings({ searchEngine: e.id })}>{e.label}</button>
+        {/each}
+      </div>
+      {#if settings.searchEngine === 'custom'}
+        <input class="address" type="url" aria-label="Search address" placeholder="https://example.com/?q=%s" value={settings.searchCustom} onchange={(e) => updateSettings({ searchCustom: e.currentTarget.value.trim() })} />
+        {#if !usableAddress(settings.searchCustom)}<p class="note">An address starting with https:// with %s where the words go.</p>{/if}
+      {/if}
+      <label class="switch">
+        <span>Preview from Wikipedia first</span>
+        <input type="checkbox" role="switch" checked={settings.searchPreview} onchange={(e) => updateSettings({ searchPreview: e.currentTarget.checked })} />
+      </label>
+    </section>
+    <section>
+      <h3>Translate</h3>
+      <div class="aligns">
+        {#each translatorChoices as t (t.id)}
+          <button class="align" class:active={translator === t.id} aria-pressed={translator === t.id} onclick={() => updateSettings({ translator: t.id })}>{t.label}</button>
+        {/each}
+      </div>
+      {#if translator === 'phone'}
+        <label class="pick">
+          <span>App</span>
+          <select value={settings.translateApp} onchange={(e) => updateSettings({ translateApp: e.currentTarget.value })}>
+            <option value="">Automatic</option>
+            {#each apps as a (a.id)}<option value={a.id}>{a.name}</option>{/each}
+          </select>
+        </label>
+      {:else}
+        {#if translator === 'custom'}
+          <input class="address" type="url" aria-label="Translator address" placeholder="https://example.com/?to=%l&text=%s" value={settings.translateCustom} onchange={(e) => updateSettings({ translateCustom: e.currentTarget.value.trim() })} />
+          {#if !usableAddress(settings.translateCustom)}<p class="note">With %s where the words go, and %l for the language.</p>{/if}
+        {/if}
+        <label class="pick">
+          <span>Translate into</span>
+          <select value={settings.translateTo} onchange={(e) => updateSettings({ translateTo: e.currentTarget.value })}>
+            <option value="">Device language</option>
+            {#each LANGUAGES as [code, name] (code)}<option value={code}>{name}</option>{/each}
+          </select>
+        </label>
+      {/if}
+    </section>
+    <section>
+      <h3>Characters</h3>
+      <label class="switch">
+        <span>Keep track of characters</span>
+        <input type="checkbox" role="switch" checked={settings.characters} onchange={(e) => updateSettings({ characters: e.currentTarget.checked })} />
+      </label>
+      <p class="note">Handy for fiction. Off, their button and tab are hidden.</p>
+    </section>
+  {/if}
+
+  {#if !fixedLayout}
+    {#if show('font')}
+    <section>
+      <h3>Font</h3>
+      <div class="fonts">
+        {#each FONTS as f}
+          <button
+            class="font"
+            class:active={settings.font === f.id}
+            style={f.stack ? `font-family: ${f.stack}` : ''}
+            onclick={() => updateSettings({ font: f.id })}
+            aria-pressed={settings.font === f.id}
+          >
+            {f.label}
+          </button>
+        {/each}
+      </div>
+
+      <div class="size">
+        <button
+          aria-label="Smaller text"
+          disabled={settings.fontSize <= FONT_SIZE_MIN}
+          onclick={() => updateSettings({ fontSize: settings.fontSize - 1 })}
+        >
+          <Icon name="minus" size={16} />
+        </button>
+        <input
+          type="range"
+          min={FONT_SIZE_MIN}
+          max={FONT_SIZE_MAX}
+          step="1"
+          value={settings.fontSize}
+          aria-label="Text size"
+          oninput={(e) => updateSettings({ fontSize: +e.currentTarget.value })}
+        />
+        <button
+          aria-label="Larger text"
+          disabled={settings.fontSize >= FONT_SIZE_MAX}
+          onclick={() => updateSettings({ fontSize: settings.fontSize + 1 })}
+        >
+          <Icon name="plus" size={16} />
+        </button>
+        <span class="px">{settings.fontSize} px</span>
+      </div>
+    </section>
+    {/if}
+    {#if show('spacing')}
+    <section>
+      <h3>Spacing</h3>
+      {@render slider('Line spacing', settings.lineHeight, LINE_HEIGHT, (n) => n.toFixed(2), (v) => updateSettings({ lineHeight: v }))}
+      {@render slider('Paragraph spacing', settings.paragraphSpacing, PARAGRAPH_SPACING, (n) => `${n.toFixed(1)} em`, (v) => updateSettings({ paragraphSpacing: v }))}
+      {@render slider('First-line indent', settings.indent, INDENT, (n) => `${n} em`, (v) => updateSettings({ indent: v }))}
+      <div class="row">
+        <div class="row-head"><span>Alignment</span></div>
+        <div class="aligns">
+          {#each ALIGNS as a}
+            <button
+              class="align"
+              class:active={settings.align === a.id}
+              onclick={() => updateSettings({ align: a.id })}
+              aria-pressed={settings.align === a.id}
+            >
+              {a.label}
+            </button>
+          {/each}
+        </div>
+      </div>
+    </section>
+    {/if}
+    {#if show('layout')}
+    <section>
+      <h3>Layout</h3>
+      <div class="layouts">
+        {#each LAYOUTS as l}
+          <button
+            class="layout"
+            class:active={settings.layout === l.id}
+            onclick={() => updateSettings({ layout: l.id })}
+            aria-pressed={settings.layout === l.id}
+          >
+            <Icon name={layoutIcon[l.id]} size={22} />
+            <span>{l.label}</span>
+          </button>
+        {/each}
+      </div>
+    </section>
+    {/if}
+    {#if show('turn')}
+    <section>
+      <h3>Page turn animation</h3>
+      {#if !settings.animations}<p class="note">All animations are off, under Screen.</p>{/if}
+      <div class="aligns turns">
+        {#each PAGE_TURNS as p}
+          <button
+            class="align"
+            class:active={settings.pageTurn === p.id}
+            onclick={() => updateSettings({ pageTurn: p.id })}
+            aria-pressed={settings.pageTurn === p.id}
+          >
+            {p.label}
+          </button>
+        {/each}
+      </div>
+    </section>
+    {/if}
+    {#if show('margins')}
+    <section>
+      <h3>Margins</h3>
+      <StopSlider
+        label="Page margins"
+        text={marginText(settings.margins)}
+        count={MARGIN_MAX - MARGIN_MIN + 1}
+        at={settings.margins - MARGIN_MIN}
+        onPick={(i) => updateSettings({ margins: MARGIN_MIN + i })}
+      />
+    </section>
+    {/if}
+    {#if show('buttons') && isMobile}
+      <section>
+        <h3>Buttons</h3>
+        <label class="switch">
+          <span>Turn pages with the volume buttons</span>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={settings.volumeKeys}
+            onchange={(e) => updateSettings({ volumeKeys: e.currentTarget.checked })}
+          />
+        </label>
+      </section>
+    {/if}
+  {/if}
+  {#if page && show('pdf')}{@render pdfPages()}{/if}
+
+  {#if show('library')}
+    <section>
+      <h3>Library</h3>
+      <label class="switch">
+        <span>Show Continue reading</span>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={settings.showContinue}
+          onchange={(e) => updateSettings({ showContinue: e.currentTarget.checked })}
+        />
+      </label>
+    </section>
+  {/if}
+  {#if show('reminder') && reminders}<ReminderSection />{/if}
+  {#if show('sync')}<SyncSection />{/if}
+
+  {#if show('brightness')}
+  <section>
+    <h3>Brightness</h3>
+    <div class="row">
+      <div class="row-head">
+        <span>While you read</span>
+        <span class="px">{settings.brightness === null ? 'System' : `${Math.round(settings.brightness * 100)}%`}</span>
+      </div>
+      <input
+        type="range"
+        min={BRIGHTNESS.min}
+        max={BRIGHTNESS.max}
+        step={BRIGHTNESS.step}
+        value={settings.brightness ?? 1}
+        aria-label="Brightness"
+        oninput={(e) => updateSettings({ brightness: +e.currentTarget.value })}
+      />
+    </div>
+    <label class="switch">
+      <span>Follow the system</span>
+      <input
+        type="checkbox"
+        role="switch"
+        checked={settings.brightness === null}
+        onchange={(e) => updateSettings({ brightness: e.currentTarget.checked ? null : 0.6 })}
+      />
+    </label>
+    <p class="note">{isMobile ? 'Only while a book is open; your phone goes back to its own brightness after.' : 'A computer dims the window while a book is open; it cannot change the monitor itself.'}</p>
+  </section>
+  {/if}
+  {#if show('awake')}
+  <section>
+    <h3>Keep screen on</h3>
+    <StopSlider
+      label="Turn the screen off after"
+      text={KEEP_AWAKE[keepAt]!.label}
+      count={KEEP_AWAKE.length}
+      at={keepAt}
+      onPick={(i) => updateSettings({ keepAwake: KEEP_AWAKE[i]!.id })}
+    />
+    <p class="note">
+      While you read. {settings.keepAwake === 'system'
+        ? "The screen turns off when your system's timeout says so."
+        : settings.keepAwake === 'always'
+          ? 'It stays on while a book is open.'
+          : `It turns off after ${settings.keepAwake} minutes without a touch, key or page turn.`}
+    </p>
+  </section>
+  {/if}
+  {#if show('fullscreen')}
+  <section>
+    <h3>Full screen</h3>
+    {#if !isMobile}
+      <button class="fs" onclick={toggleFullscreen}>
+        <Icon name={fullscreen.on ? 'exitFullscreen' : 'fullscreen'} size={16} />
+        {fullscreen.on ? 'Exit full screen' : 'Enter full screen'}
+        <kbd>F11</kbd>
+      </button>
+    {/if}
+    <label class="switch">
+      <span>Show time and battery</span>
+      <input
+        type="checkbox"
+        role="switch"
+        checked={settings.fullscreenInfo}
+        onchange={(e) => updateSettings({ fullscreenInfo: e.currentTarget.checked })}
+      />
+    </label>
+  </section>
+  {/if}
+  {#if show('motion')}
+  <section>
+    <h3>Motion</h3>
+    <label class="switch">
+      <span>Animations</span>
+      <input
+        type="checkbox"
+        role="switch"
+        checked={settings.animations}
+        onchange={(e) => updateSettings({ animations: e.currentTarget.checked })}
+      />
+    </label>
+  </section>
+  {/if}
+
+  {#if page && show('css')}
+    <section class="css">
+      <h3>Custom CSS</h3>
+      {@render cssFields()}
+    </section>
+  {/if}
+
+  {#if show('update')}<UpdateSection />{/if}
+  {#if show('about')}
+  <section>
+    <h3>About</h3>
+    <button class="fs" onclick={() => (aboutOpen = true)}>
+      <Icon name="info" size={16} />
+      About Readahead
+    </button>
+  </section>
+  {/if}
+  {/key}
+  </div>
+</div>
+
+{#if aboutOpen}<AboutDialog onClose={() => (aboutOpen = false)} />{/if}
+
+<style>
+  .switch { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; cursor: pointer; }
+  .panel {
+    position: absolute; right: 0.75rem; bottom: calc(100% + 0.5rem); width: 300px;
+    max-height: calc(100vh - 140px); overflow-y: auto;
+    display: flex; flex-direction: column; gap: 1rem; padding: 0.9rem;
+    border-radius: 14px; background: var(--bg);
+    border: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
+    box-shadow: 0 14px 40px rgb(0 0 0 / 0.22);
+    color: var(--fg); font-size: 0.85rem; text-align: left;
+  }
+  .body { display: flex; flex-direction: column; gap: 1rem; }
+
+  .palettes { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 0.4rem; }
+  .palette {
+    display: flex; flex-direction: column; align-items: center; gap: 0.35rem; padding: 0.5rem 0.3rem; border-radius: 10px;
+    font-size: 0.75rem; background: color-mix(in srgb, var(--fg) 5%, transparent);
+  }
+  .palette.active { border-color: var(--accent); color: var(--accent); }
+  .palettes + .note { margin-top: 0.9rem; }
+  .dots { display: flex; gap: 3px; }
+  .dots i { width: 13px; height: 13px; border-radius: 50%; }
+  .shades { display: flex; justify-content: space-between; gap: 0.4rem; }
+  .shades input { flex: 1; min-width: 0; height: 36px; padding: 2px; border: none; border-radius: 8px; background: transparent; cursor: pointer; }
+
+  /* A panel of one fixed height (it does not grow or shrink from tab to tab) with tabs along its top, an icon over
+     each name; only the chosen tab's settings scroll inside it, each group on a card of its own. */
+  .panel { width: 352px; overflow: hidden; padding: 0; gap: 0; height: min(64dvh, 500px); max-height: none; }
+  .panel .body { flex: 1; min-height: 0; overflow-y: auto; gap: 0.6rem; padding: 0.7rem 0.7rem 0.9rem; }
+  .tabbar { display: contents; }
+  .tabs {
+    display: flex; flex-shrink: 0; gap: 2px; padding: 0.45rem 0.4rem 0.4rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--muted) 18%, transparent);
+  }
+  .tabs button {
+    flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 0.2rem 0 0.15rem; border: none; border-radius: 10px; background: transparent;
+    color: var(--muted); font-size: 0.7rem; font-weight: 600; transition: color 200ms ease;
+  }
+  .tabs button > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tabs .ic { display: grid; place-items: center; width: 44px; height: 26px; border-radius: 13px; transition: background 220ms ease, color 220ms ease; }
+  .tabs button:hover { color: var(--fg); }
+  .tabs button:hover .ic { background: color-mix(in srgb, var(--fg) 7%, transparent); }
+  .tabs button.active { color: var(--fg); }
+  .tabs button.active .ic { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+  .panel .body :global(section) { padding: 0.8rem 0.85rem; border-radius: 12px; background: color-mix(in srgb, var(--fg) 4.5%, transparent); }
+  .panel .font:not(.active), .panel .align:not(.active), .panel .layout:not(.active), .panel .palette:not(.active) {
+    background: color-mix(in srgb, var(--fg) 7%, transparent);
+  }
+  /* A tab's settings ease in as it is chosen. */
+  .body > :global(*) { animation: tab-in 200ms ease-out; }
+  @keyframes tab-in { from { opacity: 0; translate: 0 6px; } }
+  /* Fonts as wrapping chips and smaller swatches, so a tab shows more at once. */
+  .panel .fonts { flex-direction: row; flex-wrap: wrap; gap: 0.35rem; }
+  .panel .font, :global(html.mobile) .panel .font {
+    padding: 0.45rem 0.8rem; border-radius: 999px; font-size: 0.95rem; background: color-mix(in srgb, var(--fg) 6%, transparent);
+  }
+  .panel .font.active, :global(html.mobile) .panel .font.active { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .panel .swatch, :global(html.mobile) .panel .swatch { height: 40px; font-size: 1.05rem; }
+  .panel .theme, :global(html.mobile) .panel .theme { font-size: 0.78rem; }
+  .fs {
+    display: flex; align-items: center; gap: 0.5rem; width: 100%; margin-bottom: 0.6rem; padding: 0.5rem 0.7rem;
+    border-radius: 8px; font-size: 0.85rem; color: var(--fg);
+    background: color-mix(in srgb, var(--fg) 6%, transparent);
+  }
+  .fs:hover { background: color-mix(in srgb, var(--fg) 11%, transparent); color: var(--fg); }
+  .fs kbd { margin-left: auto; font: inherit; font-size: 0.72rem; color: var(--muted); }
+  .note { margin: 0; color: var(--muted); font-size: 0.78rem; }
+  /* One style for every group's heading, the ones drawn by other components (updates, reminder) included. */
+  .panel .body :global(section h3) {
+    margin: 0 0 0.75rem; font-size: 0.85rem; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted);
+  }
+  button { border: 1px solid transparent; }
+  /* Choosing: the ring and the tint fade in, the choice gives a small bounce, and a press sinks it a little. */
+  .palette, .align, .layout, .font, .theme, .swatch {
+    transition: border-color 200ms ease, background-color 200ms ease, color 200ms ease, outline-color 200ms ease,
+      outline-offset 200ms ease, transform 120ms ease;
+  }
+  /* Only the one just clicked: a tab or the panel opening shows the choices as they are. */
+  .palette:global(.picked), .align:global(.picked), .layout:global(.picked), .theme:global(.picked) .swatch { animation: pick 260ms ease-out; }
+  @keyframes pick { 0% { transform: scale(0.94); } 60% { transform: scale(1.03); } 100% { transform: none; } }
+  .palette:active, .align:active, .layout:active, .theme:active .swatch { transform: scale(0.96); }
+
+  .themes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem; }
+  .colors { display: flex; gap: 0.6rem; margin-top: 0.6rem; }
+  .colors label { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 0.3rem; font-size: 0.75rem; color: var(--muted); }
+  .colors input[type='color'] {
+    width: 100%; height: 34px; padding: 0; border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
+    border-radius: 8px; background: transparent; cursor: pointer;
+  }
+  .css { margin-top: 0.7rem; interpolate-size: allow-keywords; }
+  .css summary { cursor: pointer; font-size: 0.85rem; padding: 0.2rem 0; user-select: none; -webkit-user-select: none; }
+  /* Opening grows the section to its height and fades it in; closing shrinks it back. */
+  .css::details-content {
+    block-size: 0; overflow: hidden; opacity: 0;
+    transition: block-size 240ms ease, opacity 240ms ease, content-visibility 240ms allow-discrete;
+  }
+  .css[open]::details-content { block-size: auto; opacity: 1; }
+  :global(html.no-motion) .css::details-content { transition: none; }
+  .css .note { margin: 0.4rem 0; }
+  .css label { display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.5rem; font-size: 0.75rem; color: var(--muted); }
+  .css textarea {
+    width: 100%; resize: vertical; padding: 0.5rem; border-radius: 8px; color: var(--fg); background: transparent;
+    border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
+    font: 0.78rem/1.4 'Cascadia Mono', Consolas, Menlo, monospace;
+  }
+  .css textarea:focus { outline: none; border-color: var(--accent); }
+  .theme { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.35rem; border-radius: 12px; background: transparent; font-size: 0.72rem; }
+  .swatch {
+    display: grid; place-items: center; width: 100%; height: 38px; border-radius: 8px; font-family: Georgia, serif; font-size: 1rem;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--muted) 35%, transparent);
+  }
+  /* The chosen theme: a ring around its colour, clear of it, and its name in the accent. */
+  .theme.active { color: var(--accent); }
+  /* The other of your light and dark themes, which the page's corner switches to: a faint tint. */
+  .theme.paired { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  /* The ring closes in on the colour as it is chosen. */
+  .theme .swatch { outline: 2px solid transparent; outline-offset: 7px; }
+  .theme.active .swatch { outline-color: var(--accent); outline-offset: 2px; }
+  .theme:hover { color: var(--accent); }
+
+  .fonts { display: flex; flex-direction: column; gap: 0.1rem; margin-bottom: 0.7rem; }
+  .font {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0.45rem 0.6rem; border-radius: 8px; text-align: left; font-size: 0.9rem;
+  }
+  .font:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
+  .font.active { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+
+  .size { display: flex; align-items: center; gap: 0.5rem; }
+  .size button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 8px; flex-shrink: 0; }
+  .size button:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
+  .size button:disabled { opacity: 0.35; cursor: default; }
+  .size input { flex: 1; min-width: 0; accent-color: var(--accent); }
+  .px { width: 3.2em; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+
+  .row { display: flex; flex-direction: column; gap: 0.25rem; margin-bottom: 0.7rem; }
+  .row:last-child { margin-bottom: 0; }
+  .row-head { display: flex; align-items: center; gap: 0.5rem; }
+  .row-head > span:first-child { flex: 1; }
+  .val { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .reset { padding: 0.1rem 0.4rem; border-radius: 6px; font-size: 0.72rem; color: var(--muted); }
+  .reset:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--accent); }
+  .reset:disabled { visibility: hidden; }
+  .row input[type='range'] { width: 100%; accent-color: var(--accent); }
+  .aligns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.3rem; }
+  .address, .pick select {
+    box-sizing: border-box; min-width: 0; height: 34px; padding: 0 0.6rem; border-radius: 8px; font: inherit; font-size: 0.85rem; color: var(--fg);
+    background: var(--bg); border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
+  }
+  .address { width: 100%; margin-top: 0.4rem; }
+  .pick { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.6rem; }
+  .pick select { max-width: 60%; }
+  .aligns + .switch { margin-top: 0.7rem; }
+  :global(html.mobile) .address, :global(html.mobile) .pick select { height: 46px; font-size: 1rem; }
+  .aligns.turns { grid-template-columns: repeat(4, 1fr); }
+  .aligns.pdf-layouts { grid-template-columns: repeat(3, 1fr); }
+  .align { padding: 0.4rem 0; border-radius: 8px; font-size: 0.8rem; background: color-mix(in srgb, var(--fg) 5%, transparent); }
+  .align:hover { color: var(--accent); }
+  .align.active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+
+  .layouts { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.4rem; }
+  .layout {
+    display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.55rem 0.2rem;
+    border-radius: 10px; font-size: 0.75rem; background: color-mix(in srgb, var(--fg) 5%, transparent);
+  }
+  .layout:hover { color: var(--accent); }
+  .layout.active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+
+  /* Phones: a sheet across the whole width above the bar, with room for fingers. */
+  :global(html.mobile) .panel {
+    left: 0; right: 0; width: auto; bottom: 100%; gap: 1.3rem; padding: 1rem 1rem 1.2rem;
+    max-height: 68dvh; border-radius: 18px 18px 0 0; border-width: 1px 0 0; font-size: 1.05rem;
+  }
+  :global(html.mobile) .panel .body :global(section h3) { font-size: 0.95rem; }
+  :global(html.mobile) .note { font-size: 0.9rem; }
+  :global(html.mobile) .themes { gap: 0.6rem; }
+  :global(html.mobile) .theme { font-size: 0.9rem; gap: 0.4rem; }
+  :global(html.mobile) .swatch { height: 56px; font-size: 1.3rem; }
+  :global(html.mobile) .colors input[type='color'] { height: 48px; }
+  :global(html.mobile) .css summary { padding: 0.5rem 0; font-size: 1rem; }
+  :global(html.mobile) .css textarea { font-size: 0.9rem; }
+  :global(html.mobile) .font { padding: 0.8rem 0.8rem; font-size: 1.05rem; }
+  :global(html.mobile) .size { gap: 0.6rem; }
+  :global(html.mobile) .size button { width: 52px; height: 52px; font-size: 1.1rem; }
+  :global(html.mobile) .px { width: 3.6em; font-size: 1rem; }
+  :global(html.mobile) .row { margin-bottom: 1rem; gap: 0.4rem; }
+  :global(html.mobile) .reset { padding: 0.45rem 0.8rem; font-size: 0.9rem; }
+  :global(html.mobile) .align { padding: 0.8rem 0; font-size: 1rem; }
+  :global(html.mobile) .layout { padding: 0.8rem 0.2rem; font-size: 0.95rem; }
+  /* Phones: shorter than the full sheet, so the page above it can be seen. */
+  :global(html.mobile) .panel { padding: 0; gap: 0; height: min(46dvh, 380px); max-height: none; font-size: 1rem; }
+  :global(html.mobile) .tabs button { padding: 0.3rem 0 0.2rem; font-size: 0.78rem; }
+  :global(html.mobile) .tabs .ic { width: 52px; height: 30px; border-radius: 15px; }
+  :global(html.mobile) .panel .body { gap: 0.7rem; padding: 0.8rem 0.8rem 1.1rem; }
+
+  /* As a page: no box, and the page scrolls rather than something inside it. Last, to win over the rules above. */
+  .panel.page, :global(html.mobile) .panel.page {
+    position: static; width: auto; height: auto; max-height: none; overflow: visible;
+    border: none; border-radius: 0; box-shadow: none; background: transparent;
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; align-items: start; font-size: 0.9rem;
+  }
+  /* The tabs in a row at the top, just under the title bar, staying there while the settings scroll. */
+  .panel.page .tabbar {
+    /* Up into the page's top padding, so they rest and stay right against the title bar and never move. */
+    display: block; position: sticky; top: -1.5rem; z-index: 2; margin-top: -1.5rem; padding-bottom: 0.3rem; background: var(--bg);
+  }
+  .panel.page .tabs {
+    flex-direction: row; gap: 0.35rem; margin: 0; padding: 0.5rem 0 0.4rem; border: none; overflow-x: auto; scrollbar-width: none;
+  }
+  /* Where in the row of tabs you are. */
+  .panel.page .rail { position: relative; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--fg) 8%, transparent); }
+  .panel.page .rail i { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: color-mix(in srgb, var(--fg) 35%, transparent); }
+  .panel.page .tabs::-webkit-scrollbar { display: none; }
+  /* Scrolled to on a tab switch: clear of the tabs stuck above it. */
+  .panel.page .heading { scroll-margin-top: 4rem; }
+  .panel.page .tabs button {
+    flex: none; display: flex; flex-direction: row; justify-content: flex-start; align-items: center; gap: 0.5rem; white-space: nowrap;
+    padding: 0.5rem 0.9rem; border-radius: 999px;
+    font-size: 0.92rem; font-weight: 500; text-align: left; color: var(--muted);
+    transition: background 160ms ease, color 160ms ease;
+  }
+  .panel.page .tabs button:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 5%, transparent); }
+  .panel.page .tabs button.active { color: var(--fg); font-weight: 600; background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .panel.page .tabs button > span:last-child { overflow: visible; }
+  .panel.page .tabs .ic, .panel.page .tabs button:hover .ic, .panel.page .tabs button.active .ic { width: auto; height: auto; background: none; }
+  .panel.page .tabs button :global(svg) { flex-shrink: 0; opacity: 0.8; }
+  .panel.page .tabs button.active :global(svg) { color: var(--accent); opacity: 1; }
+
+  .panel.page .body, :global(html.mobile) .panel.page .body { gap: 0.9rem; overflow: visible; padding: 0; }
+  .heading { margin: 0.2rem 0 0.4rem; scroll-margin-top: 1rem; }
+  .heading h2 { margin: 0; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.01em; }
+  .heading p { margin: 0.3rem 0 0; color: var(--muted); font-size: 0.92rem; }
+  /* Every group of settings is a card. */
+  .panel.page .body :global(section) { padding: 1.15rem 1.2rem; border-radius: 16px; background: color-mix(in srgb, var(--fg) 4.5%, transparent); }
+  .panel.page .body :global(section h3) { margin: 0 0 0.85rem; font-size: 0.98rem; font-weight: 600; color: var(--fg); letter-spacing: 0; text-transform: none; }
+  .panel.page .css h3 { margin-bottom: 0.3rem; }
+  .panel.page .css textarea { min-height: 8rem; }
+  /* On a card the chips and choices need a touch more colour to stand out from it. */
+  .panel.page .font:not(.active), :global(html.mobile) .panel.page .font:not(.active),
+  .panel.page .align:not(.active), .panel.page .layout:not(.active), .panel.page .palette:not(.active) {
+    background: color-mix(in srgb, var(--fg) 7%, transparent);
+  }
+  .panel.page .fs { margin: 0 0 0.6rem; padding: 0.7rem 0.85rem; border: none; border-radius: 12px; font-size: 0.95rem; background: color-mix(in srgb, var(--fg) 7%, transparent); }
+  .panel.page .fs:last-child { margin-bottom: 0; }
+  /* Six palettes in one row when there is room for them. */
+  @media (min-width: 761px) { .panel.page .palettes { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+  /* Narrow windows and phones: the tabs become a row along the top that scrolls sideways. */
+  :global(html.mobile) .panel.page { grid-template-columns: minmax(0, 1fr); gap: 0.8rem; margin: 0 -1.25rem; }
+  :global(html.mobile) .panel.page .tabs { gap: 0.4rem; padding: 0.4rem 1rem; }
+  :global(html.mobile) .panel.page .rail { margin: 0 1rem; }
+  :global(html.mobile) .panel.page .tabs button { padding: 0.6rem 1rem; border-radius: 999px; white-space: nowrap; font-size: 0.98rem; }
+  :global(html.mobile) .panel.page .heading { padding: 0 1.25rem; }
+  :global(html.mobile) .panel.page .heading h2 { font-size: 1.4rem; }
+
+  /* Sliders: a thin rounded track with a round handle, the same over a book and on the page. */
+  .panel input[type='range'] { appearance: none; -webkit-appearance: none; height: 28px; margin: 0; background: transparent; cursor: pointer; }
+  .panel input[type='range']::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--fg) 14%, transparent); }
+  .panel input[type='range']::-webkit-slider-thumb {
+    appearance: none; -webkit-appearance: none; width: 19px; height: 19px; margin-top: -7px; border-radius: 50%;
+    background: var(--accent); box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+  }
+</style>

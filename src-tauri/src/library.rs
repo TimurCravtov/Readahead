@@ -59,7 +59,22 @@ CREATE TABLE IF NOT EXISTS bookmarks (
     created_at INTEGER NOT NULL,
     PRIMARY KEY (book_id, cfi)
 );
--- Deleted highlights and bookmarks, so a deletion can reach other devices when syncing.
+-- The characters of a book, as the reader describes them (characters.rs). `aliases`: one name a line; `quotes`: the
+-- passages added to them, as JSON (the app reads it).
+CREATE TABLE IF NOT EXISTS characters (
+    book_id    TEXT NOT NULL,
+    id         TEXT NOT NULL,
+    name       TEXT NOT NULL,
+    aliases    TEXT NOT NULL DEFAULT '',
+    about      TEXT NOT NULL DEFAULT '',
+    quotes     TEXT NOT NULL DEFAULT '',
+    cfi        TEXT,
+    progress   REAL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (book_id, id)
+);
+-- Deleted highlights, bookmarks and characters, so a deletion can reach other devices when syncing.
 CREATE TABLE IF NOT EXISTS tombstones (
     book_id    TEXT NOT NULL,
     kind       TEXT NOT NULL,
@@ -248,6 +263,7 @@ impl Library {
         add_column(&db, "books", "folder_id", "TEXT");
         add_column(&db, "books", "folder_at", "INTEGER NOT NULL DEFAULT 0");
         add_column(&db, "bookmarks", "updated_at", "INTEGER NOT NULL DEFAULT 0");
+        add_column(&db, "characters", "quotes", "TEXT NOT NULL DEFAULT ''");
         Ok(Self { db: Mutex::new(db), root })
     }
 
@@ -519,7 +535,7 @@ pub async fn share_copy(app: tauri::AppHandle, lib: State<'_, Library>, id: Stri
 }
 
 /// The bytes of a binary request. Android's webview cannot send them raw: there they arrive as a JSON list of numbers.
-fn body_bytes(body: &InvokeBody) -> Result<Cow<'_, [u8]>, String> {
+pub(crate) fn body_bytes(body: &InvokeBody) -> Result<Cow<'_, [u8]>, String> {
     match body {
         InvokeBody::Raw(bytes) => Ok(Cow::Borrowed(bytes)),
         InvokeBody::Json(list) => Vec::<u8>::deserialize(list).map(Cow::Owned).map_err(|_| "Expected image bytes".into()),
@@ -838,6 +854,7 @@ impl Library {
                 .flatten();
             db.execute("DELETE FROM highlights WHERE book_id = ?1", [id]).map_err(err)?;
             db.execute("DELETE FROM bookmarks WHERE book_id = ?1", [id]).map_err(err)?;
+            db.execute("DELETE FROM characters WHERE book_id = ?1", [id]).map_err(err)?;
             db.execute("DELETE FROM book_tags WHERE book_id = ?1", [id]).map_err(err)?;
             db.execute("DELETE FROM tombstones WHERE book_id = ?1", [id]).map_err(err)?;
             db.execute("DELETE FROM books WHERE id = ?1", [id]).map_err(err)?;

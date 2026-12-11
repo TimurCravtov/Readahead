@@ -1,0 +1,110 @@
+<script lang="ts">
+  import { onMount } from 'svelte'
+  import { flip } from 'svelte/animate'
+  import { cubicOut } from 'svelte/easing'
+  import BookCard from './BookCard.svelte'
+  import { settings } from '../settings/settings.svelte'
+  import Icon from '../ui/Icon.svelte'
+  import type { Book } from './library'
+  import type { Layout } from './libraryView'
+  import { pick } from './selection.svelte'
+
+  let {
+    books,
+    layout,
+    syncOn,
+    canAdd,
+    onOpen,
+    onView,
+    onRemove,
+    onSync,
+    onMove,
+    onTags,
+    onShare,
+    onAdd,
+  }: {
+    books: Book[]
+    layout: Layout
+    syncOn: boolean
+    /** Whether to end the shelf with an empty cover that adds a book (not while searching or filtering). */
+    canAdd: boolean
+    onOpen: (b: Book) => void
+    onView: (b: Book) => void
+    onRemove: (b: Book, everywhere?: boolean) => void
+    onSync: (b: Book, enabled: boolean) => void
+    onMove: (b: Book) => void
+    onTags: (b: Book) => void
+    onShare: (b: Book) => void
+    onAdd: (e: MouseEvent) => void
+  } = $props()
+
+  // Sorting, filtering, searching, adding or removing a book: the covers glide to their new places, a book that goes
+  // fades out and one that comes fades in. Not as the shelf first shows, nor when no book stays (another folder): that
+  // is a new shelf, not the same one moving.
+  let shown = false
+  let calm = true
+  let before = new Set<string>()
+  onMount(() => {
+    requestAnimationFrame(() => (shown = true))
+  })
+  $effect.pre(() => {
+    const now = new Set(books.map((b) => b.id))
+    let kept = 0
+    for (const id of before) if (now.has(id)) kept++
+    calm = !shown || !settings.animations || (before.size > 0 && kept === 0)
+    before = now
+  })
+  const time = (ms: number) => (calm ? 0 : ms)
+  const move = (node: Element, fromTo: { from: DOMRect; to: DOMRect }) =>
+    flip(node, fromTo, { duration: time(280), easing: cubicOut })
+  const appear = (_node: Element) => ({
+    duration: time(200),
+    easing: cubicOut,
+    css: (t: number) => `opacity: ${t}; scale: ${0.9 + 0.1 * t}`, // not transform: a book going is held in place by one
+  })
+</script>
+
+{#if books.length || canAdd}
+  <div class="books {layout}">
+    {#each books as book (book.id)}
+      <div class="slot" animate:move in:appear out:appear>
+        <BookCard
+          {book} {layout} {syncOn} {onOpen} {onView} {onRemove} {onSync} {onMove} {onTags} {onShare}
+          onPick={(b, range) => pick(b.id, books.map((x) => x.id), range)}
+        />
+      </div>
+    {/each}
+    {#if canAdd}
+      <button class="add-tile" onclick={onAdd} title="Add books" aria-label="Add books">
+        <span class="plate"><Icon name="plus" size={layout === 'grid' ? 30 : 20} /></span>
+        {#if layout === 'list'}<span class="label">Add books</span>{/if}
+      </button>
+    {/if}
+  </div>
+{:else}
+  <p class="none">No books match.</p>
+{/if}
+
+<style>
+  .books.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 1.5rem 1rem; }
+  .books.list { display: flex; flex-direction: column; gap: 0.15rem; max-width: 900px; }
+  .slot { min-width: 0; }
+
+  /* The add tile is a cover with just an outline and a +, in neutral colours. */
+  .add-tile { display: flex; min-width: 0; padding: 0; border: none; background: transparent; color: var(--muted); }
+  .add-tile .plate {
+    display: grid; place-items: center; aspect-ratio: 2 / 3; border-radius: 10px;
+    border: 2px solid color-mix(in srgb, var(--muted) 55%, transparent);
+    transition: border-color 140ms ease, color 140ms ease, transform 160ms ease;
+  }
+  .books.grid .add-tile { flex-direction: column; }
+  .books.grid .add-tile .plate { width: 100%; }
+  .books.list .add-tile { align-items: center; gap: 1rem; padding: 0.6rem; border-radius: 12px; }
+  .books.list .add-tile .plate { width: 52px; border-radius: 6px; }
+  .books.list .add-tile .label { font-size: 0.9rem; }
+  .add-tile:hover { color: var(--fg); border: none; }
+  .add-tile:hover .plate { border-color: var(--fg); transform: translateY(-3px); }
+  .books.list .add-tile:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); }
+
+  .none { color: var(--muted); text-align: center; margin-top: 3rem; }
+</style>
