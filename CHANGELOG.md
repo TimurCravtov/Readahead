@@ -9,6 +9,8 @@ each with a list.
 
 ## Unreleased
 
+## 0.17.0 — 2026-12-24
+
 ### New
 
 - How many words a minute reading aloud says, beside the time left to listen and where you set the speed.
