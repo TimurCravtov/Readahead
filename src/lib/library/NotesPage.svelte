@@ -127,7 +127,7 @@
   <li>
     <div class="entry">
     <button class="note" onclick={() => onOpen(b, n.cfi)}>
-      <span class="quote" class:underline={n.style === 'underline'} style="--c: {colorValue(n.color)}">{n.text}</span>
+      <span class="quote" class:underline={n.style === 'underline' || n.style === 'squiggly'} class:wavy={n.style === 'squiggly'} style="--c: {colorValue(n.color)}">{n.text}</span>
       {#if n.note}<span class="written"><NoteView text={n.note} /></span>{/if}
       <span class="meta">
         {#if showBook}<span class="where">{b.title}</span>{/if}
@@ -269,6 +269,7 @@
   .quote { line-height: 1.45; padding: 0.05rem 0.25rem; border-radius: 3px; width: fit-content; max-width: 100%; }
   .quote:not(.underline) { background: color-mix(in srgb, var(--c) 32%, transparent); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
   .quote.underline { text-decoration: underline; text-decoration-color: var(--c); text-decoration-thickness: 2px; text-underline-offset: 3px; padding-left: 0; }
+  .quote.wavy { text-decoration-style: wavy; text-decoration-thickness: 1.5px; }
   .meta { display: flex; flex-wrap: wrap; gap: 0.2rem 0.8rem; font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
   .where { font-weight: 600; }
   .empty { margin: 3rem 1rem; text-align: center; color: var(--muted); line-height: 1.5; }

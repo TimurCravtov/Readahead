@@ -1024,6 +1024,7 @@ const fr: Messages = {
   "hl.style": "Style",
   "hl.highlight": "Surligner",
   "hl.underline": "Souligner",
+  "hl.squiggly": "Soulignement ondulé",
   "hl.colour": "Couleur",
   "hl.colourN": "Couleur {n}",
   "hl.characters": "Personnages",

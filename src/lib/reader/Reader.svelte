@@ -19,7 +19,7 @@
   import { createBookmarkController } from './bookmarkController.svelte'
   import { joinCopies, type Notes } from './copies'
   import { createCharacterController } from '../characters/characterController.svelte'
-  import { createHighlightController, hasTextLayer, withMarks } from './highlightController.svelte'
+  import { createHighlightController, hasTextLayer, wave, withMarks } from './highlightController.svelte'
   import { createZoomController } from './zoomController.svelte'
   import { createSelectionController } from './selectionController.svelte'
   import { createFootnoteLayout } from './footnoteLayout.svelte'
@@ -1026,7 +1026,7 @@
       const color = colorValue(annotation.color)
       const underline = annotation.style === 'underline'
       // Without a style it is not highlighted: a plugin has something there.
-      const shape = !annotation.style ? null : underline ? Overlayer.underline : Overlayer.highlight
+      const shape = !annotation.style ? null : underline ? Overlayer.underline : annotation.style === 'squiggly' ? wave : Overlayer.highlight
       paint(withMarks(shape, annotation), underline ? { color, width: 2 } : { color })
     })
     v.addEventListener('show-annotation', (e) => {

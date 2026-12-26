@@ -1029,6 +1029,7 @@ const en = {
   "hl.style": "Style",
   "hl.highlight": "Highlight",
   "hl.underline": "Underline",
+  "hl.squiggly": "Wavy underline",
   "hl.colour": "Colour",
   "hl.colourN": "Colour {n}",
   "hl.characters": "Characters",

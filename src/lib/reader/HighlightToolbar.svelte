@@ -124,6 +124,15 @@
     >
       <Icon name="underline" size={17} />
     </button>
+    <button
+      class:active={style === 'squiggly'}
+      aria-pressed={style === 'squiggly'}
+      title={t('hl.squiggly')}
+      aria-label={t('hl.squiggly')}
+      onclick={() => onStyle('squiggly')}
+    >
+      <Icon name="squiggly" size={17} />
+    </button>
   </div>
 
   <span class="divider"></span>

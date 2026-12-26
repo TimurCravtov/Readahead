@@ -410,7 +410,7 @@ const calls: Record<string, Call> = {
       const color = h.color ?? HIGHLIGHT_COLORS[0].id
       const style = h.style ?? 'highlight'
       if (!HIGHLIGHT_COLORS.some((c) => c.id === color)) throw new Error(`color must be one of ${HIGHLIGHT_COLORS.map((c) => c.id).join(', ')}`)
-      if (style !== 'highlight' && style !== 'underline') throw new Error('style must be highlight or underline')
+      if (style !== 'highlight' && style !== 'underline' && style !== 'squiggly') throw new Error('style must be highlight, underline or squiggly')
       const { id: bookId } = await bookOf(id)
       await saveHighlight(bookId, {
         cfi: place(h.cfi),

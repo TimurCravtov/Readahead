@@ -352,7 +352,7 @@
         <li class="place-row">
           <div class="entry">
           <button onclick={() => onRead(book, h.cfi)}>
-            <span class="quote" class:underline={h.style === 'underline'} style="--c: {colorValue(h.color)}">{h.text}</span>
+            <span class="quote" class:underline={h.style === 'underline' || h.style === 'squiggly'} class:wavy={h.style === 'squiggly'} style="--c: {colorValue(h.color)}">{h.text}</span>
             {#if h.note}<span class="written"><NoteView text={h.note} /></span>{/if}
             <span class="when">{[percent(h.progress), day(h.createdAt)].filter(Boolean).join(' · ')}</span>
           </button>
@@ -489,6 +489,7 @@
   .quote { background: color-mix(in srgb, var(--c) 35%, transparent); border-radius: 3px; line-height: 1.55; }
   .written { display: block; overflow-wrap: anywhere; margin-top: 0.35rem; padding-left: 0.6rem; border-left: 2px solid var(--accent); }
   .quote.underline { background: none; text-decoration: underline 2px var(--c); text-underline-offset: 3px; }
+  .quote.wavy { text-decoration-style: wavy; text-decoration-thickness: 1.5px; }
 
   /* Narrow: a smaller cover beside the title, and Read across the whole width under them. */
   @media (max-width: 560px) {

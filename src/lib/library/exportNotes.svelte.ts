@@ -194,7 +194,7 @@ function bookHtml(n: BookNotes, parts: ExportParts, one: boolean): string {
       for (const x of g.highlights) {
         const where = [percent(x.progress), dayLong(x.createdAt)].filter(Boolean).join('  ·  ')
         out.push(
-          `<figure class="hl${x.style === 'underline' ? ' underline' : ''}" style="--c:${shade(x)}">` +
+          `<figure class="hl${x.style === 'underline' ? ' underline' : x.style === 'squiggly' ? ' underline wavy' : ''}" style="--c:${shade(x)}">` +
             `<blockquote>${lines(x.text)}</blockquote>` +
             // Its Markdown and math are rendered once in the page (layOut).
             (x.note?.trim() ? `<div class="note"><span>${esc(t('notes.note'))}</span><div class="md" data-note>${esc(x.note.trim())}</div></div>` : '') +
@@ -309,6 +309,7 @@ const PRINT_CSS = `
   background: color-mix(in srgb, var(--c) 16%, #fff); border-left: 2.5pt solid var(--c); }
 #export-print .hl.underline { background: #faf9f6; }
 #export-print .hl.underline blockquote { text-decoration: underline 1.3pt var(--c); text-underline-offset: 3pt; text-decoration-skip-ink: none; }
+#export-print .hl.wavy blockquote { text-decoration-style: wavy; text-decoration-thickness: 1pt; }
 #export-print .hl blockquote { font-size: 11pt; line-height: 1.6; }
 #export-print .note { margin-top: 7pt; padding-top: 6pt; border-top: 0.6pt solid color-mix(in srgb, var(--c) 45%, #fff);
   font: 9.5pt/1.5 var(--sans); color: #33302b; }

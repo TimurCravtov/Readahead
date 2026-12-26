@@ -221,7 +221,8 @@
               <button class="item" onclick={() => onJump(h.cfi)}>
                 <span
                   class="text quote"
-                  class:underline={h.style === 'underline'}
+                  class:underline={h.style === 'underline' || h.style === 'squiggly'}
+                  class:wavy={h.style === 'squiggly'}
                   style="--c: {colorValue(h.color)}"
                 >{h.text}</span>
                 {#if h.note}<span class="written"><NoteView text={h.note} /></span>{/if}
@@ -286,6 +287,7 @@
   .quote { color: var(--fg); padding: 0.05rem 0.25rem; border-radius: 3px; width: fit-content; max-width: 100%; }
   .quote:not(.underline) { background: color-mix(in srgb, var(--c) 32%, transparent); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
   .quote.underline { text-decoration: underline; text-decoration-color: var(--c); text-decoration-thickness: 2px; text-underline-offset: 3px; padding-left: 0; }
+  .quote.wavy { text-decoration-style: wavy; text-decoration-thickness: 1.5px; }
 
   .row-actions { position: absolute; top: 0.4rem; right: 0.35rem; display: flex; gap: 1px; opacity: 0; transition: opacity 100ms ease; }
   li:hover .row-actions, .row-actions:focus-within { opacity: 1; }

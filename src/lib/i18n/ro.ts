@@ -1024,6 +1024,7 @@ const ro: Messages = {
   "hl.style": "Stil",
   "hl.highlight": "Evidențiază",
   "hl.underline": "Subliniază",
+  "hl.squiggly": "Subliniere ondulată",
   "hl.colour": "Culoare",
   "hl.colourN": "Culoarea {n}",
   "hl.characters": "Personaje",

@@ -19,7 +19,7 @@ export type FontName =
   | 'literata' | 'source-serif' | 'lora' | 'atkinson' | 'opendyslexic'
 export type LayoutName = 'scroll' | 'single' | 'double'
 export type AlignName = 'book' | 'left' | 'justify'
-export type HighlightStyleName = 'highlight' | 'underline'
+export type HighlightStyleName = 'highlight' | 'underline' | 'squiggly'
 
 export interface ReaderSettings {
   theme: ThemeName
@@ -435,7 +435,7 @@ function load(): ReaderSettings {
     if (ALIGNS.some((a) => a.id === saved.align)) s.align = saved.align!
     const shades = saved.highlightColors
     if (Array.isArray(shades) && shades.length === 5 && shades.every((c) => /^#[0-9a-f]{6}$/i.test(c))) s.highlightColors = shades
-    if (saved.highlightStyle === 'highlight' || saved.highlightStyle === 'underline') s.highlightStyle = saved.highlightStyle
+    if (saved.highlightStyle === 'highlight' || saved.highlightStyle === 'underline' || saved.highlightStyle === 'squiggly') s.highlightStyle = saved.highlightStyle
     if (typeof saved.fullscreenInfo === 'boolean') s.fullscreenInfo = saved.fullscreenInfo
     for (const place of ['footerLeft', 'footerMiddle', 'footerRight'] as const) if (FOOTER_ITEMS.includes(saved[place]!)) s[place] = saved[place]!
     if (FOOTER_LINES.includes(saved.footerLine!)) s.footerLine = saved.footerLine!

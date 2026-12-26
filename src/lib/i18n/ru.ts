@@ -1024,6 +1024,7 @@ const ru: Messages = {
   "hl.style": "Стиль",
   "hl.highlight": "Выделить",
   "hl.underline": "Подчеркнуть",
+  "hl.squiggly": "Волнистое подчёркивание",
   "hl.colour": "Цвет",
   "hl.colourN": "Цвет {n}",
   "hl.characters": "Персонажи",
