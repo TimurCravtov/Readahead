@@ -41,6 +41,8 @@
   import SyncSection from '../sync/SyncSection.svelte'
   import UpdateSection from '../updates/UpdateSection.svelte'
   import ReminderSection from './ReminderSection.svelte'
+  import AppIconSection from '../appIcon/AppIconSection.svelte'
+  import { appIconsHere } from '../appIcon/appIcon.svelte'
   import FooterSection from './FooterSection.svelte'
   import TapZonesSection from './TapZonesSection.svelte'
   import { AUTO_PACE } from '../reader/autoPace'
@@ -79,7 +81,7 @@
   // for more, each with a heading, and for what is about the library rather than one book (sync, the reminder).
   type Section =
     | 'pdf' | 'theme' | 'highlights' | 'css' | 'font' | 'spacing' | 'layout' | 'buttons' | 'margins'
-    | 'library' | 'reminder' | 'lookup' | 'sync' | 'brightness' | 'awake' | 'fullscreen' | 'motion' | 'update' | 'about'
+    | 'library' | 'reminder' | 'lookup' | 'sync' | 'brightness' | 'awake' | 'fullscreen' | 'motion' | 'icon' | 'update' | 'about'
     | 'language' | 'voices' | 'footer' | 'plugins' | 'tabs' | 'taps' | 'auto'
   interface TabInfo { id: Tab; label: string; icon: IconName; about?: string; sections: Section[] }
   /** Colours offered for the sentence being read aloud; the picker next to them takes any. */
@@ -93,7 +95,7 @@
     { id: 'screen', label: t('set.tabScreen'), icon: 'screen', sections: ['tabs', 'brightness', 'awake', 'fullscreen', 'motion'] },
   ]
   const PAGE_TABS: TabInfo[] = [
-    { id: 'theme', label: t('set.tabAppearance'), icon: 'palette', about: t('set.aboutAppearance'), sections: ['language', 'theme', 'highlights'] },
+    { id: 'theme', label: t('set.tabAppearance'), icon: 'palette', about: t('set.aboutAppearance'), sections: ['language', 'theme', 'highlights', 'icon'] },
     { id: 'text', label: t('set.tabText'), icon: 'font', about: t('set.aboutText'), sections: ['font', 'spacing'] },
     { id: 'pages', label: t('set.tabPages'), icon: 'layoutDouble', about: t('set.aboutPages'), sections: ['layout', 'margins', 'footer', 'auto', 'taps', 'buttons', 'pdf'] },
     { id: 'lookup', label: t('set.tabSelection'), icon: 'search', about: t('set.aboutSelection'), sections: ['lookup'] },
@@ -529,6 +531,7 @@
     {#if !page && show('css')}{@render customCss()}{/if}
   </section>
   {/if}
+  {#if show('icon') && appIconsHere}<AppIconSection />{/if}
   {#if show('highlights')}
     <section>
       <h3>{t('set.highlightColours')}</h3>

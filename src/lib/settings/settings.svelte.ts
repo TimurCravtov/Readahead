@@ -1,4 +1,5 @@
 import { t } from '../i18n'
+import { APP_ICONS, type AppIconName } from '../appIcon/art'
 /** Reader preferences, saved in localStorage and shared by the whole app. */
 
 import { isMobile } from '../platform/platform'
@@ -31,6 +32,8 @@ export interface ReaderSettings {
   bookCss: string
   /** The reader's own CSS, for the app itself. */
   appCss: string
+  /** The icon of the window or of the app on the home screen (appIcon/appIcon.svelte.ts). */
+  appIcon: AppIconName
   font: FontName
   /** Base text size in px. */
   fontSize: number
@@ -341,7 +344,7 @@ export const LAYOUTS: { id: LayoutName; label: string }[] = [
 const KEY = 'readahead.settings'
 const MAX_CSS = 50_000
 
-const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].colors], theme: 'system', lightTheme: 'light', darkTheme: 'dark', customTheme: null, bookCss: '', appCss: '', font: 'book', fontSize: DEFAULT_FONT_SIZE, layout: isMobile ? 'single' : 'double',
+const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].colors], theme: 'system', lightTheme: 'light', darkTheme: 'dark', customTheme: null, bookCss: '', appCss: '', appIcon: 'default', font: 'book', fontSize: DEFAULT_FONT_SIZE, layout: isMobile ? 'single' : 'double',
   margins: isMobile ? MARGIN_MIN : MARGIN_DEFAULT,
   marginsChosen: false,
   lineHeight: null,
@@ -422,6 +425,7 @@ function load(): ReaderSettings {
     rememberTheme(s)
     if (typeof saved.bookCss === 'string') s.bookCss = saved.bookCss.slice(0, MAX_CSS)
     if (typeof saved.appCss === 'string') s.appCss = saved.appCss.slice(0, MAX_CSS)
+    if (APP_ICONS.includes(saved.appIcon!)) s.appIcon = saved.appIcon!
     if (FONTS.some((f) => f.id === saved.font)) s.font = saved.font!
     if (LAYOUTS.some((l) => l.id === saved.layout)) s.layout = saved.layout!
     if (typeof saved.fontSize === 'number') s.fontSize = clampSize(saved.fontSize)

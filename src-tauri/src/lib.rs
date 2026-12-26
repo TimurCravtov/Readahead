@@ -1,3 +1,5 @@
+#[cfg(desktop)]
+mod app_icon;
 mod awake;
 #[cfg(desktop)]
 mod book_window;
@@ -115,6 +117,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            #[cfg(desktop)]
+            app_icon::set_app_icon,
             awake::keep_screen_on,
             export::export_text,
             export::export_sound,

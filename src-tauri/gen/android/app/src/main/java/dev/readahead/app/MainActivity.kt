@@ -34,6 +34,7 @@ import org.json.JSONObject
 class MainActivity : TauriActivity() {
   private var page: WebView? = null
   private val speech by lazy { Speech(this) }
+  private val icon by lazy { AppIcon(applicationContext) }
 
   /** The reader wants the volume buttons for turning pages (set by the page, see `Keys`). */
   @Volatile var volumeTurnsPages = false
@@ -58,6 +59,7 @@ class MainActivity : TauriActivity() {
     page = webView
     PlayerService.app = this
     webView.addJavascriptInterface(Browser(this), "ReadaheadBrowser")
+    webView.addJavascriptInterface(icon, "ReadaheadIcon")
     webView.addJavascriptInterface(Files(this), "ReadaheadFiles")
     webView.addJavascriptInterface(Share(this), "ReadaheadShare")
     webView.addJavascriptInterface(Reminders(this), "ReadaheadReminder")
@@ -74,6 +76,11 @@ class MainActivity : TauriActivity() {
   /** Run a line of script in the page (from any thread). */
   fun tell(script: String) {
     runOnUiThread { page?.evaluateJavascript(script, null) }
+  }
+
+  override fun onStop() {
+    super.onStop()
+    icon.apply()
   }
 
   override fun onDestroy() {
