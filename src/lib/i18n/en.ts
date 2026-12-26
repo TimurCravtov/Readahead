@@ -1212,7 +1212,7 @@ const en = {
   "voices.androidNote": "Pick Google, Samsung, MultiTTS, RHVoice or another speech engine installed on this phone for offline reading.",
   "voices.androidSettings": "Open Android speech settings",
   // About: the license
-  "about.license": "Free software under the GNU GPL, version 3 or later. It comes with no warranty.",
+  "about.license": "Open source, under the GNU GPL, version 3 or later. It comes with no warranty.",
   "about.licenseLink": "License",
   // The web version: where the library is kept
   "web.notSaved": "Your library is not being saved: this browser does not let Readahead keep files. What you add now is gone when you close the page.",

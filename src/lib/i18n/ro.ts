@@ -1207,7 +1207,7 @@ const ro: Messages = {
   "voices.androidNote": "Alege Google, Samsung, MultiTTS, RHVoice sau alt motor vocal instalat pe telefon pentru citire fără internet.",
   "voices.androidSettings": "Deschide setările vocale Android",
   // About: the license
-  "about.license": "Software liber, sub licența GNU GPL, versiunea 3 sau mai nouă. Vine fără nicio garanție.",
+  "about.license": "Open source, sub licența GNU GPL, versiunea 3 sau mai nouă. Vine fără nicio garanție.",
   "about.licenseLink": "Licența",
   // Versiunea web: unde se păstrează biblioteca
   "web.notSaved": "Biblioteca nu se salvează: acest browser nu lasă Readahead să păstreze fișiere. Ce adaugi acum dispare când închizi pagina.",

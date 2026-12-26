@@ -1207,7 +1207,7 @@ const fr: Messages = {
   "voices.androidNote": "Choisissez Google, Samsung, MultiTTS, RHVoice ou un autre moteur vocal installé sur ce téléphone pour la lecture hors ligne.",
   "voices.androidSettings": "Ouvrir les réglages vocaux Android",
   // About: the license
-  "about.license": "Logiciel libre sous licence GNU GPL, version 3 ou ultérieure. Fourni sans aucune garantie.",
+  "about.license": "Open source, sous licence GNU GPL, version 3 ou ultérieure. Fourni sans aucune garantie.",
   "about.licenseLink": "Licence",
   // Version web : où la bibliothèque est conservée
   "web.notSaved": "Votre bibliothèque n’est pas enregistrée : ce navigateur ne permet pas à Readahead de conserver des fichiers. Ce que vous ajoutez maintenant disparaît à la fermeture de la page.",
