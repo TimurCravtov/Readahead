@@ -69,7 +69,7 @@
 
   let body: HTMLDivElement | null = null
   const keepInView = (e: FocusEvent) => {
-    if (!(e.target as Element).matches('input, textarea')) return
+    if (!(e.target as Element).matches('input, textarea, [contenteditable="true"]')) return
     setTimeout(() => {
       if (!body) return // closed meanwhile
       const field = (e.target as HTMLElement).getBoundingClientRect()

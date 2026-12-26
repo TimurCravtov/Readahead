@@ -1008,7 +1008,7 @@ const fr: Messages = {
   "find.nothing": "Aucun résultat.",
   "note.edit": "Modifier la note",
   "note.add": "Ajouter une note",
-  "note.placeholder": "Vos réflexions…",
+  "note.placeholder": "Vos réflexions… Markdown et $formules$ acceptés",
   "note.label": "Note",
   "mark.bookmarked": "Cette page a un signet",
   "mark.corner": "Coin du signet",

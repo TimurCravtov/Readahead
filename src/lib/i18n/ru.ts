@@ -1008,7 +1008,7 @@ const ru: Messages = {
   "find.nothing": "Ничего не найдено.",
   "note.edit": "Изменить заметку",
   "note.add": "Добавить заметку",
-  "note.placeholder": "Ваши мысли…",
+  "note.placeholder": "Ваши мысли… Markdown и $формулы$ тоже",
   "note.label": "Заметка",
   "mark.bookmarked": "На этой странице есть закладка",
   "mark.corner": "Уголок закладки",

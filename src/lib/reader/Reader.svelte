@@ -793,7 +793,7 @@
   // smaller screen, and once more afterwards, loses the reader's place.
   let held = $state<{ height: number; window: number; width: number } | null>(null)
   const typingIn = (el: EventTarget | Element | null) =>
-    !!(el as Element | null)?.matches?.('textarea, input:not([type="range"], [type="checkbox"], [type="color"])')
+    !!(el as Element | null)?.matches?.('textarea, [contenteditable="true"], input:not([type="range"], [type="checkbox"], [type="color"])')
 
   function holdPage(e: FocusEvent) {
     if (isMobile && !held && typingIn(e.target)) held = { height: bookArea.offsetHeight, window: innerHeight, width: innerWidth }
@@ -1230,7 +1230,7 @@
     }
     // Ctrl+D: bookmark this page (or remove its bookmark).
     if ((e.ctrlKey || e.metaKey) && !e.altKey && isLetter(e, 'd')) {
-      if ((e.target as Element | null)?.closest?.('input, textarea')) return
+      if ((e.target as Element | null)?.closest?.('input, textarea, [contenteditable="true"]')) return
       e.preventDefault()
       bookmarkCtrl.toggle()
       return
@@ -1253,7 +1253,7 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return
     // Let the settings panel's own controls (text size slider, buttons) keep their keys.
     const target = e.target as Element | null
-    if (target?.closest?.('input, select, textarea')) return
+    if (target?.closest?.('input, select, textarea, [contenteditable="true"]')) return
     if (e.key === ' ' && target?.closest?.('button')) return
     if (e.key === 'Escape') {
       if (bookMenu.id) closeBookMenu()

@@ -1008,7 +1008,7 @@ const ro: Messages = {
   "find.nothing": "Nu s-a găsit nimic.",
   "note.edit": "Editează notița",
   "note.add": "Adaugă o notiță",
-  "note.placeholder": "Gândurile tale…",
+  "note.placeholder": "Gândurile tale… merg și Markdown, și $formule$",
   "note.label": "Notiță",
   "mark.bookmarked": "Pagina are semn de carte",
   "mark.corner": "Colțul semnului de carte",

@@ -1013,7 +1013,7 @@ const en = {
   "find.nothing": "Nothing found.",
   "note.edit": "Edit note",
   "note.add": "Add a note",
-  "note.placeholder": "Your thoughts…",
+  "note.placeholder": "Your thoughts… Markdown and $math$ work here",
   "note.label": "Note",
   "mark.bookmarked": "This page is bookmarked",
   "mark.corner": "Bookmark corner",

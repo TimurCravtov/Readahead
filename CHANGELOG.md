@@ -11,6 +11,8 @@ each with a list.
 
 ### New
 
+- Notes take Markdown and LaTeX math (`$x^2$`, or `$$…$$` on its own lines), shown formatted as you type and in the
+  PDF export.
 - A search in Settings → Plugins, for the plugins you have and the ones in the store.
 - Press a book's sync icon to see what it means, and to sync the book or stop. Settings → Sync explains the icons, and
   can leave new books on the device until you sync them.
