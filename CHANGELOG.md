@@ -16,6 +16,10 @@ each with a list.
   can leave new books on the device until you sync them.
 - Pick the app's icon in Settings → Appearance: black and white, minimal, red and more, or on a computer your own picture.
 
+### Fixed
+
+- The web version asks before closing or reloading a tab with unsaved changes in the book editor.
+
 ## 0.18.0 — 2026-12-25
 
 ### New
