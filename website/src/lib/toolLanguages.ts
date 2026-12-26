@@ -110,12 +110,12 @@ export function buildTranslateSeo(lang: Lang, target?: TranslateLanguage): ToolS
   if (lang === 'ru') {
     return {
       title: target
-        ? `Перевести EPUB на ${to} бесплатно и офлайн · Readahead`
-        : 'Бесплатный офлайн-переводчик EPUB и книг (22 языка, билингва) · Readahead',
+        ? `Перевести EPUB на ${to} офлайн, с открытым кодом · Readahead`
+        : 'Офлайн-переводчик EPUB и книг с открытым кодом (22 языка, билингва) · Readahead',
       description: target
         ? `Переводите книги EPUB, FB2, TXT и Markdown на ${to} (${native}) прямо в браузере без загрузки на сервер. Офлайн-нейросети Mozilla, сохранение верстки и двуязычный режим.`
         : 'Переводите книги EPUB, FB2, TXT и Markdown на 22 языка прямо в браузере без загрузки на сервер. Офлайн-нейросети Mozilla Firefox Translations, двуязычный режим и чтение в Readahead.',
-      h1: target ? `Перевод EPUB на ${to} прямо в браузере` : 'Бесплатный офлайн-переводчик книг EPUB',
+      h1: target ? `Перевод EPUB на ${to} прямо в браузере` : 'Офлайн-переводчик книг EPUB с открытым кодом',
       lead: target
         ? `Переведите любую книгу EPUB, FB2, TXT или Markdown на ${to} (${native}) целиком в своём браузере. Нейросетевая модель Mozilla (~${mb} МБ) скачивается один раз и работает полностью локально — текст книги никуда не отправляется.`
         : 'Переводите книги EPUB, FB2, TXT и Markdown целиком на 22 языка прямо в браузере с помощью офлайн-моделей Mozilla Firefox Translations. Обложка, оглавление, иллюстрации и сноски сохраняются.',
@@ -139,7 +139,7 @@ export function buildTranslateSeo(lang: Lang, target?: TranslateLanguage): ToolS
       allLanguagesLabel: 'Все 22 языка',
       faqTitle: 'Частые вопросы',
       faqs: [
-        { q: target ? `Бесплатен ли перевод EPUB на ${to}?` : 'Бесплатен ли переводчик книг EPUB?', a: 'Да, полностью бесплатно, без регистрации, лимита страниц и платных API-ключей. Работает на открытых моделях Mozilla Firefox Translations (MPL-2.0).' },
+        { q: target ? `Открыт ли код переводчика EPUB на ${to}?` : 'Открыт ли код переводчика книг EPUB?', a: 'Да, код открыт, без регистрации, лимита страниц и платных API-ключей. Работает на открытых моделях Mozilla Firefox Translations (MPL-2.0).' },
         { q: 'Отправляется ли моя книга на сервер?', a: 'Нет. Из сети загружается только языковая модель Mozilla с проверкой SHA-256 и кэшируется в IndexedDB вашего браузера. Текст книги никогда не покидает устройство.' },
         { q: 'Какие форматы поддерживаются кроме EPUB?', a: 'Можно переводить EPUB, FB2, FBZ, TXT и Markdown — результат всегда сохраняется как чистый EPUB 3. Если у вас PDF, сначала конвертируйте его в EPUB.' },
         { q: 'Можно ли сделать двуязычную книгу?', a: 'Да. Перед запуском включите переключатель «Двуязычное издание», и каждый оригинальный абзац останется над переводом.' },
@@ -149,7 +149,7 @@ export function buildTranslateSeo(lang: Lang, target?: TranslateLanguage): ToolS
       crossToolText: 'Превратите обычный или отсканированный PDF в EPUB с OCR на 11 языках, а затем в один клик отправьте его в переводчик.',
       crossToolCta: 'Открыть PDF → EPUB',
       ctaTitle: 'Читайте и переводите книги прямо в Readahead',
-      ctaBody: 'Readahead — бесплатная читалка для Windows, Mac, Linux, Android, iOS и веба со встроенным каталогом плагинов.',
+      ctaBody: 'Readahead — читалка с открытым кодом для Windows, Mac, Linux, Android, iOS и веба со встроенным каталогом плагинов.',
       ctaWeb: 'Открыть Readahead Web',
       ctaDownload: 'Скачать Readahead',
       breadcrumbHome: 'Главная',
@@ -162,12 +162,12 @@ export function buildTranslateSeo(lang: Lang, target?: TranslateLanguage): ToolS
   if (lang === 'ro') {
     return {
       title: target
-        ? `Traduce EPUB în ${to} gratuit și offline · Readahead`
+        ? `Traduce EPUB în ${to} offline, open source · Readahead`
         : 'Traducător EPUB și cărți gratuit offline (22 de limbi, bilingv) · Readahead',
       description: target
         ? `Traduce cărți EPUB, FB2, TXT și Markdown în ${to} (${native}) direct în browser, fără încărcare pe server. Modele neuronale offline Mozilla, aspect păstrat și mod bilingv.`
         : 'Traduce cărți EPUB, FB2, TXT și Markdown în 22 de limbi offline direct în browser cu Mozilla Firefox Translations, mod bilingv și citire în Readahead.',
-      h1: target ? `Traduce EPUB în ${to} gratuit, direct în browser` : 'Traducător EPUB și cărți offline în browser',
+      h1: target ? `Traduce EPUB în ${to} open source, direct în browser` : 'Traducător EPUB și cărți offline în browser',
       lead: target
         ? `Traduce orice carte EPUB, FB2, TXT sau Markdown în ${to} (${native}) 100% local. Modelul neuronal Mozilla (~${mb} MB) se descarcă o singură dată și traduce fără ca fișierul tău să părăsească dispozitivul.`
         : 'Traduce cărți întregi EPUB, FB2, TXT și Markdown în 22 de limbi direct în browser cu modelele neuronale offline Mozilla Firefox Translations, păstrând coperta, imaginile și cuprinsul.',
@@ -191,7 +191,7 @@ export function buildTranslateSeo(lang: Lang, target?: TranslateLanguage): ToolS
       allLanguagesLabel: 'Toate cele 22 de limbi',
       faqTitle: 'Întrebări frecvente',
       faqs: [
-        { q: target ? `Este gratuit să traduc un EPUB în ${to}?` : 'Este gratuit acest traducător de EPUB?', a: 'Da, gratuit și open-source, fără cont, fără limită de pagini și fără chei API. Folosește modelele Mozilla Firefox Translations (MPL-2.0).' },
+        { q: target ? `Este open source traducătorul de EPUB în ${to}?` : 'Este open source acest traducător de EPUB?', a: 'Da, open source, fără cont, fără limită de pagini și fără chei API. Folosește modelele Mozilla Firefox Translations (MPL-2.0).' },
         { q: 'Este încărcată cartea mea pe un server?', a: 'Nu. Se descarcă doar modelul de limbă de la Mozilla (verificat SHA-256) în cache-ul browserului; cartea nu părăsește dispozitivul.' },
         { q: 'Ce alte formate sunt suportate?', a: 'EPUB, FB2, FBZ, TXT și Markdown — toate sunt salvate ca EPUB 3 curat. Pentru PDF-uri, convertește-le mai întâi în EPUB.' },
         { q: 'Pot crea o carte bilingvă?', a: 'Da. Activează comutatorul „Ediție bilingvă” înainte de a porni traducerea pentru a păstra textul original lângă traducere.' },
@@ -201,7 +201,7 @@ export function buildTranslateSeo(lang: Lang, target?: TranslateLanguage): ToolS
       crossToolText: 'Transformă PDF-uri și cărți scanate în EPUB cu OCR în 11 limbi, apoi trimite EPUB-ul direct la traducător cu un clic.',
       crossToolCta: 'Deschide PDF → EPUB',
       ctaTitle: 'Citește și traduce cărți direct în Readahead',
-      ctaBody: 'Readahead este un cititor gratuit pentru Windows, Mac, Linux, Android, iOS și Web, cu toate pluginurile instalabile rapid.',
+      ctaBody: 'Readahead este un cititor open source pentru Windows, Mac, Linux, Android, iOS și Web, cu toate pluginurile instalabile rapid.',
       ctaWeb: 'Deschide Readahead Web',
       ctaDownload: 'Descarcă Readahead',
       breadcrumbHome: 'Acasă',
@@ -214,12 +214,12 @@ export function buildTranslateSeo(lang: Lang, target?: TranslateLanguage): ToolS
   if (lang === 'fr') {
     return {
       title: target
-        ? `Traduire un EPUB en ${to} gratuitement et hors ligne · Readahead`
+        ? `Traduire un EPUB en ${to} hors ligne, en open source · Readahead`
         : 'Traducteur EPUB et livres gratuit hors ligne (22 langues, bilingue) · Readahead',
       description: target
         ? `Traduisez des livres EPUB, FB2, TXT et Markdown en ${to} (${native}) directement dans votre navigateur, sans envoi sur serveur. Modèles neuronaux Mozilla hors ligne et mode bilingue.`
         : 'Traduisez des livres EPUB, FB2, TXT et Markdown en 22 langues hors ligne dans votre navigateur avec Mozilla Firefox Translations, mode bilingue et lecture dans Readahead.',
-      h1: target ? `Traduire un EPUB en ${to} gratuitement dans votre navigateur` : 'Traducteur EPUB et livres hors ligne dans le navigateur',
+      h1: target ? `Traduire un EPUB en ${to} dans votre navigateur, en open source` : 'Traducteur EPUB et livres hors ligne dans le navigateur',
       lead: target
         ? `Traduisez n’importe quel livre EPUB, FB2, TXT ou Markdown en ${to} (${native}) entièrement en local. Le modèle neuronal Mozilla (~${mb} Mo) est mis en cache une seule fois — votre livre ne quitte jamais votre appareil.`
         : 'Traduisez des livres entiers EPUB, FB2, TXT et Markdown en 22 langues directement dans votre navigateur grâce aux modèles neuronaux hors ligne Mozilla Firefox Translations.',
@@ -243,7 +243,7 @@ export function buildTranslateSeo(lang: Lang, target?: TranslateLanguage): ToolS
       allLanguagesLabel: 'Toutes les 22 langues',
       faqTitle: 'Questions fréquentes',
       faqs: [
-        { q: target ? `La traduction d’EPUB en ${to} est-elle gratuite ?` : 'Ce traducteur EPUB est-il gratuit ?', a: 'Oui, entièrement gratuit et open source, sans compte ni limite de caractères. Il utilise les modèles Mozilla Firefox Translations (MPL-2.0).' },
+        { q: target ? `Le traducteur d’EPUB en ${to} est-il open source ?` : 'Ce traducteur EPUB est-il open source ?', a: 'Oui, entièrement open source, sans compte ni limite de caractères. Il utilise les modèles Mozilla Firefox Translations (MPL-2.0).' },
         { q: 'Mon livre est-il envoyé sur un serveur ?', a: 'Non. Seul le modèle linguistique Mozilla est téléchargé (vérifié par SHA-256) dans votre navigateur ; votre livre reste sur votre appareil.' },
         { q: 'Quels formats de livres fonctionnent ?', a: 'EPUB, FB2, FBZ, TXT et Markdown — tous exportés en EPUB 3 propre. Pour un PDF, convertissez-le d’abord en EPUB.' },
         { q: 'Puis-je créer une édition bilingue ?', a: 'Oui. Activez l’option « Édition bilingue » avant de lancer la traduction pour garder l’original au-dessus de chaque paragraphe traduit.' },
@@ -253,7 +253,7 @@ export function buildTranslateSeo(lang: Lang, target?: TranslateLanguage): ToolS
       crossToolText: 'Transformez vos PDF et livres scannés en EPUB avec OCR en 11 langues, puis envoyez l’EPUB au traducteur en un clic.',
       crossToolCta: 'Ouvrir PDF → EPUB',
       ctaTitle: 'Lisez et traduisez vos livres directement dans Readahead',
-      ctaBody: 'Readahead est une liseuse gratuite pour Windows, Mac, Linux, Android, iOS et Web avec extensions installables en un clic.',
+      ctaBody: 'Readahead est une liseuse open source pour Windows, Mac, Linux, Android, iOS et Web avec extensions installables en un clic.',
       ctaWeb: 'Ouvrir Readahead Web',
       ctaDownload: 'Télécharger Readahead',
       breadcrumbHome: 'Accueil',
@@ -266,12 +266,12 @@ export function buildTranslateSeo(lang: Lang, target?: TranslateLanguage): ToolS
   // English (default)
   return {
     title: target
-      ? `Translate EPUB to ${to} Free & Offline (Browser Tool) · Readahead`
-      : 'Free Offline EPUB & Book Translator (22 Languages, Bilingual Mode) · Readahead',
+      ? `Translate EPUB to ${to}: Open Source & Offline (Browser Tool) · Readahead`
+      : 'Open Source Offline EPUB & Book Translator (22 Languages, Bilingual Mode) · Readahead',
     description: target
       ? `Translate EPUB, FB2, TXT, and Markdown ebooks to ${to} (${native}) right in your browser—100% locally with Mozilla Firefox Translations neural models, preserved layout, and optional bilingual mode.`
       : 'Translate EPUB, FB2, TXT, and Markdown ebooks offline in your browser across 22 languages using Mozilla Firefox Translations neural models, with bilingual mode and instant reading in Readahead.',
-    h1: target ? `Translate EPUB books to ${to} right in your browser` : 'Free offline EPUB & ebook translator',
+    h1: target ? `Translate EPUB books to ${to} right in your browser` : 'Open source offline EPUB & ebook translator',
     lead: target
       ? `Translate full EPUB, FB2, TXT, or Markdown books into ${to} (${native}) locally on your device. Mozilla’s compact neural model (~${mb} MB) downloads once into your browser cache and translates completely offline—your book is never uploaded.`
       : 'Translate full EPUB, FB2, TXT, and Markdown books across 22 languages directly in your browser using Mozilla Firefox Translations offline neural models. Original styles, cover, images, footnotes, and table of contents stay intact.',
@@ -295,7 +295,7 @@ export function buildTranslateSeo(lang: Lang, target?: TranslateLanguage): ToolS
     allLanguagesLabel: 'All 22 languages',
     faqTitle: 'Frequently asked questions',
     faqs: [
-      { q: target ? `Is translating an EPUB to ${to} really free?` : 'Is this EPUB translator free and unlimited?', a: 'Yes. Both Readahead and the BookTranslator plugin are free and open source, with no account, subscription, or word limit. Models come from Mozilla Firefox Translations (MPL-2.0).' },
+      { q: target ? `Is translating an EPUB to ${to} open source?` : 'Is this EPUB translator open source and unlimited?', a: 'Yes. Both Readahead and the BookTranslator plugin are open source, with no account, subscription, or word limit. Models come from Mozilla Firefox Translations (MPL-2.0).' },
       { q: 'Does my book get uploaded to a server?', a: 'No. Only the official Mozilla translation model is downloaded once (verified with SHA-256) into your browser’s IndexedDB cache. Your book text never leaves your device.' },
       { q: 'Which ebook formats can I translate?', a: 'EPUB, FB2, FBZ, TXT, and Markdown books—always exported as a clean EPUB 3 file. If you have a PDF, convert it to EPUB first with our PDF to EPUB tool.' },
       { q: 'Can I make a bilingual parallel-text EPUB?', a: 'Yes. Toggle “Bilingual edition” before translating to keep each original paragraph directly above its translation.' },
@@ -305,7 +305,7 @@ export function buildTranslateSeo(lang: Lang, target?: TranslateLanguage): ToolS
     crossToolText: 'Turn digital or scanned PDFs into clean flowing EPUBs with 11-language OCR, then send the finished EPUB straight to the translator in one click.',
     crossToolCta: 'Open PDF → EPUB',
     ctaTitle: 'Read and translate books right inside Readahead',
-    ctaBody: 'Readahead is a free, open-source ebook reader for Windows, Mac, Linux, Android, iOS, and Web—with BookTranslator and PdfToEpub installable in one click.',
+    ctaBody: 'Readahead is an open-source ebook reader for Windows, Mac, Linux, Android, iOS, and Web—with BookTranslator and PdfToEpub installable in one click.',
     ctaWeb: 'Open Readahead Web',
     ctaDownload: 'Download Readahead',
     breadcrumbHome: 'Home',
@@ -323,12 +323,12 @@ export function buildPdfSeo(lang: Lang, ocr?: OcrLanguage): ToolSeoContent {
   if (lang === 'ru') {
     return {
       title: ocr
-        ? `Конвертер PDF ${phrase} в EPUB с OCR (бесплатно и офлайн) · Readahead`
-        : 'Бесплатный конвертер PDF в EPUB с OCR (локально в браузере) · Readahead',
+        ? `Конвертер PDF ${phrase} в EPUB с OCR (офлайн, открытый код) · Readahead`
+        : 'Конвертер PDF в EPUB с OCR с открытым кодом (локально в браузере) · Readahead',
       description: ocr
         ? `Превратите обычный или отсканированный PDF ${phrase} (${native}) в EPUB с перетекающим текстом или PDF с текстовым слоем прямо в браузере. Офлайн-OCR без загрузки на сервер.`
         : 'Превратите PDF и отсканированные книги в EPUB с перетекающим текстом или PDF с текстовым слоем прямо в браузере — без загрузки, без лимита страниц, OCR на 11 языках.',
-      h1: ocr ? `Конвертер PDF ${phrase} в EPUB с офлайн-OCR` : 'Бесплатный конвертер PDF в EPUB с OCR',
+      h1: ocr ? `Конвертер PDF ${phrase} в EPUB с офлайн-OCR` : 'Конвертер PDF в EPUB с OCR с открытым кодом',
       lead: ocr
         ? `Конвертируйте текстовые и отсканированные PDF ${phrase} (${native}) в удобный EPUB или PDF с текстовым слоем прямо в браузере. Язык OCR уже настроен на ${name}, а файл никогда не покидает ваше устройство.`
         : 'Превратите любой PDF или скан в EPUB с перетекающим текстом или в PDF с текстовым слоем прямо в браузере. Редактируйте абзацы, вырезайте иллюстрации и запускайте OCR на 11 языках полностью локально.',
@@ -362,7 +362,7 @@ export function buildPdfSeo(lang: Lang, ocr?: OcrLanguage): ToolSeoContent {
       crossToolText: 'Переведите только что сконвертированный EPUB офлайн с сохранением вёрстки и возможностью сделать двуязычную книгу.',
       crossToolCta: 'Открыть переводчик EPUB',
       ctaTitle: 'Конвертируйте и читайте книги прямо в Readahead',
-      ctaBody: 'Readahead — бесплатная читалка для Windows, Mac, Linux, Android, iOS и веба со встроенным плагином PDF to EPUB.',
+      ctaBody: 'Readahead — читалка с открытым кодом для Windows, Mac, Linux, Android, iOS и веба со встроенным плагином PDF to EPUB.',
       ctaWeb: 'Открыть Readahead Web',
       ctaDownload: 'Скачать Readahead',
       breadcrumbHome: 'Главная',
@@ -375,12 +375,12 @@ export function buildPdfSeo(lang: Lang, ocr?: OcrLanguage): ToolSeoContent {
   if (lang === 'ro') {
     return {
       title: ocr
-        ? `Convertor PDF ${phrase} în EPUB cu OCR (gratuit și offline) · Readahead`
-        : 'Convertor PDF în EPUB gratuit cu OCR (100% local în browser) · Readahead',
+        ? `Convertor PDF ${phrase} în EPUB cu OCR (offline, open source) · Readahead`
+        : 'Convertor PDF în EPUB open source cu OCR (100% local în browser) · Readahead',
       description: ocr
         ? `Convertește PDF-uri și cărți scanate ${phrase} (${native}) în EPUB cu text adaptabil sau PDF căutabil direct în browser. OCR offline fără încărcare pe server.`
         : 'Convertește PDF-uri și cărți scanate în EPUB cu text adaptabil sau PDF căutabil direct în browser — fără upload, fără limită de pagini, OCR în 11 limbi.',
-      h1: ocr ? `Convertor PDF ${phrase} în EPUB cu OCR offline` : 'Convertor PDF în EPUB gratuit cu OCR',
+      h1: ocr ? `Convertor PDF ${phrase} în EPUB cu OCR offline` : 'Convertor PDF în EPUB open source cu OCR',
       lead: ocr
         ? `Transformă PDF-uri digitale sau scanate ${phrase} (${native}) într-un EPUB curat sau PDF cu text selectabil direct în browser. Limba OCR este preselectată pe ${name}, iar fișierul nu părăsește dispozitivul.`
         : 'Transformă orice PDF sau carte scanată în EPUB cu text adaptabil sau PDF căutabil direct în browser. Verifică paginile, decupează imagini și rulează OCR în 11 limbi 100% local.',
@@ -397,7 +397,7 @@ export function buildPdfSeo(lang: Lang, ocr?: OcrLanguage): ToolSeoContent {
         { title: 'Text curat și coloane ordonate', text: 'Unește cuvintele despărțite la capăt de rând, citește coloanele în ordine și elimină anteturile și numerele de pagină.' },
         { title: 'OCR offline în 11 limbi', text: 'Îndreaptă paginile scanate, recunoaște textul fără cloud și păstrează ilustrațiile.' },
         { title: 'Export ca PDF căutabil', text: 'Păstrează aspectul original al scanării cu un strat invizibil de text pe care îl poți căuta și evidenția.' },
-        { title: 'Fără limite și fără upload', text: 'Construit pe pdf.js și Tesseract în browser — gratuit, fără cont și fără limită de pagini.' },
+        { title: 'Fără limite și fără upload', text: 'Construit pe pdf.js și Tesseract în browser — open source, fără cont și fără limită de pagini.' },
       ],
       languagesTitle: 'Limbi suportate pentru OCR',
       languagesSub: 'Alege limba cărții scanate pentru a deschide convertorul preconfigurat.',
@@ -405,7 +405,7 @@ export function buildPdfSeo(lang: Lang, ocr?: OcrLanguage): ToolSeoContent {
       faqTitle: 'Întrebări frecvente',
       faqs: [
         { q: 'Este încărcat PDF-ul meu pe un server?', a: 'Nu. Atât analiza PDF-ului, cât și OCR-ul rulează 100% local în browser.' },
-        { q: 'Există o limită de pagini?', a: 'Nu există limite artificiale sau abonamente; poți converti cărți întregi gratuit.' },
+        { q: 'Există o limită de pagini?', a: 'Nu există limite artificiale sau abonamente; poți converti cărți întregi.' },
         { q: 'Funcționează și pentru PDF-uri scanate?', a: 'Da. Detectează paginile scanate, le îndreaptă și aplică OCR în 11 limbi pentru EPUB sau PDF căutabil.' },
         { q: 'Pot traduce EPUB-ul rezultat?', a: 'Da. După conversie, apasă „Traduce EPUB” pentru a-l deschide direct în traducătorul offline.' },
       ],
@@ -414,7 +414,7 @@ export function buildPdfSeo(lang: Lang, ocr?: OcrLanguage): ToolSeoContent {
       crossToolText: 'Traduce EPUB-ul proaspăt convertit offline în browser, inclusiv cu opțiune de ediție bilingvă.',
       crossToolCta: 'Deschide traducătorul EPUB',
       ctaTitle: 'Convertește și citește cărți direct în Readahead',
-      ctaBody: 'Readahead este un cititor gratuit pentru Windows, Mac, Linux, Android, iOS și Web cu pluginul PDF to EPUB inclus.',
+      ctaBody: 'Readahead este un cititor open source pentru Windows, Mac, Linux, Android, iOS și Web cu pluginul PDF to EPUB inclus.',
       ctaWeb: 'Deschide Readahead Web',
       ctaDownload: 'Descarcă Readahead',
       breadcrumbHome: 'Acasă',
@@ -427,12 +427,12 @@ export function buildPdfSeo(lang: Lang, ocr?: OcrLanguage): ToolSeoContent {
   if (lang === 'fr') {
     return {
       title: ocr
-        ? `Convertir un PDF ${phrase} en EPUB avec OCR (gratuit et hors ligne) · Readahead`
-        : 'Convertisseur PDF vers EPUB gratuit avec OCR (100 % local) · Readahead',
+        ? `Convertir un PDF ${phrase} en EPUB avec OCR (hors ligne, open source) · Readahead`
+        : 'Convertisseur PDF vers EPUB open source avec OCR (100 % local) · Readahead',
       description: ocr
         ? `Convertissez des PDF et livres scannés ${phrase} (${native}) en EPUB fluide ou PDF consultable dans votre navigateur. OCR hors ligne sans envoi sur serveur.`
         : 'Convertissez vos PDF et livres scannés en EPUB fluide ou PDF consultable directement dans le navigateur — sans envoi, sans limite de pages, OCR en 11 langues.',
-      h1: ocr ? `Convertir un PDF ${phrase} en EPUB avec OCR hors ligne` : 'Convertisseur PDF vers EPUB gratuit avec OCR',
+      h1: ocr ? `Convertir un PDF ${phrase} en EPUB avec OCR hors ligne` : 'Convertisseur PDF vers EPUB open source avec OCR',
       lead: ocr
         ? `Transformez vos PDF texte ou scannés ${phrase} (${native}) en EPUB fluide ou en PDF consultable dans votre navigateur. L’OCR est déjà réglé sur « ${name} » et votre fichier ne quitte jamais votre appareil.`
         : 'Transformez n’importe quel PDF ou livre scanné en EPUB au texte fluide ou en PDF consultable dans votre navigateur. Inspectez les pages, recadrez les images et lancez l’OCR en 11 langues en local.',
@@ -449,7 +449,7 @@ export function buildPdfSeo(lang: Lang, ocr?: OcrLanguage): ToolSeoContent {
         { title: 'Mise en page intelligente', text: 'Recolle les mots coupés en fin de ligne, suit les colonnes, détecte titres, listes, tableaux et supprime les en-têtes.' },
         { title: 'OCR hors ligne en 11 langues', text: 'Redresse les pages scannées, reconnaît le texte sans cloud et conserve les illustrations.' },
         { title: 'Mode PDF consultable', text: 'Gardez l’apparence exacte de vos scans tout en ajoutant une couche de texte sélectionnable et recherchable.' },
-        { title: 'Sans envoi ni limite de pages', text: 'Propulsé par pdf.js et Tesseract dans votre navigateur — gratuit, sans compte et sans filigrane.' },
+        { title: 'Sans envoi ni limite de pages', text: 'Propulsé par pdf.js et Tesseract dans votre navigateur — open source, sans compte et sans filigrane.' },
       ],
       languagesTitle: 'Langues d’OCR prises en charge',
       languagesSub: 'Choisissez la langue de votre livre scanné pour préconfigurer la reconnaissance.',
@@ -457,7 +457,7 @@ export function buildPdfSeo(lang: Lang, ocr?: OcrLanguage): ToolSeoContent {
       faqTitle: 'Questions fréquentes',
       faqs: [
         { q: 'Mon PDF est-il envoyé sur un serveur ?', a: 'Non. La lecture du PDF, l’OCR et la création de l’EPUB se font à 100 % dans votre navigateur.' },
-        { q: 'Y a-t-il une limite de pages ?', a: 'Aucune limite artificielle ni abonnement : vous pouvez convertir des livres entiers gratuitement.' },
+        { q: 'Y a-t-il une limite de pages ?', a: 'Aucune limite artificielle ni abonnement : vous pouvez convertir des livres entiers.' },
         { q: 'Cela fonctionne-t-il sur des PDF scannés ?', a: 'Oui. Les pages images sont redressées et reconnues hors ligne dans 11 langues, en EPUB ou en PDF consultable.' },
         { q: 'Puis-je traduire l’EPUB obtenu ?', a: 'Oui. Une fois l’EPUB prêt, cliquez sur « Traduire l’EPUB » pour l’ouvrir directement dans le traducteur hors ligne.' },
       ],
@@ -466,7 +466,7 @@ export function buildPdfSeo(lang: Lang, ocr?: OcrLanguage): ToolSeoContent {
       crossToolText: 'Traduisez l’EPUB tout juste converti hors ligne dans votre navigateur, avec mode bilingue en option.',
       crossToolCta: 'Ouvrir le traducteur EPUB',
       ctaTitle: 'Convertissez et lisez vos livres directement dans Readahead',
-      ctaBody: 'Readahead est une liseuse gratuite pour Windows, Mac, Linux, Android, iOS et Web avec l’extension PDF to EPUB intégrée.',
+      ctaBody: 'Readahead est une liseuse open source pour Windows, Mac, Linux, Android, iOS et Web avec l’extension PDF to EPUB intégrée.',
       ctaWeb: 'Ouvrir Readahead Web',
       ctaDownload: 'Télécharger Readahead',
       breadcrumbHome: 'Accueil',
@@ -479,12 +479,12 @@ export function buildPdfSeo(lang: Lang, ocr?: OcrLanguage): ToolSeoContent {
   // English (default)
   return {
     title: ocr
-      ? `Convert ${phrase} PDF to EPUB with Offline OCR (Free Browser Tool) · Readahead`
-      : 'Free Online PDF to EPUB Converter with Offline OCR (No Upload) · Readahead',
+      ? `Convert ${phrase} PDF to EPUB with Offline OCR (Open Source Browser Tool) · Readahead`
+      : 'Open Source Online PDF to EPUB Converter with Offline OCR (No Upload) · Readahead',
     description: ocr
       ? `Convert digital or scanned ${phrase} (${native}) PDFs into flowing EPUB or searchable PDF right in your browser—100% locally with built-in ${name} OCR, layout editor, and no page limits.`
       : 'Convert PDF and scanned books to flowing EPUB or searchable PDF right in your browser—100% locally with 11-language offline OCR, paragraph editor, image cropper, and no upload.',
-    h1: ocr ? `Convert ${phrase} PDFs to EPUB with offline OCR` : 'Free PDF to EPUB converter with offline OCR',
+    h1: ocr ? `Convert ${phrase} PDFs to EPUB with offline OCR` : 'Open source PDF to EPUB converter with offline OCR',
     lead: ocr
       ? `Turn digital or scanned ${phrase} (${native}) PDFs into clean reflowable EPUBs or searchable PDFs right inside your browser. ${name} OCR is pre-selected and your file never leaves your device.`
       : 'Turn any digital or scanned PDF into a clean flowing EPUB or searchable PDF directly in your browser. Inspect every page, fix paragraphs, crop pictures, and run 11-language OCR with zero uploads.',
@@ -501,7 +501,7 @@ export function buildPdfSeo(lang: Lang, ocr?: OcrLanguage): ToolSeoContent {
       { title: 'Clean reflowable typography', text: 'Rejoins hyphenated line breaks, orders multi-column layouts, detects headings, lists, footnotes, tables, and strips running headers.' },
       { title: '11-language offline OCR', text: 'Deskews scanned pages, recognizes text locally with embedded Tesseract models, and preserves illustrations.' },
       { title: 'Searchable PDF export', text: 'Prefer the original page layout? Export a separate searchable PDF with an invisible selectable text layer.' },
-      { title: 'Private, free & unlimited', text: 'Runs entirely on your device using pdf.js and Tesseract—no file upload, no page limits, and no watermarks.' },
+      { title: 'Private, open source & unlimited', text: 'Runs entirely on your device using pdf.js and Tesseract—no file upload, no page limits, and no watermarks.' },
     ],
     languagesTitle: 'Supported OCR languages for scanned PDFs',
     languagesSub: 'Choose a scan language below to open the converter pre-configured for that language.',
@@ -509,7 +509,7 @@ export function buildPdfSeo(lang: Lang, ocr?: OcrLanguage): ToolSeoContent {
     faqTitle: 'Frequently asked questions',
     faqs: [
       { q: 'Is my PDF uploaded to a server?', a: 'No. PDF parsing, OCR text recognition, and EPUB creation all run 100% locally inside your browser.' },
-      { q: 'Is there a page limit or file-size paywall?', a: 'No. Both Readahead and the PdfToEpub plugin are free and open source, with no page limits or accounts.' },
+      { q: 'Is there a page limit or file-size paywall?', a: 'No. Both Readahead and the PdfToEpub plugin are open source, with no page limits or accounts.' },
       { q: 'Does it work on scanned PDF books?', a: 'Yes. Scanned pages are automatically detected, deskewed, and read with built-in offline OCR across 11 languages.' },
       { q: 'Can I translate the EPUB after converting?', a: 'Yes. Once your EPUB is ready, click “Translate EPUB” in the ready bar to open it straight inside our offline Book Translator.' },
     ],
@@ -518,7 +518,7 @@ export function buildPdfSeo(lang: Lang, ocr?: OcrLanguage): ToolSeoContent {
     crossToolText: 'Translate the EPUB you just created directly in your browser using Mozilla offline neural models, with optional bilingual mode.',
     crossToolCta: 'Open EPUB Translator',
     ctaTitle: 'Convert and read books right inside Readahead',
-    ctaBody: 'Readahead is a free, open-source ebook reader for Windows, Mac, Linux, Android, iOS, and Web—with PdfToEpub and BookTranslator installable in one click.',
+    ctaBody: 'Readahead is an open-source ebook reader for Windows, Mac, Linux, Android, iOS, and Web—with PdfToEpub and BookTranslator installable in one click.',
     ctaWeb: 'Open Readahead Web',
     ctaDownload: 'Download Readahead',
     breadcrumbHome: 'Home',
@@ -536,11 +536,11 @@ type EditSeoWords = Omit<
 
 const EDIT_SEO: Record<Lang, EditSeoWords> = {
   en: {
-    title: 'Free Online EPUB Editor: Edit EPUB Files in Your Browser · Readahead',
-    description: 'Edit EPUB files online for free: fix typos, change chapters, add pictures and footnotes, find and replace, then download the EPUB. No sign-up, no upload.',
+    title: 'Open Source Online EPUB Editor: Edit EPUB Files in Your Browser · Readahead',
+    description: 'Edit EPUB files online with an open source editor: fix typos, change chapters, add pictures and footnotes, find and replace, then download the EPUB. No sign-up, no upload.',
     h1: 'Online EPUB Editor',
     lead: 'Open an EPUB, change its text the way you would in a word processor or in its code, and save it back to your device. The book stays in your browser.',
-    eyebrow: 'Free EPUB editor · no sign-up',
+    eyebrow: 'Open source EPUB editor · no sign-up',
     howToTitle: 'How to edit an EPUB file',
     steps: [
       { title: 'Open your EPUB', text: 'Drop the file on this page or pick it with Upload EPUB.' },
@@ -558,7 +558,7 @@ const EDIT_SEO: Record<Lang, EditSeoWords> = {
     ],
     faqTitle: 'Questions about editing EPUB files',
     faqs: [
-      { q: 'Is this EPUB editor free?', a: 'Yes. There is no account to make and nothing to pay.' },
+      { q: 'Is this EPUB editor open source?', a: 'Yes. There is no account to make, and the code is public.' },
       { q: 'Is my book uploaded?', a: 'No. It is opened and edited in your browser and is not sent to our servers. If you have connected Google Drive sync in Readahead Web, books in that library are synced to your own Drive.' },
       { q: 'Can I change the title, author or cover?', a: 'This editor works on the book’s text and files. To change its details or cover, open the book in Readahead and edit its details.' },
       { q: 'Can it edit a book with DRM?', a: 'No. A protected book can’t be edited, and this tool does not remove protection.' },
@@ -569,15 +569,15 @@ const EDIT_SEO: Record<Lang, EditSeoWords> = {
     crossToolText: 'Turn a whole book into another language, offline in your browser.',
     crossToolCta: 'Open the translator',
     ctaTitle: 'Edit books in your own library',
-    ctaBody: 'Readahead is a free, open-source ebook reader with this editor built in, for Windows, Mac, Linux, Android, iOS and the web.',
+    ctaBody: 'Readahead is an open-source ebook reader with this editor built in, for Windows, Mac, Linux, Android, iOS and the web.',
     breadcrumbCurrent: 'EPUB Editor',
   },
   ru: {
-    title: 'Бесплатный онлайн-редактор EPUB: правьте книги в браузере · Readahead',
-    description: 'Редактируйте EPUB онлайн бесплатно: исправляйте опечатки, меняйте главы, добавляйте картинки и сноски, заменяйте по всей книге и скачивайте EPUB. Без регистрации.',
+    title: 'Онлайн-редактор EPUB с открытым кодом: правьте книги в браузере · Readahead',
+    description: 'Редактируйте EPUB онлайн редактором с открытым кодом: исправляйте опечатки, меняйте главы, добавляйте картинки и сноски, заменяйте по всей книге и скачивайте EPUB. Без регистрации.',
     h1: 'Онлайн-редактор EPUB',
     lead: 'Откройте EPUB, меняйте текст как в текстовом редакторе или прямо в коде и сохраняйте книгу обратно на устройство. Книга остаётся в вашем браузере.',
-    eyebrow: 'Бесплатный редактор EPUB · без регистрации',
+    eyebrow: 'Редактор EPUB с открытым кодом · без регистрации',
     howToTitle: 'Как отредактировать файл EPUB',
     steps: [
       { title: 'Откройте EPUB', text: 'Перетащите файл на эту страницу или выберите его кнопкой «Загрузить EPUB».' },
@@ -595,7 +595,7 @@ const EDIT_SEO: Record<Lang, EditSeoWords> = {
     ],
     faqTitle: 'Вопросы о редактировании EPUB',
     faqs: [
-      { q: 'Редактор EPUB бесплатный?', a: 'Да. Не нужно регистрироваться и платить.' },
+      { q: 'У редактора EPUB открытый код?', a: 'Да. Регистрироваться не нужно.' },
       { q: 'Моя книга куда-то загружается?', a: 'Нет. Она открывается и редактируется в браузере и не отправляется на наши серверы. Если в веб-версии Readahead подключена синхронизация с Google Диском, книги из этой библиотеки копируются на ваш Диск.' },
       { q: 'Можно ли изменить название, автора или обложку?', a: 'Этот редактор работает с текстом и файлами книги. Чтобы изменить сведения или обложку, откройте книгу в Readahead и отредактируйте сведения.' },
       { q: 'Можно ли редактировать книгу с DRM?', a: 'Нет. Защищённую книгу редактировать нельзя, и этот инструмент не снимает защиту.' },
@@ -606,15 +606,15 @@ const EDIT_SEO: Record<Lang, EditSeoWords> = {
     crossToolText: 'Переведите всю книгу на другой язык прямо в браузере, без отправки на сервер.',
     crossToolCta: 'Открыть переводчик',
     ctaTitle: 'Редактируйте книги в своей библиотеке',
-    ctaBody: 'Readahead — бесплатная читалка с открытым кодом и этим редактором внутри, для Windows, Mac, Linux, Android, iOS и веба.',
+    ctaBody: 'Readahead — читалка с открытым кодом и этим редактором внутри, для Windows, Mac, Linux, Android, iOS и веба.',
     breadcrumbCurrent: 'Редактор EPUB',
   },
   ro: {
-    title: 'Editor EPUB online gratuit: editează cărți în browser · Readahead',
-    description: 'Editează fișiere EPUB online, gratuit: corectează greșeli, schimbă capitole, adaugă imagini și note, caută și înlocuiește, apoi descarcă EPUB-ul. Fără cont.',
+    title: 'Editor EPUB online open source: editează cărți în browser · Readahead',
+    description: 'Editează fișiere EPUB online cu un editor open source: corectează greșeli, schimbă capitole, adaugă imagini și note, caută și înlocuiește, apoi descarcă EPUB-ul. Fără cont.',
     h1: 'Editor EPUB online',
     lead: 'Deschide un EPUB, schimbă-i textul ca într-un editor de documente sau direct în cod și salvează-l înapoi pe dispozitiv. Cartea rămâne în browserul tău.',
-    eyebrow: 'Editor EPUB gratuit · fără cont',
+    eyebrow: 'Editor EPUB open source · fără cont',
     howToTitle: 'Cum editezi un fișier EPUB',
     steps: [
       { title: 'Deschide EPUB-ul', text: 'Trage fișierul pe această pagină sau alege-l cu „Încarcă EPUB”.' },
@@ -632,7 +632,7 @@ const EDIT_SEO: Record<Lang, EditSeoWords> = {
     ],
     faqTitle: 'Întrebări despre editarea fișierelor EPUB',
     faqs: [
-      { q: 'Editorul EPUB este gratuit?', a: 'Da. Nu trebuie cont și nu costă nimic.' },
+      { q: 'Editorul EPUB este open source?', a: 'Da. Nu trebuie cont.' },
       { q: 'Cartea mea este încărcată undeva?', a: 'Nu. Se deschide și se editează în browser și nu ajunge pe serverele noastre. Dacă ai conectat sincronizarea cu Google Drive în Readahead Web, cărțile din acea bibliotecă se sincronizează în Drive-ul tău.' },
       { q: 'Pot schimba titlul, autorul sau coperta?', a: 'Editorul lucrează cu textul și fișierele cărții. Pentru detalii sau copertă, deschide cartea în Readahead și editează-i detaliile.' },
       { q: 'Poate edita o carte cu DRM?', a: 'Nu. O carte protejată nu poate fi editată, iar acest instrument nu elimină protecția.' },
@@ -647,11 +647,11 @@ const EDIT_SEO: Record<Lang, EditSeoWords> = {
     breadcrumbCurrent: 'Editor EPUB',
   },
   fr: {
-    title: 'Éditeur EPUB en ligne gratuit : modifiez vos livres · Readahead',
-    description: 'Modifiez des fichiers EPUB en ligne gratuitement : coquilles, chapitres, images, notes, rechercher-remplacer, puis téléchargez l’EPUB. Sans compte ni envoi.',
+    title: 'Éditeur EPUB en ligne open source : modifiez vos livres · Readahead',
+    description: 'Modifiez des fichiers EPUB en ligne avec un éditeur open source : coquilles, chapitres, images, notes, rechercher-remplacer, puis téléchargez l’EPUB. Sans compte ni envoi.',
     h1: 'Éditeur EPUB en ligne',
     lead: 'Ouvrez un EPUB, modifiez son texte comme dans un traitement de texte ou directement dans son code, puis enregistrez-le sur votre appareil. Le livre reste dans votre navigateur.',
-    eyebrow: 'Éditeur EPUB gratuit · sans compte',
+    eyebrow: 'Éditeur EPUB open source · sans compte',
     howToTitle: 'Comment modifier un fichier EPUB',
     steps: [
       { title: 'Ouvrez votre EPUB', text: 'Déposez le fichier sur cette page ou choisissez-le avec « Importer un EPUB ».' },
@@ -669,7 +669,7 @@ const EDIT_SEO: Record<Lang, EditSeoWords> = {
     ],
     faqTitle: 'Questions sur la modification des EPUB',
     faqs: [
-      { q: 'Cet éditeur EPUB est-il gratuit ?', a: 'Oui. Aucun compte à créer et rien à payer.' },
+      { q: 'Cet éditeur EPUB est-il open source ?', a: 'Oui. Aucun compte à créer.' },
       { q: 'Mon livre est-il envoyé quelque part ?', a: 'Non. Il est ouvert et modifié dans votre navigateur et n’est pas envoyé à nos serveurs. Si vous avez connecté la synchronisation Google Drive dans Readahead Web, les livres de cette bibliothèque sont synchronisés sur votre Drive.' },
       { q: 'Puis-je changer le titre, l’auteur ou la couverture ?', a: 'Cet éditeur travaille sur le texte et les fichiers du livre. Pour ses informations ou sa couverture, ouvrez le livre dans Readahead et modifiez ses détails.' },
       { q: 'Peut-on modifier un livre avec DRM ?', a: 'Non. Un livre protégé ne peut pas être modifié, et cet outil ne retire pas la protection.' },
@@ -680,7 +680,7 @@ const EDIT_SEO: Record<Lang, EditSeoWords> = {
     crossToolText: 'Traduisez un livre entier dans une autre langue, dans votre navigateur.',
     crossToolCta: 'Ouvrir le traducteur',
     ctaTitle: 'Modifiez les livres de votre bibliothèque',
-    ctaBody: 'Readahead est un lecteur d’ebooks gratuit et open source avec cet éditeur intégré, pour Windows, Mac, Linux, Android, iOS et le web.',
+    ctaBody: 'Readahead est un lecteur d’ebooks open source avec cet éditeur intégré, pour Windows, Mac, Linux, Android, iOS et le web.',
     breadcrumbCurrent: 'Éditeur EPUB',
   },
 }

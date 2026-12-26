@@ -66,7 +66,7 @@ export const THEME_STRINGS: Record<Lang, ThemeStrings> = {
   en: {
     nav: 'Themes',
     title: 'Readahead Themes: E-Ink, Liquid Glass, Netscape and more',
-    description: 'Free themes for the Readahead ebook reader: an E-Ink theme, Liquid Glass and Netscape Navigator in CSS, with steps to add them, and the 15 built-in colour themes.',
+    description: 'Open source themes for the Readahead ebook reader: an E-Ink theme, Liquid Glass and Netscape Navigator in CSS, with steps to add them, and the 15 built-in colour themes.',
     heading: 'Themes',
     lead: 'Change how Readahead looks. Copy a theme, paste it into the app, and it applies at once, with no download or restart.',
     howLink: 'How to add a theme',
@@ -109,7 +109,7 @@ export const THEME_STRINGS: Record<Lang, ThemeStrings> = {
   ru: {
     nav: 'Темы',
     title: 'Темы Readahead: E-Ink, Liquid Glass, Netscape и другие',
-    description: 'Бесплатные темы для читалки Readahead: тема для E-Ink, Liquid Glass и Netscape Navigator на CSS с инструкцией по установке и 15 встроенных цветовых тем.',
+    description: 'Темы с открытым кодом для читалки Readahead: тема для E-Ink, Liquid Glass и Netscape Navigator на CSS с инструкцией по установке и 15 встроенных цветовых тем.',
     heading: 'Темы',
     lead: 'Измените вид Readahead. Скопируйте тему, вставьте в приложение — и она сразу применится, без скачивания и перезапуска.',
     howLink: 'Как добавить тему',
@@ -152,7 +152,7 @@ export const THEME_STRINGS: Record<Lang, ThemeStrings> = {
   ro: {
     nav: 'Teme',
     title: 'Teme pentru Readahead: E-Ink, Liquid Glass, Netscape și altele',
-    description: 'Teme gratuite pentru cititorul de cărți Readahead: o temă E-Ink, Liquid Glass și Netscape Navigator în CSS, cu pașii de instalare, și cele 15 teme de culori incluse.',
+    description: 'Teme open source pentru cititorul de cărți Readahead: o temă E-Ink, Liquid Glass și Netscape Navigator în CSS, cu pașii de instalare, și cele 15 teme de culori incluse.',
     heading: 'Teme',
     lead: 'Schimbă felul în care arată Readahead. Copiază o temă, lipește-o în aplicație și se aplică imediat, fără descărcare sau repornire.',
     howLink: 'Cum adaugi o temă',
@@ -195,7 +195,7 @@ export const THEME_STRINGS: Record<Lang, ThemeStrings> = {
   fr: {
     nav: 'Thèmes',
     title: 'Thèmes Readahead : E-Ink, Liquid Glass, Netscape et plus',
-    description: 'Thèmes gratuits pour la liseuse Readahead : un thème E-Ink, Liquid Glass et Netscape Navigator en CSS, avec la marche à suivre, et les 15 thèmes de couleurs intégrés.',
+    description: 'Thèmes open source pour la liseuse Readahead : un thème E-Ink, Liquid Glass et Netscape Navigator en CSS, avec la marche à suivre, et les 15 thèmes de couleurs intégrés.',
     heading: 'Thèmes',
     lead: 'Changez l’apparence de Readahead. Copiez un thème, collez-le dans l’appli, et il s’applique aussitôt, sans téléchargement ni redémarrage.',
     howLink: 'Comment ajouter un thème',

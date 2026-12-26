@@ -191,7 +191,7 @@ Readahead ships these fonts, so text looks the same on every device. They are fr
 
 ## Support
 
-Readahead is free, with no ads and no account. If it is useful to you, you can support its development by
+Readahead is open source, with no ads and no account. If it is useful to you, you can support its development by
 [sponsoring it on GitHub](https://github.com/sponsors/TimurCravtov). Starring the repository and telling a friend help too.
 
 ## Contributing
@@ -201,7 +201,7 @@ Bug reports, ideas and pull requests are welcome: see [CONTRIBUTING](CONTRIBUTIN
 
 ## License
 
-Readahead is free software under the [GNU General Public License, version 3 or later](LICENSE): use, change and share
+Readahead is open source software under the [GNU General Public License, version 3 or later](LICENSE): use, change and share
 it freely, and share what you change under the same license. As the [NOTICE](NOTICE) file says, anything you distribute
 must keep the credit "Readahead by Timur Cravtov", with a link to this project, in its About screen and documentation,
 and a changed version must say it has been changed. The bundled libraries and fonts keep their own licenses.

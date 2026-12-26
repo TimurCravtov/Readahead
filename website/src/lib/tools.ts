@@ -87,8 +87,8 @@ export interface ToolStrings {
 export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
   en: {
     hub: {
-      title: 'Free Ebook Tools: PDF to EPUB, EPUB Editor & Translator · Readahead',
-      description: 'Free browser-based ebook tools powered by Readahead plugins: convert PDF and scanned books to EPUB with OCR, translate EPUB books offline across 22 languages and edit EPUB files.',
+      title: 'Open Source Ebook Tools: PDF to EPUB, EPUB Editor & Translator · Readahead',
+      description: 'Open source browser-based ebook tools powered by Readahead plugins: convert PDF and scanned books to EPUB with OCR, translate EPUB books offline across 22 languages and edit EPUB files.',
       heading: 'Ebook tools in your browser',
       lead: 'Make an EPUB from a PDF, translate a book or fix one. It all runs in your browser, so your files stay on your device, and you don’t need an account.',
       cards: {
@@ -114,7 +114,7 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       intoLabel: 'Translate into',
       scansLabel: 'Scans in',
       ctaTitle: 'In the app',
-      ctaBody: 'The converter and translator are also plugins for Readahead, a free and open-source reader for Windows, macOS, Linux, Android, iOS and the web. The editor is part of the app.',
+      ctaBody: 'The converter and translator are also plugins for Readahead, an open-source reader for Windows, macOS, Linux, Android, iOS and the web. The editor is part of the app.',
       ctaWeb: 'Open in the browser',
       ctaDownload: 'Download the app',
       ctaPlugins: 'Plugin store',
@@ -131,7 +131,7 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       theme: 'Switch light / dark theme',
     },
     pdfToEpub: {
-      title: 'Free Online PDF to EPUB Converter with OCR (100% Local) · Readahead Tools',
+      title: 'Open Source Online PDF to EPUB Converter with OCR (100% Local) · Readahead Tools',
       description: 'Convert PDF and scanned books to flowing EPUB or searchable PDF right in your browser—no upload, no page limits, 11-language OCR, layout editor, and instant reading in Readahead.',
       heading: 'PDF to EPUB Converter',
       shortLabel: 'PDF → EPUB',
@@ -144,7 +144,7 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       unsupportedFile: 'Please choose a .pdf file.',
     },
     translateEpub: {
-      title: 'Free Offline EPUB & Book Translator (22 Languages, Bilingual Mode) · Readahead Tools',
+      title: 'Open Source Offline EPUB & Book Translator (22 Languages, Bilingual Mode) · Readahead Tools',
       description: 'Translate EPUB, FB2, TXT, and Markdown books offline in your browser across 22 languages with Mozilla Firefox Translations neural models, optional bilingual paragraphs, and instant reading in Readahead.',
       heading: 'EPUB & Book Translator',
       shortLabel: 'Translate EPUB',
@@ -157,7 +157,7 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       unsupportedFile: 'Supported formats: .epub, .fb2, .fbz, .txt, .md.',
     },
     editEpub: {
-      title: 'Free Online EPUB Editor',
+      title: 'Open Source Online EPUB Editor',
       description: 'Edit an EPUB in your browser.',
       heading: 'EPUB Editor',
       shortLabel: 'Edit EPUB',
@@ -186,7 +186,7 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       sampleLoading: 'Preparing sample book…',
       sampleReady: 'Sample book opened',
       tryPdfToolCta: 'Try PDF to EPUB in browser',
-      allToolsLink: 'Explore all free browser tools →',
+      allToolsLink: 'Explore all open source browser tools →',
       reader: {
         backToTool: 'Back to tool',
         downloadFile: 'Download',
@@ -200,7 +200,7 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
   ru: {
     hub: {
       title: 'Инструменты для книг: PDF в EPUB, редактор и переводчик EPUB · Readahead',
-      description: 'Бесплатные браузерные инструменты на основе плагинов Readahead: конвертация PDF и сканов в EPUB с OCR офлайн-перевод книг EPUB на 22 языка и редактор EPUB.',
+      description: 'Браузерные инструменты с открытым кодом на основе плагинов Readahead: конвертация PDF и сканов в EPUB с OCR офлайн-перевод книг EPUB на 22 языка и редактор EPUB.',
       heading: 'Инструменты для книг в браузере',
       lead: 'Сделайте EPUB из PDF, переведите книгу или исправьте её. Всё работает в браузере: файлы остаются на вашем устройстве, аккаунт не нужен.',
       cards: {
@@ -226,7 +226,7 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       intoLabel: 'Языки перевода',
       scansLabel: 'Языки сканов',
       ctaTitle: 'В приложении',
-      ctaBody: 'Конвертер и переводчик есть и в виде плагинов для Readahead, бесплатной читалки с открытым кодом для Windows, macOS, Linux, Android, iOS и браузера. Редактор встроен в приложение.',
+      ctaBody: 'Конвертер и переводчик есть и в виде плагинов для Readahead, читалки с открытым кодом для Windows, macOS, Linux, Android, iOS и браузера. Редактор встроен в приложение.',
       ctaWeb: 'Открыть в браузере',
       ctaDownload: 'Скачать приложение',
       ctaPlugins: 'Каталог плагинов',
@@ -243,7 +243,7 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       theme: 'Сменить тему',
     },
     pdfToEpub: {
-      title: 'Бесплатный конвертер PDF в EPUB с OCR (локально в браузере) · Readahead',
+      title: 'Конвертер PDF в EPUB с OCR с открытым кодом (локально в браузере) · Readahead',
       description: 'Превратите PDF и сканы в EPUB или PDF с текстовым слоем прямо в браузере — без загрузки на сервер, без лимита страниц, OCR на 11 языках и чтение в Readahead.',
       heading: 'Конвертер PDF в EPUB',
       shortLabel: 'PDF → EPUB',
@@ -256,7 +256,7 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       unsupportedFile: 'Пожалуйста, выберите файл .pdf.',
     },
     translateEpub: {
-      title: 'Бесплатный офлайн-переводчик EPUB и книг (22 языка, билингва) · Readahead',
+      title: 'Офлайн-переводчик EPUB и книг с открытым кодом (22 языка, билингва) · Readahead',
       description: 'Переводите книги EPUB, FB2, TXT и Markdown локально в браузере на 22 языка с нейросетями Mozilla Firefox Translations, двуязычным режимом и чтением в Readahead.',
       heading: 'Переводчик EPUB и книг',
       shortLabel: 'Перевод EPUB',
@@ -269,7 +269,7 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       unsupportedFile: 'Поддерживаются форматы: .epub, .fb2, .fbz, .txt, .md.',
     },
     editEpub: {
-      title: 'Бесплатный онлайн-редактор EPUB',
+      title: 'Онлайн-редактор EPUB с открытым кодом',
       description: 'Редактируйте EPUB в браузере.',
       heading: 'Редактор EPUB',
       shortLabel: 'Редактор EPUB',
@@ -298,7 +298,7 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       sampleLoading: 'Готовим пример книги…',
       sampleReady: 'Пример открыт',
       tryPdfToolCta: 'Конвертировать PDF в браузере',
-      allToolsLink: 'Все бесплатные инструменты в браузере →',
+      allToolsLink: 'Все инструменты с открытым кодом в браузере →',
       reader: {
         backToTool: 'Назад к инструменту',
         downloadFile: 'Скачать',
@@ -312,7 +312,7 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
   ro: {
     hub: {
       title: 'Unelte pentru cărți: PDF în EPUB, editor și traducător EPUB · Readahead',
-      description: 'Unelte gratuite direct în browser bazate pe pluginurile Readahead: convertește PDF și scanări în EPUB cu OCR traduce EPUB offline în 22 de limbi și editează fișiere EPUB.',
+      description: 'Unelte open source direct în browser bazate pe pluginurile Readahead: convertește PDF și scanări în EPUB cu OCR traduce EPUB offline în 22 de limbi și editează fișiere EPUB.',
       heading: 'Unelte pentru cărți în browser',
       lead: 'Fă un EPUB dintr-un PDF, tradu o carte sau corecteaz-o. Totul rulează în browser: fișierele rămân pe dispozitivul tău și nu ai nevoie de cont.',
       cards: {
@@ -338,7 +338,7 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       intoLabel: 'Limbi de traducere',
       scansLabel: 'Limbi pentru scanări',
       ctaTitle: 'În aplicație',
-      ctaBody: 'Convertorul și traducătorul există și ca pluginuri pentru Readahead, un cititor gratuit și open source pentru Windows, macOS, Linux, Android, iOS și web. Editorul face parte din aplicație.',
+      ctaBody: 'Convertorul și traducătorul există și ca pluginuri pentru Readahead, un cititor open source pentru Windows, macOS, Linux, Android, iOS și web. Editorul face parte din aplicație.',
       ctaWeb: 'Deschide în browser',
       ctaDownload: 'Descarcă aplicația',
       ctaPlugins: 'Magazinul de pluginuri',
@@ -355,7 +355,7 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       theme: 'Schimbă tema',
     },
     pdfToEpub: {
-      title: 'Convertor PDF în EPUB gratuit cu OCR (100% local) · Unelte Readahead',
+      title: 'Convertor PDF în EPUB open source cu OCR (100% local) · Unelte Readahead',
       description: 'Convertește PDF-uri și cărți scanate în EPUB sau PDF căutabil direct în browser — fără încărcare pe server, fără limită de pagini, OCR în 11 limbi și citire în Readahead.',
       heading: 'Convertor PDF în EPUB',
       shortLabel: 'PDF → EPUB',
@@ -381,7 +381,7 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       unsupportedFile: 'Formate suportate: .epub, .fb2, .fbz, .txt, .md.',
     },
     editEpub: {
-      title: 'Editor EPUB online gratuit',
+      title: 'Editor EPUB online open source',
       description: 'Editează un EPUB în browser.',
       heading: 'Editor EPUB',
       shortLabel: 'Editor EPUB',
@@ -410,7 +410,7 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       sampleLoading: 'Se pregătește cartea demo…',
       sampleReady: 'Cartea demo a fost deschisă',
       tryPdfToolCta: 'Încearcă PDF în EPUB în browser',
-      allToolsLink: 'Vezi toate uneltele gratuite în browser →',
+      allToolsLink: 'Vezi toate uneltele open source în browser →',
       reader: {
         backToTool: 'Înapoi la unealtă',
         downloadFile: 'Descarcă',
@@ -423,8 +423,8 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
   },
   fr: {
     hub: {
-      title: 'Outils ebook gratuits : PDF vers EPUB, éditeur et traducteur EPUB · Readahead',
-      description: 'Outils ebook gratuits dans le navigateur propulsés par les extensions Readahead : convertissez PDF et scans en EPUB avec OCR traduisez des EPUB hors ligne en 22 langues et modifiez vos fichiers EPUB.',
+      title: 'Outils ebook open source : PDF vers EPUB, éditeur et traducteur EPUB · Readahead',
+      description: 'Outils ebook open source dans le navigateur propulsés par les extensions Readahead : convertissez PDF et scans en EPUB avec OCR traduisez des EPUB hors ligne en 22 langues et modifiez vos fichiers EPUB.',
       heading: 'Outils pour vos livres, dans le navigateur',
       lead: 'Créez un EPUB à partir d’un PDF, traduisez un livre ou corrigez-le. Tout se passe dans le navigateur : vos fichiers restent sur votre appareil, sans compte.',
       cards: {
@@ -450,7 +450,7 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       intoLabel: 'Langues de traduction',
       scansLabel: 'Langues des scans',
       ctaTitle: 'Dans l’application',
-      ctaBody: 'Le convertisseur et le traducteur existent aussi comme plugins de Readahead, un lecteur gratuit et open source pour Windows, macOS, Linux, Android, iOS et le web. L’éditeur fait partie de l’application.',
+      ctaBody: 'Le convertisseur et le traducteur existent aussi comme plugins de Readahead, un lecteur open source pour Windows, macOS, Linux, Android, iOS et le web. L’éditeur fait partie de l’application.',
       ctaWeb: 'Ouvrir dans le navigateur',
       ctaDownload: 'Télécharger l’application',
       ctaPlugins: 'Boutique de plugins',
@@ -467,7 +467,7 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       theme: 'Changer de thème',
     },
     pdfToEpub: {
-      title: 'Convertisseur PDF vers EPUB gratuit avec OCR (100 % local) · Outils Readahead',
+      title: 'Convertisseur PDF vers EPUB open source avec OCR (100 % local) · Outils Readahead',
       description: 'Convertissez vos PDF et livres scannés en EPUB fluide ou PDF consultable dans votre navigateur — sans envoi, sans limite, OCR 11 langues et lecture dans Readahead.',
       heading: 'Convertisseur PDF vers EPUB',
       shortLabel: 'PDF → EPUB',
@@ -493,7 +493,7 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       unsupportedFile: 'Formats pris en charge : .epub, .fb2, .fbz, .txt, .md.',
     },
     editEpub: {
-      title: 'Éditeur EPUB en ligne gratuit',
+      title: 'Éditeur EPUB en ligne open source',
       description: 'Modifiez un EPUB dans votre navigateur.',
       heading: 'Éditeur EPUB',
       shortLabel: 'Éditeur EPUB',
@@ -522,7 +522,7 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       sampleLoading: 'Préparation du livre d’exemple…',
       sampleReady: 'Livre d’exemple ouvert',
       tryPdfToolCta: 'Essayer PDF vers EPUB en ligne',
-      allToolsLink: 'Voir tous les outils gratuits dans le navigateur →',
+      allToolsLink: 'Voir tous les outils open source dans le navigateur →',
       reader: {
         backToTool: 'Retour à l’outil',
         downloadFile: 'Télécharger',
