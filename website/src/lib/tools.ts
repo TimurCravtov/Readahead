@@ -8,10 +8,8 @@ export type ToolPage = (typeof TOOL_PAGES)[number]
 
 export interface ToolCardMeta {
   title: string
-  badge: string
   description: string
   cta: string
-  pluginNote: string
 }
 
 export interface ToolWorkspaceMeta {
@@ -34,15 +32,15 @@ export interface ToolStrings {
   hub: {
     title: string
     description: string
-    eyebrow: string
     heading: string
     lead: string
-    privacyBadge: string
     cards: {
       pdfToEpub: ToolCardMeta
       translateEpub: ToolCardMeta
       editEpub: ToolCardMeta
     }
+    intoLabel: string
+    scansLabel: string
     ctaTitle: string
     ctaBody: string
     ctaWeb: string
@@ -89,38 +87,32 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
     hub: {
       title: 'Free Ebook Tools: PDF to EPUB, EPUB Editor & Translator · Readahead',
       description: 'Free browser-based ebook tools powered by Readahead plugins: convert PDF and scanned books to EPUB with OCR, translate EPUB books offline across 22 languages and edit EPUB files.',
-      eyebrow: 'Free browser tools · powered by Readahead plugins',
-      heading: 'Ebook tools that run right in your browser',
-      lead: 'Convert PDFs to EPUB with OCR, translate whole books offline or edit an EPUB. Everything runs locally on your device—no account, no uploads, no limits—and you can open the finished book straight in Readahead.',
-      privacyBadge: '100% local in your browser · your files never leave your device',
+      heading: 'Ebook tools in your browser',
+      lead: 'Make an EPUB from a PDF, translate a book or fix one. It all runs in your browser, so your files stay on your device, and you don’t need an account.',
       cards: {
         pdfToEpub: {
-          title: 'PDF to EPUB Converter (+ OCR)',
-          badge: 'PdfToEpub plugin',
-          description: 'Turn PDFs and scanned pages into flowing EPUB or searchable PDF. Inspect every page, fix paragraphs, crop illustrations, and run 11-language OCR offline.',
-          cta: 'Open converter',
-          pluginNote: 'No page limit · 11 OCR languages',
+          title: 'PDF to EPUB',
+          description: 'For PDFs and scans. Check each page, fix broken paragraphs and crop pictures, then save an EPUB or a searchable PDF. Reads scanned text in 11 languages.',
+          cta: 'Convert a PDF',
         },
         translateEpub: {
-          title: 'EPUB & Book Translator',
-          badge: 'BookTranslator plugin',
-          description: 'Translate EPUB, FB2, TXT, and Markdown books across 22 languages using offline Mozilla Firefox Translations neural models, with optional bilingual layout.',
-          cta: 'Open translator',
-          pluginNote: '22 languages · optional bilingual edition',
+          title: 'Translate a book',
+          description: 'Takes EPUB, FB2, TXT and Markdown, in 22 languages, and can keep the original alongside. The first time, it downloads a language pack.',
+          cta: 'Translate a book',
         },
         editEpub: {
-          title: 'EPUB Editor',
-          badge: 'Readahead editor',
-          description: 'Fix typos, rework chapters, add pictures and footnotes, find and replace across the whole book, then save the EPUB to your device.',
-          cta: 'Open editor',
-          pluginNote: 'Page view and code view',
+          title: 'EPUB editor',
+          description: 'Fix typos, rework chapters, add pictures and footnotes or replace text across the whole book, then save the file.',
+          cta: 'Edit an EPUB',
         },
       },
-      ctaTitle: 'Want these built right into your library?',
-      ctaBody: 'Readahead is a free, open-source ebook reader for Windows, Mac, Linux, Android, iOS, and Web—with both plugins installable in one click.',
-      ctaWeb: 'Open Readahead Web',
-      ctaDownload: 'Download free app',
-      ctaPlugins: 'Browse plugin store',
+      intoLabel: 'Translate into',
+      scansLabel: 'Scans in',
+      ctaTitle: 'In the app',
+      ctaBody: 'The converter and translator are also plugins for Readahead, a free and open-source reader for Windows, macOS, Linux, Android, iOS and the web. The editor is part of the app.',
+      ctaWeb: 'Open in the browser',
+      ctaDownload: 'Download the app',
+      ctaPlugins: 'Plugin store',
     },
     nav: {
       home: 'Readahead',
@@ -204,37 +196,31 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
     hub: {
       title: 'Инструменты для книг: PDF в EPUB, редактор и переводчик EPUB · Readahead',
       description: 'Бесплатные браузерные инструменты на основе плагинов Readahead: конвертация PDF и сканов в EPUB с OCR офлайн-перевод книг EPUB на 22 языка и редактор EPUB.',
-      eyebrow: 'Бесплатные инструменты в браузере · на плагинах Readahead',
-      heading: 'Инструменты для книг прямо в браузере',
-      lead: 'Превращайте PDF и сканы в EPUB с распознаванием текста, переводите книги целиком офлайн или редактируйте EPUB. Всё работает локально — без аккаунта и загрузки файлов на сервер — а готовую книгу можно сразу открыть в Readahead.',
-      privacyBadge: '100% локально в браузере · файлы не покидают ваше устройство',
+      heading: 'Инструменты для книг в браузере',
+      lead: 'Сделайте EPUB из PDF, переведите книгу или исправьте её. Всё работает в браузере: файлы остаются на вашем устройстве, аккаунт не нужен.',
       cards: {
         pdfToEpub: {
-          title: 'Конвертер PDF в EPUB (+ OCR)',
-          badge: 'Плагин PdfToEpub',
-          description: 'Превращает PDF и сканы в EPUB с перетекающим текстом или в PDF с текстовым слоем. Редактор абзацев, вырезка иллюстраций и офлайн-OCR на 11 языках.',
-          cta: 'Открыть конвертер',
-          pluginNote: 'Без лимита страниц · 11 языков OCR',
+          title: 'PDF в EPUB',
+          description: 'Для PDF и сканов. Проверьте каждую страницу, соедините разорванные абзацы, обрежьте картинки и сохраните EPUB или PDF с поиском. Распознаёт текст на 11 языках.',
+          cta: 'Конвертировать PDF',
         },
         translateEpub: {
-          title: 'Переводчик книг EPUB',
-          badge: 'Плагин BookTranslator',
-          description: 'Переводит книги EPUB, FB2, TXT и Markdown на 22 языка с помощью офлайн-нейросетей Mozilla Firefox Translations. Есть двуязычный режим.',
-          cta: 'Открыть переводчик',
-          pluginNote: '22 языка · двуязычный режим',
+          title: 'Перевод книги',
+          description: 'Переводит EPUB, FB2, TXT и Markdown на 22 языка и может оставить оригинал рядом. В первый раз скачивает языковой пакет.',
+          cta: 'Перевести книгу',
         },
         editEpub: {
           title: 'Редактор EPUB',
-          badge: 'Редактор Readahead',
-          description: 'Исправляйте опечатки, переделывайте главы, добавляйте картинки и сноски, ищите и заменяйте по всей книге и сохраняйте EPUB на своё устройство.',
-          cta: 'Открыть редактор',
-          pluginNote: 'Режим страницы и режим кода',
+          description: 'Исправляйте опечатки, переписывайте главы, добавляйте картинки и сноски, заменяйте текст по всей книге и сохраняйте файл.',
+          cta: 'Редактировать EPUB',
         },
       },
-      ctaTitle: 'Хотите эти инструменты прямо в своей библиотеке?',
-      ctaBody: 'Readahead — бесплатная читалка с открытым кодом для Windows, Mac, Linux, Android, iOS и веба. Оба плагина ставятся в один клик.',
-      ctaWeb: 'Открыть Readahead Web',
-      ctaDownload: 'Скачать бесплатно',
+      intoLabel: 'Языки перевода',
+      scansLabel: 'Языки сканов',
+      ctaTitle: 'В приложении',
+      ctaBody: 'Конвертер и переводчик есть и в виде плагинов для Readahead, бесплатной читалки с открытым кодом для Windows, macOS, Linux, Android, iOS и браузера. Редактор встроен в приложение.',
+      ctaWeb: 'Открыть в браузере',
+      ctaDownload: 'Скачать приложение',
       ctaPlugins: 'Каталог плагинов',
     },
     nav: {
@@ -319,38 +305,32 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
     hub: {
       title: 'Unelte pentru cărți: PDF în EPUB, editor și traducător EPUB · Readahead',
       description: 'Unelte gratuite direct în browser bazate pe pluginurile Readahead: convertește PDF și scanări în EPUB cu OCR traduce EPUB offline în 22 de limbi și editează fișiere EPUB.',
-      eyebrow: 'Unelte gratuite în browser · bazate pe pluginurile Readahead',
-      heading: 'Unelte pentru cărți, direct în browser',
-      lead: 'Transformă PDF-uri în EPUB cu OCR, traduce cărți întregi offline sau editează un EPUB. Totul rulează local pe dispozitivul tău — fără cont și fără încărcare pe server — și poți citi cartea direct în Readahead.',
-      privacyBadge: '100% local în browser · fișierele tale nu părăsesc dispozitivul',
+      heading: 'Unelte pentru cărți în browser',
+      lead: 'Fă un EPUB dintr-un PDF, tradu o carte sau corecteaz-o. Totul rulează în browser: fișierele rămân pe dispozitivul tău și nu ai nevoie de cont.',
       cards: {
         pdfToEpub: {
-          title: 'Convertor PDF în EPUB (+ OCR)',
-          badge: 'Plugin PdfToEpub',
-          description: 'Transformă PDF-uri și pagini scanate în EPUB cu text adaptabil sau PDF cu text căutabil. Verifică paginile, decupează ilustrații și rulează OCR offline în 11 limbi.',
-          cta: 'Deschide convertorul',
-          pluginNote: 'Fără limită de pagini · 11 limbi OCR',
+          title: 'PDF în EPUB',
+          description: 'Pentru PDF-uri și scanări. Verifici fiecare pagină, repari paragrafele rupte, decupezi imaginile și salvezi un EPUB sau un PDF în care poți căuta. Recunoaște text în 11 limbi.',
+          cta: 'Convertește un PDF',
         },
         translateEpub: {
-          title: 'Traducător EPUB și cărți',
-          badge: 'Plugin BookTranslator',
-          description: 'Traduce cărți EPUB, FB2, TXT și Markdown în 22 de limbi cu modelele neuronale offline Mozilla Firefox Translations, inclusiv mod bilingv.',
-          cta: 'Deschide traducătorul',
-          pluginNote: '22 de limbi · ediție bilingvă opțională',
+          title: 'Traducerea unei cărți',
+          description: 'Traduce EPUB, FB2, TXT și Markdown în 22 de limbi și poate păstra originalul alături. Prima dată descarcă un pachet de limbă.',
+          cta: 'Tradu o carte',
         },
         editEpub: {
           title: 'Editor EPUB',
-          badge: 'Editorul Readahead',
-          description: 'Corectează greșeli, rearanjează capitole, adaugă imagini și note de subsol, caută și înlocuiește în toată cartea, apoi salvează EPUB-ul pe dispozitiv.',
-          cta: 'Deschide editorul',
-          pluginNote: 'Vizualizare pagină și cod',
+          description: 'Corectezi greșeli, rescrii capitole, adaugi imagini și note de subsol sau înlocuiești text în toată cartea, apoi salvezi fișierul.',
+          cta: 'Editează un EPUB',
         },
       },
-      ctaTitle: 'Vrei aceste unelte direct în biblioteca ta?',
-      ctaBody: 'Readahead este un cititor de cărți gratuit și open-source pentru Windows, Mac, Linux, Android, iOS și Web — ambele pluginuri se instalează dintr-un clic.',
-      ctaWeb: 'Deschide Readahead Web',
-      ctaDownload: 'Descarcă aplicația gratuită',
-      ctaPlugins: 'Vezi magazinul de pluginuri',
+      intoLabel: 'Limbi de traducere',
+      scansLabel: 'Limbi pentru scanări',
+      ctaTitle: 'În aplicație',
+      ctaBody: 'Convertorul și traducătorul există și ca pluginuri pentru Readahead, un cititor gratuit și open source pentru Windows, macOS, Linux, Android, iOS și web. Editorul face parte din aplicație.',
+      ctaWeb: 'Deschide în browser',
+      ctaDownload: 'Descarcă aplicația',
+      ctaPlugins: 'Magazinul de pluginuri',
     },
     nav: {
       home: 'Readahead',
@@ -434,38 +414,32 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
     hub: {
       title: 'Outils ebook gratuits : PDF vers EPUB, éditeur et traducteur EPUB · Readahead',
       description: 'Outils ebook gratuits dans le navigateur propulsés par les extensions Readahead : convertissez PDF et scans en EPUB avec OCR traduisez des EPUB hors ligne en 22 langues et modifiez vos fichiers EPUB.',
-      eyebrow: 'Outils gratuits dans le navigateur · extensions Readahead',
-      heading: 'Des outils ebook directement dans votre navigateur',
-      lead: 'Convertissez vos PDF en EPUB avec OCR, traduisez des livres entiers hors ligne ou modifiez un EPUB. Tout tourne en local — sans compte, sans envoi de fichier — et vous pouvez lire le résultat tout de suite dans Readahead.',
-      privacyBadge: '100 % local dans le navigateur · vos fichiers ne quittent jamais votre appareil',
+      heading: 'Outils pour vos livres, dans le navigateur',
+      lead: 'Créez un EPUB à partir d’un PDF, traduisez un livre ou corrigez-le. Tout se passe dans le navigateur : vos fichiers restent sur votre appareil, sans compte.',
       cards: {
         pdfToEpub: {
-          title: 'Convertisseur PDF vers EPUB (+ OCR)',
-          badge: 'Extension PdfToEpub',
-          description: 'Transformez vos PDF et scans en EPUB au texte fluide ou en PDF consultable. Inspectez les pages, recadrez les images et lancez l’OCR en 11 langues hors ligne.',
-          cta: 'Ouvrir le convertisseur',
-          pluginNote: 'Aucune limite de pages · 11 langues OCR',
+          title: 'PDF vers EPUB',
+          description: 'Pour les PDF et les scans. Vérifiez chaque page, recollez les paragraphes coupés, recadrez les images, puis enregistrez un EPUB ou un PDF avec recherche. Le texte scanné est reconnu en 11 langues.',
+          cta: 'Convertir un PDF',
         },
         translateEpub: {
-          title: 'Traducteur d’EPUB et de livres',
-          badge: 'Extension BookTranslator',
-          description: 'Traduisez vos livres EPUB, FB2, TXT et Markdown en 22 langues avec les modèles neuronaux hors ligne Mozilla Firefox Translations, avec option bilingue.',
-          cta: 'Ouvrir le traducteur',
-          pluginNote: '22 langues · édition bilingue en option',
+          title: 'Traduire un livre',
+          description: 'Traduit les EPUB, FB2, TXT et Markdown en 22 langues et peut garder l’original à côté. La première fois, un pack de langue est téléchargé.',
+          cta: 'Traduire un livre',
         },
         editEpub: {
           title: 'Éditeur EPUB',
-          badge: 'Éditeur Readahead',
-          description: 'Corrigez les coquilles, remaniez les chapitres, ajoutez images et notes, recherchez et remplacez dans tout le livre, puis enregistrez l’EPUB sur votre appareil.',
-          cta: 'Ouvrir l’éditeur',
-          pluginNote: 'Vue page et vue code',
+          description: 'Corrigez les coquilles, remaniez des chapitres, ajoutez des images et des notes ou remplacez du texte dans tout le livre, puis enregistrez le fichier.',
+          cta: 'Modifier un EPUB',
         },
       },
-      ctaTitle: 'Envie d’avoir ces outils directement dans votre bibliothèque ?',
-      ctaBody: 'Readahead est une liseuse gratuite et open source pour Windows, Mac, Linux, Android, iOS et Web — les deux extensions s’installent en un clic.',
-      ctaWeb: 'Ouvrir Readahead Web',
-      ctaDownload: 'Télécharger gratuitement',
-      ctaPlugins: 'Voir le catalogue d’extensions',
+      intoLabel: 'Langues de traduction',
+      scansLabel: 'Langues des scans',
+      ctaTitle: 'Dans l’application',
+      ctaBody: 'Le convertisseur et le traducteur existent aussi comme plugins de Readahead, un lecteur gratuit et open source pour Windows, macOS, Linux, Android, iOS et le web. L’éditeur fait partie de l’application.',
+      ctaWeb: 'Ouvrir dans le navigateur',
+      ctaDownload: 'Télécharger l’application',
+      ctaPlugins: 'Boutique de plugins',
     },
     nav: {
       home: 'Readahead',
