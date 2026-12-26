@@ -883,7 +883,7 @@ const fr: Messages = {
   "upd.whatsNew": "Nouveautés",
   "upd.dismiss": "Masquer l’avis de mise à jour",
   "upd.later": "Plus tard",
-  "upd.star": "Mettez une étoile sur GitHub",
+  "upd.star": "Ça vous dirait de mettre une étoile sur GitHub ?",
   "upd.whatsNewIn": "Nouveautés de Readahead {version}",
   "upd.version": "Version {version}",
   "upd.groupNew": "Nouveau",

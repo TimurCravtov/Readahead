@@ -888,7 +888,7 @@ const en = {
   "upd.whatsNew": "What's new",
   "upd.dismiss": "Dismiss update notice",
   "upd.later": "Later",
-  "upd.star": "Put a star on GitHub",
+  "upd.star": "Would you mind putting a star on GitHub?",
   "upd.whatsNewIn": "What's new in Readahead {version}",
   "upd.version": "Version {version}",
   "upd.groupNew": "New",

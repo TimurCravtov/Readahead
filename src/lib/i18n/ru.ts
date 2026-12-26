@@ -883,7 +883,7 @@ const ru: Messages = {
   "upd.whatsNew": "Что нового",
   "upd.dismiss": "Скрыть уведомление об обновлении",
   "upd.later": "Позже",
-  "upd.star": "Поставьте звезду на GitHub",
+  "upd.star": "Не поставите звезду на GitHub?",
   "upd.whatsNewIn": "Что нового в Readahead {version}",
   "upd.version": "Версия {version}",
   "upd.groupNew": "Новое",
