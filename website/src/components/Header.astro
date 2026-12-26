@@ -19,7 +19,17 @@ const sections = ['changes', 'formats', 'reading', 'notes', 'sync', 'plugins', '
       <img src={`${base}logo.svg`} alt="" width="26" height="26"> Readahead
     </a>
     <nav class="sections">
-      {home ? sections.map((id) => <a href={`#${id}`}>{t.nav[id]}</a>) : <a href="./">{t.homeLink}</a>}
+      {home ? (
+        <>
+          {sections.map((id) => <a href={`#${id}`}>{t.nav[id]}</a>)}
+          <a href="tools.html">{t.nav.tools}</a>
+        </>
+      ) : (
+        <>
+          <a href="./">{t.homeLink}</a>
+          {page !== 'tools' && <a href="tools.html">{t.nav.tools}</a>}
+        </>
+      )}
     </nav>
     <div class="top-end">
       <a class="top-web" href={WEB_APP}>{t.web.short}<Icon name="arrow-up-right" /></a>

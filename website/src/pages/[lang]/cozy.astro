@@ -3,11 +3,13 @@
 // Clicking any book's Read button opens it straight inside Readahead's embedded free-book web reader.
 import { FOLDER_NAMES, FREE_BOOKS } from '../../lib/freeBooks'
 import { LANGS, LANG_NAMES, ORIGIN, WEB_APP, file, langPaths, type Lang } from '../../lib/site'
+import { TOOL_STRINGS } from '../../lib/tools'
 import { TOY_STRINGS } from '../../lib/toys'
 
 export const getStaticPaths = langPaths
 const lang = Astro.params.lang as Lang
 const t = TOY_STRINGS[lang].cozy
+const toolsNav = TOOL_STRINGS[lang].nav
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/')
 const url = (l: string) => `${ORIGIN}${l}/${file('cozy')}`
 const locales: Record<Lang, string> = { en: 'en_US', ru: 'ru_RU', ro: 'ro_RO', fr: 'fr_FR' }
@@ -198,6 +200,8 @@ const payload = {
       <img src={`${base}logo.svg`} alt="" width="18" height="18">
       <span>{t.homeLink}</span>
     </a>
+    <span class="cozy-sep cozy-extra" aria-hidden="true">·</span>
+    <a class="cozy-extra" href="tools.html">{toolsNav.tools}</a>
     <span class="cozy-sep cozy-extra" aria-hidden="true">·</span>
     <a class="cozy-extra" href="speed-test.html">{t.speedLink}</a>
     <span class="cozy-sep cozy-extra" aria-hidden="true">·</span>

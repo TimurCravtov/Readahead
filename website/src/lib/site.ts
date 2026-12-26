@@ -4,6 +4,7 @@ import ru from '../i18n/ru.json'
 import ro from '../i18n/ro.json'
 import fr from '../i18n/fr.json'
 import { TOYS, type Toy } from './toys'
+import { TOOL_PAGES, type ToolPage } from './tools'
 
 export const LANGS = ['en', 'ru', 'ro', 'fr'] as const
 export type Lang = (typeof LANGS)[number]
@@ -15,6 +16,7 @@ export const ORIGIN = config.url.replace(/\/?$/, '/')
 export const REPO = `https://github.com/${config.repo}`
 export const RELEASES_API = `https://api.github.com/repos/${config.repo}/releases/latest`
 export const WEB_APP = config.webApp
+export const PLUGINS_SITE = config.plugins
 export const GOOGLE_SITE_VERIFICATION = config.googleSiteVerification
 
 const PLACEHOLDERS: Record<string, string> = {
@@ -49,8 +51,8 @@ export const GUIDES = [
 export type Guide = (typeof GUIDES)[number]['id']
 
 /** The pages each language has, and the file each is served as. */
-export type Page = 'index' | 'privacy' | 'terms' | 'whats-new' | Guide | Toy
-export const PAGES: Page[] = ['index', ...GUIDES.map((g) => g.id), ...TOYS, 'whats-new', 'privacy', 'terms']
+export type Page = 'index' | 'privacy' | 'terms' | 'whats-new' | Guide | Toy | ToolPage
+export const PAGES: Page[] = ['index', ...GUIDES.map((g) => g.id), ...TOOL_PAGES, ...TOYS, 'whats-new', 'privacy', 'terms']
 export const file = (page: Page) => (page === 'index' ? '' : `${page}.html`)
 
 /** For pages built once per language: src/pages/[lang]/... */

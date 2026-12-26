@@ -7,17 +7,24 @@ import Guides from '../../components/Guides.astro'
 import Shot from '../../components/Shot.astro'
 import { fragment } from '../../lib/fragments'
 import { GUIDES, langPaths, strings, type Lang } from '../../lib/site'
+import { TOOL_STRINGS } from '../../lib/tools'
 
 export const getStaticPaths = () => langPaths().flatMap(({ params }) => GUIDES.map((guide) => ({ params: { ...params, guide: guide.id }, props: { guide } })))
 const lang = Astro.params.lang as Lang
 const { guide } = Astro.props
 const all = strings(lang)
 const t = all.guides.pages[guide.id]
+const tryPdfToolCta = guide.id === 'pdf-to-epub' ? TOOL_STRINGS[lang].common.tryPdfToolCta : null
 ---
 <Base lang={lang} page={guide.id} title={t.title} description={t.description} social={{ title: t.heading, description: t.description, imageAlt: all.home.ogImageAlt }}>
   <main class="guide">
     <h1>{t.heading}</h1>
     <p class="lead">{t.lead}</p>
+    {tryPdfToolCta && (
+      <p style="margin-top:1.25rem">
+        <a class="btn btn-main" href="tools/pdf-to-epub.html"><strong>{tryPdfToolCta} →</strong></a>
+      </p>
+    )}
     {guide.shot && (
       <Get lang={lang} />
       <figure class="shot">

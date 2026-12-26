@@ -115,8 +115,8 @@ export interface ToyStrings {
 
 export const TOY_STRINGS: Record<Lang, ToyStrings> = {
   en: {
-    sectionTitle: 'Interactive web demos',
-    sectionSub: 'Try Readahead’s ideas right in your browser—no account, no upload, free public-domain books only.',
+    sectionTitle: 'Free browser tools & demos',
+    sectionSub: 'Convert PDF to EPUB, translate books offline, walk through a 3D library, or benchmark your reading speed—100% locally in your browser.',
     cozy: {
       title: 'Cozy 3D Public-Domain Library (Fireplace, Rain & Cat) · Readahead',
       description: 'Walk through a rainy 3D library with a crackling fireplace, a cat you can pet, and 12 free public-domain classics. Pull Frankenstein or Pride and Prejudice off the shelf and read it right in your browser.',
@@ -222,8 +222,8 @@ export const TOY_STRINGS: Record<Lang, ToyStrings> = {
     },
   },
   ru: {
-    sectionTitle: 'Интерактивные веб-демо',
-    sectionSub: 'Попробуйте возможности Readahead прямо в браузере — без аккаунта, без загрузки книг на сервер, только бесплатная классика.',
+    sectionTitle: 'Бесплатные инструменты и веб-демо',
+    sectionSub: 'Конвертируйте PDF в EPUB, переводите книги офлайн, гуляйте по 3D-библиотеке или проверьте скорость чтения — 100% локально в браузере.',
     cozy: {
       title: 'Уютная 3D-библиотека с классикой (камин, дождь и кот) · Readahead',
       description: 'Прогуляйтесь по дождливой 3D-комнате с камином, погладьте кота и снимите с полки любую из 12 бесплатных книг классики, чтобы читать прямо в браузере.',
@@ -329,8 +329,8 @@ export const TOY_STRINGS: Record<Lang, ToyStrings> = {
     },
   },
   ro: {
-    sectionTitle: 'Demo-uri web interactive',
-    sectionSub: 'Încearcă ideile Readahead direct în browser — fără cont, fără încărcare pe server, doar cărți gratuite din domeniul public.',
+    sectionTitle: 'Unelte gratuite în browser și demo-uri',
+    sectionSub: 'Convertește PDF în EPUB, traduce cărți offline, plimbă-te în biblioteca 3D sau măsoară-ți viteza de citire — 100% local în browser.',
     cozy: {
       title: 'Bibliotecă 3D primitoare cu 12 cărți clasice (șemineu, ploaie și pisică) · Readahead',
       description: 'Plimbă-te printr-o cameră 3D ploioasă cu șemineu, mângâie pisica și ia de pe raft oricare dintre cele 12 cărți clasice gratuite pentru a o citi direct în browser.',
@@ -436,8 +436,8 @@ export const TOY_STRINGS: Record<Lang, ToyStrings> = {
     },
   },
   fr: {
-    sectionTitle: 'Démos web interactives',
-    sectionSub: 'Essayez les idées de Readahead directement dans votre navigateur — sans compte, sans envoi de fichier, uniquement avec des classiques gratuits.',
+    sectionTitle: 'Outils gratuits et démos dans le navigateur',
+    sectionSub: 'Convertissez PDF en EPUB, traduisez des livres hors ligne, explorez la bibliothèque 3D ou testez votre vitesse — 100 % en local.',
     cozy: {
       title: 'Bibliothèque 3D cosy avec 12 classiques gratuits (feu, pluie et chat) · Readahead',
       description: 'Promenez-vous dans une pièce 3D sous la pluie avec une cheminée, un chat à caresser et 12 classiques gratuits du domaine public à lire directement dans le navigateur.',
