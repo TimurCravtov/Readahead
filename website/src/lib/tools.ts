@@ -10,6 +10,8 @@ export interface ToolCardMeta {
   title: string
   description: string
   cta: string
+  /** Short rows on the tools page: what it takes, what it saves. */
+  facts: [string, string][]
 }
 
 export interface ToolWorkspaceMeta {
@@ -92,18 +94,21 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       cards: {
         pdfToEpub: {
           title: 'PDF to EPUB',
-          description: 'For PDFs and scans. Check each page, fix broken paragraphs and crop pictures, then save an EPUB or a searchable PDF. Reads scanned text in 11 languages.',
+          description: 'Turns a PDF or a scan into a book that is comfortable to read. Check each page, fix broken paragraphs and crop pictures before you save.',
           cta: 'Convert a PDF',
+          facts: [['Takes', 'PDF, scanned or not'], ['Saves', 'EPUB or searchable PDF']],
         },
         translateEpub: {
           title: 'Translate a book',
-          description: 'Takes EPUB, FB2, TXT and Markdown, in 22 languages, and can keep the original alongside. The first time, it downloads a language pack.',
+          description: 'Translates a whole book on your own device. The first time, it downloads a language pack.',
           cta: 'Translate a book',
+          facts: [['Takes', 'EPUB, FB2, TXT, Markdown'], ['Saves', 'EPUB, with the original alongside if you like']],
         },
         editEpub: {
           title: 'EPUB editor',
-          description: 'Fix typos, rework chapters, add pictures and footnotes or replace text across the whole book, then save the file.',
+          description: 'Fix typos, rework chapters, add pictures and footnotes, or replace text across the whole book.',
           cta: 'Edit an EPUB',
+          facts: [['Takes', 'EPUB up to 150 MB'], ['Saves', 'EPUB'], ['Views', 'Page and code']],
         },
       },
       intoLabel: 'Translate into',
@@ -201,18 +206,21 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       cards: {
         pdfToEpub: {
           title: 'PDF в EPUB',
-          description: 'Для PDF и сканов. Проверьте каждую страницу, соедините разорванные абзацы, обрежьте картинки и сохраните EPUB или PDF с поиском. Распознаёт текст на 11 языках.',
+          description: 'Делает из PDF или скана книгу, которую удобно читать. Перед сохранением проверьте страницы, соедините разорванные абзацы и обрежьте картинки.',
           cta: 'Конвертировать PDF',
+          facts: [['Открывает', 'PDF, в том числе сканы'], ['Сохраняет', 'EPUB или PDF с поиском']],
         },
         translateEpub: {
           title: 'Перевод книги',
-          description: 'Переводит EPUB, FB2, TXT и Markdown на 22 языка и может оставить оригинал рядом. В первый раз скачивает языковой пакет.',
+          description: 'Переводит книгу целиком прямо на вашем устройстве. В первый раз скачивает языковой пакет.',
           cta: 'Перевести книгу',
+          facts: [['Открывает', 'EPUB, FB2, TXT, Markdown'], ['Сохраняет', 'EPUB, по желанию вместе с оригиналом']],
         },
         editEpub: {
           title: 'Редактор EPUB',
-          description: 'Исправляйте опечатки, переписывайте главы, добавляйте картинки и сноски, заменяйте текст по всей книге и сохраняйте файл.',
+          description: 'Исправляйте опечатки, переписывайте главы, добавляйте картинки и сноски, заменяйте текст по всей книге.',
           cta: 'Редактировать EPUB',
+          facts: [['Открывает', 'EPUB до 150 МБ'], ['Сохраняет', 'EPUB'], ['Режимы', 'Страница и код']],
         },
       },
       intoLabel: 'Языки перевода',
@@ -310,18 +318,21 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       cards: {
         pdfToEpub: {
           title: 'PDF în EPUB',
-          description: 'Pentru PDF-uri și scanări. Verifici fiecare pagină, repari paragrafele rupte, decupezi imaginile și salvezi un EPUB sau un PDF în care poți căuta. Recunoaște text în 11 limbi.',
+          description: 'Face dintr-un PDF sau dintr-o scanare o carte plăcută de citit. Verifici paginile, repari paragrafele rupte și decupezi imaginile înainte de salvare.',
           cta: 'Convertește un PDF',
+          facts: [['Deschide', 'PDF, inclusiv scanat'], ['Salvează', 'EPUB sau PDF cu căutare']],
         },
         translateEpub: {
           title: 'Traducerea unei cărți',
-          description: 'Traduce EPUB, FB2, TXT și Markdown în 22 de limbi și poate păstra originalul alături. Prima dată descarcă un pachet de limbă.',
+          description: 'Traduce o carte întreagă chiar pe dispozitivul tău. Prima dată descarcă un pachet de limbă.',
           cta: 'Tradu o carte',
+          facts: [['Deschide', 'EPUB, FB2, TXT, Markdown'], ['Salvează', 'EPUB, cu originalul alături dacă vrei']],
         },
         editEpub: {
           title: 'Editor EPUB',
-          description: 'Corectezi greșeli, rescrii capitole, adaugi imagini și note de subsol sau înlocuiești text în toată cartea, apoi salvezi fișierul.',
+          description: 'Corectezi greșeli, rescrii capitole, adaugi imagini și note de subsol sau înlocuiești text în toată cartea.',
           cta: 'Editează un EPUB',
+          facts: [['Deschide', 'EPUB de până la 150 MB'], ['Salvează', 'EPUB'], ['Vizualizări', 'Pagină și cod']],
         },
       },
       intoLabel: 'Limbi de traducere',
@@ -419,18 +430,21 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       cards: {
         pdfToEpub: {
           title: 'PDF vers EPUB',
-          description: 'Pour les PDF et les scans. Vérifiez chaque page, recollez les paragraphes coupés, recadrez les images, puis enregistrez un EPUB ou un PDF avec recherche. Le texte scanné est reconnu en 11 langues.',
+          description: 'Transforme un PDF ou un scan en un livre agréable à lire. Vérifiez chaque page, recollez les paragraphes coupés et recadrez les images avant d’enregistrer.',
           cta: 'Convertir un PDF',
+          facts: [['Ouvre', 'PDF, scanné ou non'], ['Enregistre', 'EPUB ou PDF avec recherche']],
         },
         translateEpub: {
           title: 'Traduire un livre',
-          description: 'Traduit les EPUB, FB2, TXT et Markdown en 22 langues et peut garder l’original à côté. La première fois, un pack de langue est téléchargé.',
+          description: 'Traduit un livre entier sur votre appareil. La première fois, un pack de langue est téléchargé.',
           cta: 'Traduire un livre',
+          facts: [['Ouvre', 'EPUB, FB2, TXT, Markdown'], ['Enregistre', 'EPUB, avec l’original à côté si vous voulez']],
         },
         editEpub: {
           title: 'Éditeur EPUB',
-          description: 'Corrigez les coquilles, remaniez des chapitres, ajoutez des images et des notes ou remplacez du texte dans tout le livre, puis enregistrez le fichier.',
+          description: 'Corrigez les coquilles, remaniez des chapitres, ajoutez des images et des notes ou remplacez du texte dans tout le livre.',
           cta: 'Modifier un EPUB',
+          facts: [['Ouvre', 'EPUB jusqu’à 150 Mo'], ['Enregistre', 'EPUB'], ['Vues', 'Page et code']],
         },
       },
       intoLabel: 'Langues de traduction',
