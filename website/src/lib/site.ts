@@ -51,8 +51,8 @@ export const GUIDES = [
 export type Guide = (typeof GUIDES)[number]['id']
 
 /** The pages each language has, and the file each is served as. */
-export type Page = 'index' | 'privacy' | 'terms' | 'whats-new' | Guide | Toy | ToolPage
-export const PAGES: Page[] = ['index', ...GUIDES.map((g) => g.id), ...TOOL_PAGES, ...TOYS, 'whats-new', 'privacy', 'terms']
+export type Page = 'index' | 'themes' | 'privacy' | 'terms' | 'whats-new' | Guide | Toy | ToolPage
+export const PAGES: Page[] = ['index', ...GUIDES.map((g) => g.id), ...TOOL_PAGES, ...TOYS, 'themes', 'whats-new', 'privacy', 'terms']
 export const file = (page: Page) => (page === 'index' ? '' : `${page}.html`)
 
 /** For pages built once per language: src/pages/[lang]/... */
