@@ -22,14 +22,24 @@
 </script>
 
 <Dialog title={initial ? t('note.edit') : t('note.add')} compact width={560} onClose={onCancel} action={{ label: t('ui.save'), run: () => onSave(note) }}>
-  <p class="quote">{quote}</p>
+  <blockquote class="quote">
+    <p>{quote}</p>
+    <span class="mark" aria-hidden="true">”</span>
+  </blockquote>
   <NoteEditor bind:value={note} class="filled" label={t('note.label')} hint={t('note.placeholder')} />
 </Dialog>
 
 <style>
+  /* The passage as a quotation: in a box of its own, with the closing mark large at its right. */
   .quote {
-    margin: 0; padding-left: 0.6rem; border-left: 3px solid var(--accent); color: var(--muted); font-size: 0.84rem; line-height: 1.4;
+    display: flex; flex-shrink: 0; align-items: flex-start; gap: 0.9rem; margin: 0; padding: 0.8rem 1rem; border-radius: 10px;
+    background: color-mix(in srgb, var(--fg) 6%, transparent);
+  }
+  .quote p {
+    flex: 1; min-width: 0; margin: 0; font-size: 0.9rem; line-height: 1.5; overflow-wrap: anywhere;
     display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
   }
-  :global(html.mobile) .quote { font-size: 0.9rem; }
+  /* The glyph sits at the top of a tall line: only that part is given room. */
+  .mark { flex-shrink: 0; height: 1.7rem; font: 3.6rem/1 Georgia, 'Noto Serif', serif; color: var(--accent); user-select: none; }
+  :global(html.mobile) .quote p { font-size: 0.95rem; }
 </style>
