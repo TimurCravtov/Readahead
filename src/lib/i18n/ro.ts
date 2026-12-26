@@ -883,6 +883,7 @@ const ro: Messages = {
   "upd.whatsNew": "Ce e nou",
   "upd.dismiss": "Ascunde anunțul de actualizare",
   "upd.later": "Mai târziu",
+  "upd.star": "Dă o stea pe GitHub",
   "upd.whatsNewIn": "Ce e nou în Readahead {version}",
   "upd.version": "Versiunea {version}",
   "upd.groupNew": "Nou",
