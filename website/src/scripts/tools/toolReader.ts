@@ -20,7 +20,8 @@ export interface ReaderOverlayOptions {
 }
 
 export interface ToolReaderController {
-  open(bookId: string): Promise<void>
+  /** `edit` opens it in Readahead's book editor rather than its reader. */
+  open(bookId: string, edit?: boolean): Promise<void>
   close(): void
   isOpen(): boolean
 }
@@ -54,18 +55,23 @@ export function createToolReader(overlay: HTMLElement, options: ReaderOverlayOpt
   let iframe: HTMLIFrameElement | null = null
   let iframeReady = false
   let supportsLocalBook = false
+  let supportsEditor = false
+  let wantsEdit = false
   let pendingTransfer = false
   let hintTimer = 0
   let resolvedWebAppPromise: Promise<string> | null = null
 
+  /** Whether the app in the frame can do what is asked of it: an older one would read a book meant to be edited. */
+  const capable = () => supportsLocalBook && (!wantsEdit || supportsEditor)
+
   function sendBookToIframe() {
-    if (!currentRecord || !iframe?.contentWindow || !supportsLocalBook) return
+    if (!currentRecord || !iframe?.contentWindow || !capable()) return
     pendingTransfer = false
     clearTimeout(hintTimer)
     statusEl.hidden = true
     const copy = new Uint8Array(currentRecord.bytes.slice(0))
     iframe.contentWindow.postMessage(
-      { type: 'readahead-open-local-book', name: currentRecord.fileName, bytes: copy },
+      { type: 'readahead-open-local-book', name: currentRecord.fileName, bytes: copy, edit: wantsEdit },
       '*',
       [copy.buffer],
     )
@@ -86,13 +92,14 @@ export function createToolReader(overlay: HTMLElement, options: ReaderOverlayOpt
     if (e.key === 'Escape' && !overlay.hidden) close()
   })
   window.addEventListener('message', (e) => {
-    const data = e.data as { type?: string; localBook?: boolean } | null
+    const data = e.data as { type?: string; localBook?: boolean; editor?: boolean } | null
     if (!data?.type) return
     if (data.type === 'readahead-embed-ready') {
       iframeReady = true
       supportsLocalBook = Boolean(data.localBook)
+      supportsEditor = Boolean(data.editor)
       if (pendingTransfer) {
-        if (supportsLocalBook) {
+        if (capable()) {
           sendBookToIframe()
         } else {
           pendingTransfer = false
@@ -106,10 +113,13 @@ export function createToolReader(overlay: HTMLElement, options: ReaderOverlayOpt
   })
 
   return {
-    async open(bookId: string) {
+    async open(bookId: string, edit = false) {
       const rec = await getToolBookRecord(bookId)
       if (!rec) return
       currentRecord = rec
+      wantsEdit = edit
+      // The bytes kept here are the file as it was: an edited one is saved from the editor.
+      downloadBtn.hidden = edit
 
       titleEl.textContent = rec.title
       authorEl.textContent = [rec.author, rec.format.toUpperCase()].filter(Boolean).join(' · ')
@@ -140,10 +150,10 @@ export function createToolReader(overlay: HTMLElement, options: ReaderOverlayOpt
         iframe.setAttribute('allow', 'clipboard-read; clipboard-write')
         iframe.src = embedUrl
         frameHost.replaceChildren(iframe)
-      } else if (iframeReady && supportsLocalBook) {
+      } else if (iframeReady && capable()) {
         iframe.title = `${rec.title} — Readahead`
         sendBookToIframe()
-      } else if (iframeReady && !supportsLocalBook) {
+      } else if (iframeReady) {
         pendingTransfer = false
         statusEl.textContent = s.dropHint
         statusEl.hidden = false

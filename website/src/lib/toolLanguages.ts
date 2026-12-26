@@ -528,6 +528,172 @@ export function buildPdfSeo(lang: Lang, ocr?: OcrLanguage): ToolSeoContent {
   }
 }
 
+/** The words of /tools/edit-epub/. It has no languages of its own to list. */
+type EditSeoWords = Omit<
+  ToolSeoContent,
+  'languagesTitle' | 'languagesSub' | 'allLanguagesLabel' | 'crossToolLabel' | 'ctaWeb' | 'ctaDownload' | 'breadcrumbHome' | 'breadcrumbTools' | 'breadcrumbParent'
+>
+
+const EDIT_SEO: Record<Lang, EditSeoWords> = {
+  en: {
+    title: 'Free Online EPUB Editor: Edit EPUB Files in Your Browser · Readahead',
+    description: 'Edit EPUB files online for free: fix typos, change chapters, add pictures and footnotes, find and replace, then download the EPUB. No sign-up, no upload.',
+    h1: 'Online EPUB Editor',
+    lead: 'Open an EPUB, change its text the way you would in a word processor or in its code, and save it back to your device. The book stays in your browser.',
+    eyebrow: 'Free EPUB editor · no sign-up',
+    howToTitle: 'How to edit an EPUB file',
+    steps: [
+      { title: 'Open your EPUB', text: 'Drop the file on this page or pick it with Upload EPUB.' },
+      { title: 'Make your changes', text: 'Edit a chapter in page view or code view, and add, split, merge or delete chapters.' },
+      { title: 'Save the book', text: 'In Save options, choose “Save book to file” to download the edited EPUB.' },
+    ],
+    featuresTitle: 'What you can do in the editor',
+    features: [
+      { title: 'Page view and code view', text: 'Type straight into the page, or edit the XHTML with a live preview beside it.' },
+      { title: 'Chapters', text: 'Add, rename, delete, split and merge the files of the book.' },
+      { title: 'Find and replace', text: 'In one chapter or across the whole book, with match case.' },
+      { title: 'Pictures, footnotes and links', text: 'Insert pictures with alt text, write footnotes and link to a chapter or a web address.' },
+      { title: 'Styles', text: 'Open the book’s CSS files and change how it looks.' },
+      { title: 'Versions', text: 'Keep named versions, and go back to the original file whenever you like.' },
+    ],
+    faqTitle: 'Questions about editing EPUB files',
+    faqs: [
+      { q: 'Is this EPUB editor free?', a: 'Yes. There is no account to make and nothing to pay.' },
+      { q: 'Is my book uploaded?', a: 'No. It is opened and edited in your browser and is not sent to our servers. If you have connected Google Drive sync in Readahead Web, books in that library are synced to your own Drive.' },
+      { q: 'Can I change the title, author or cover?', a: 'This editor works on the book’s text and files. To change its details or cover, open the book in Readahead and edit its details.' },
+      { q: 'Can it edit a book with DRM?', a: 'No. A protected book can’t be edited, and this tool does not remove protection.' },
+      { q: 'How large can the file be?', a: 'Up to 150 MB.' },
+      { q: 'Does it work on a phone?', a: 'Yes. On a small screen the editor shows the files, the code and the page as tabs.' },
+    ],
+    crossToolTitle: 'Translate an EPUB',
+    crossToolText: 'Turn a whole book into another language, offline in your browser.',
+    crossToolCta: 'Open the translator',
+    ctaTitle: 'Edit books in your own library',
+    ctaBody: 'Readahead is a free, open-source ebook reader with this editor built in, for Windows, Mac, Linux, Android, iOS and the web.',
+    breadcrumbCurrent: 'EPUB Editor',
+  },
+  ru: {
+    title: 'Бесплатный онлайн-редактор EPUB: правьте книги в браузере · Readahead',
+    description: 'Редактируйте EPUB онлайн бесплатно: исправляйте опечатки, меняйте главы, добавляйте картинки и сноски, заменяйте по всей книге и скачивайте EPUB. Без регистрации.',
+    h1: 'Онлайн-редактор EPUB',
+    lead: 'Откройте EPUB, меняйте текст как в текстовом редакторе или прямо в коде и сохраняйте книгу обратно на устройство. Книга остаётся в вашем браузере.',
+    eyebrow: 'Бесплатный редактор EPUB · без регистрации',
+    howToTitle: 'Как отредактировать файл EPUB',
+    steps: [
+      { title: 'Откройте EPUB', text: 'Перетащите файл на эту страницу или выберите его кнопкой «Загрузить EPUB».' },
+      { title: 'Внесите изменения', text: 'Правьте главу в режиме страницы или кода, добавляйте, разделяйте, объединяйте и удаляйте главы.' },
+      { title: 'Сохраните книгу', text: 'В параметрах сохранения выберите сохранение в файл, чтобы скачать изменённый EPUB.' },
+    ],
+    featuresTitle: 'Что умеет редактор',
+    features: [
+      { title: 'Режим страницы и режим кода', text: 'Печатайте прямо на странице или правьте XHTML с предпросмотром рядом.' },
+      { title: 'Главы', text: 'Добавляйте, переименовывайте, удаляйте, разделяйте и объединяйте файлы книги.' },
+      { title: 'Поиск и замена', text: 'В одной главе или по всей книге, с учётом регистра.' },
+      { title: 'Картинки, сноски и ссылки', text: 'Вставляйте картинки с описанием, пишите сноски и ставьте ссылки на главы и сайты.' },
+      { title: 'Стили', text: 'Открывайте CSS-файлы книги и меняйте её внешний вид.' },
+      { title: 'Версии', text: 'Сохраняйте именованные версии и в любой момент возвращайтесь к исходному файлу.' },
+    ],
+    faqTitle: 'Вопросы о редактировании EPUB',
+    faqs: [
+      { q: 'Редактор EPUB бесплатный?', a: 'Да. Не нужно регистрироваться и платить.' },
+      { q: 'Моя книга куда-то загружается?', a: 'Нет. Она открывается и редактируется в браузере и не отправляется на наши серверы. Если в веб-версии Readahead подключена синхронизация с Google Диском, книги из этой библиотеки копируются на ваш Диск.' },
+      { q: 'Можно ли изменить название, автора или обложку?', a: 'Этот редактор работает с текстом и файлами книги. Чтобы изменить сведения или обложку, откройте книгу в Readahead и отредактируйте сведения.' },
+      { q: 'Можно ли редактировать книгу с DRM?', a: 'Нет. Защищённую книгу редактировать нельзя, и этот инструмент не снимает защиту.' },
+      { q: 'Какого размера может быть файл?', a: 'До 150 МБ.' },
+      { q: 'Работает ли на телефоне?', a: 'Да. На маленьком экране файлы, код и страница показываются вкладками.' },
+    ],
+    crossToolTitle: 'Перевести EPUB',
+    crossToolText: 'Переведите всю книгу на другой язык прямо в браузере, без отправки на сервер.',
+    crossToolCta: 'Открыть переводчик',
+    ctaTitle: 'Редактируйте книги в своей библиотеке',
+    ctaBody: 'Readahead — бесплатная читалка с открытым кодом и этим редактором внутри, для Windows, Mac, Linux, Android, iOS и веба.',
+    breadcrumbCurrent: 'Редактор EPUB',
+  },
+  ro: {
+    title: 'Editor EPUB online gratuit: editează cărți în browser · Readahead',
+    description: 'Editează fișiere EPUB online, gratuit: corectează greșeli, schimbă capitole, adaugă imagini și note, caută și înlocuiește, apoi descarcă EPUB-ul. Fără cont.',
+    h1: 'Editor EPUB online',
+    lead: 'Deschide un EPUB, schimbă-i textul ca într-un editor de documente sau direct în cod și salvează-l înapoi pe dispozitiv. Cartea rămâne în browserul tău.',
+    eyebrow: 'Editor EPUB gratuit · fără cont',
+    howToTitle: 'Cum editezi un fișier EPUB',
+    steps: [
+      { title: 'Deschide EPUB-ul', text: 'Trage fișierul pe această pagină sau alege-l cu „Încarcă EPUB”.' },
+      { title: 'Fă modificările', text: 'Editează un capitol în vizualizarea pagină sau cod și adaugă, împarte, unește sau șterge capitole.' },
+      { title: 'Salvează cartea', text: 'În opțiunile de salvare, alege salvarea într-un fișier pentru a descărca EPUB-ul modificat.' },
+    ],
+    featuresTitle: 'Ce poți face în editor',
+    features: [
+      { title: 'Vizualizare pagină și cod', text: 'Scrie direct în pagină sau editează XHTML-ul cu previzualizare alături.' },
+      { title: 'Capitole', text: 'Adaugă, redenumește, șterge, împarte și unește fișierele cărții.' },
+      { title: 'Caută și înlocuiește', text: 'Într-un capitol sau în toată cartea, ținând cont de majuscule.' },
+      { title: 'Imagini, note și linkuri', text: 'Inserează imagini cu descriere, scrie note de subsol și leagă capitole sau adrese web.' },
+      { title: 'Stiluri', text: 'Deschide fișierele CSS ale cărții și schimbă felul în care arată.' },
+      { title: 'Versiuni', text: 'Păstrează versiuni cu nume și revino oricând la fișierul original.' },
+    ],
+    faqTitle: 'Întrebări despre editarea fișierelor EPUB',
+    faqs: [
+      { q: 'Editorul EPUB este gratuit?', a: 'Da. Nu trebuie cont și nu costă nimic.' },
+      { q: 'Cartea mea este încărcată undeva?', a: 'Nu. Se deschide și se editează în browser și nu ajunge pe serverele noastre. Dacă ai conectat sincronizarea cu Google Drive în Readahead Web, cărțile din acea bibliotecă se sincronizează în Drive-ul tău.' },
+      { q: 'Pot schimba titlul, autorul sau coperta?', a: 'Editorul lucrează cu textul și fișierele cărții. Pentru detalii sau copertă, deschide cartea în Readahead și editează-i detaliile.' },
+      { q: 'Poate edita o carte cu DRM?', a: 'Nu. O carte protejată nu poate fi editată, iar acest instrument nu elimină protecția.' },
+      { q: 'Cât de mare poate fi fișierul?', a: 'Până la 150 MB.' },
+      { q: 'Funcționează pe telefon?', a: 'Da. Pe un ecran mic, fișierele, codul și pagina apar ca file.' },
+    ],
+    crossToolTitle: 'Traduce un EPUB',
+    crossToolText: 'Tradu o carte întreagă în altă limbă, direct în browser.',
+    crossToolCta: 'Deschide traducătorul',
+    ctaTitle: 'Editează cărțile din biblioteca ta',
+    ctaBody: 'Readahead este un cititor de cărți gratuit, cu sursă deschisă, care are acest editor inclus, pentru Windows, Mac, Linux, Android, iOS și web.',
+    breadcrumbCurrent: 'Editor EPUB',
+  },
+  fr: {
+    title: 'Éditeur EPUB en ligne gratuit : modifiez vos livres · Readahead',
+    description: 'Modifiez des fichiers EPUB en ligne gratuitement : coquilles, chapitres, images, notes, rechercher-remplacer, puis téléchargez l’EPUB. Sans compte ni envoi.',
+    h1: 'Éditeur EPUB en ligne',
+    lead: 'Ouvrez un EPUB, modifiez son texte comme dans un traitement de texte ou directement dans son code, puis enregistrez-le sur votre appareil. Le livre reste dans votre navigateur.',
+    eyebrow: 'Éditeur EPUB gratuit · sans compte',
+    howToTitle: 'Comment modifier un fichier EPUB',
+    steps: [
+      { title: 'Ouvrez votre EPUB', text: 'Déposez le fichier sur cette page ou choisissez-le avec « Importer un EPUB ».' },
+      { title: 'Faites vos changements', text: 'Modifiez un chapitre en vue page ou en vue code, et ajoutez, divisez, fusionnez ou supprimez des chapitres.' },
+      { title: 'Enregistrez le livre', text: 'Dans les options d’enregistrement, choisissez l’enregistrement dans un fichier pour télécharger l’EPUB modifié.' },
+    ],
+    featuresTitle: 'Ce que permet l’éditeur',
+    features: [
+      { title: 'Vue page et vue code', text: 'Écrivez directement dans la page, ou modifiez le XHTML avec un aperçu à côté.' },
+      { title: 'Chapitres', text: 'Ajoutez, renommez, supprimez, divisez et fusionnez les fichiers du livre.' },
+      { title: 'Rechercher et remplacer', text: 'Dans un chapitre ou dans tout le livre, en respectant la casse.' },
+      { title: 'Images, notes et liens', text: 'Insérez des images avec texte alternatif, rédigez des notes et liez un chapitre ou une adresse web.' },
+      { title: 'Styles', text: 'Ouvrez les fichiers CSS du livre et changez son apparence.' },
+      { title: 'Versions', text: 'Gardez des versions nommées et revenez au fichier d’origine quand vous voulez.' },
+    ],
+    faqTitle: 'Questions sur la modification des EPUB',
+    faqs: [
+      { q: 'Cet éditeur EPUB est-il gratuit ?', a: 'Oui. Aucun compte à créer et rien à payer.' },
+      { q: 'Mon livre est-il envoyé quelque part ?', a: 'Non. Il est ouvert et modifié dans votre navigateur et n’est pas envoyé à nos serveurs. Si vous avez connecté la synchronisation Google Drive dans Readahead Web, les livres de cette bibliothèque sont synchronisés sur votre Drive.' },
+      { q: 'Puis-je changer le titre, l’auteur ou la couverture ?', a: 'Cet éditeur travaille sur le texte et les fichiers du livre. Pour ses informations ou sa couverture, ouvrez le livre dans Readahead et modifiez ses détails.' },
+      { q: 'Peut-on modifier un livre avec DRM ?', a: 'Non. Un livre protégé ne peut pas être modifié, et cet outil ne retire pas la protection.' },
+      { q: 'Quelle taille maximale pour le fichier ?', a: 'Jusqu’à 150 Mo.' },
+      { q: 'Fonctionne-t-il sur téléphone ?', a: 'Oui. Sur un petit écran, les fichiers, le code et la page s’affichent en onglets.' },
+    ],
+    crossToolTitle: 'Traduire un EPUB',
+    crossToolText: 'Traduisez un livre entier dans une autre langue, dans votre navigateur.',
+    crossToolCta: 'Ouvrir le traducteur',
+    ctaTitle: 'Modifiez les livres de votre bibliothèque',
+    ctaBody: 'Readahead est un lecteur d’ebooks gratuit et open source avec cet éditeur intégré, pour Windows, Mac, Linux, Android, iOS et le web.',
+    breadcrumbCurrent: 'Éditeur EPUB',
+  },
+}
+
+export function buildEditSeo(lang: Lang): ToolSeoContent {
+  const { crossToolLabel, ctaWeb, ctaDownload, breadcrumbHome, breadcrumbTools } = buildPdfSeo(lang)
+  return {
+    ...EDIT_SEO[lang],
+    languagesTitle: '', languagesSub: '', allLanguagesLabel: '',
+    crossToolLabel, ctaWeb, ctaDownload, breadcrumbHome, breadcrumbTools,
+  }
+}
+
 export function buildToolJsonLd(opts: {
   pageUrl: string
   origin: string

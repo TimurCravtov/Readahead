@@ -7,6 +7,7 @@ const PRIORITY: Record<string, [string, string]> = {
   tools: ['weekly', '0.9'],
   'tools/pdf-to-epub': ['weekly', '0.9'],
   'tools/translate-epub': ['weekly', '0.9'],
+  'tools/edit-epub': ['weekly', '0.9'],
   'whats-new': ['weekly', '0.6'],
   privacy: ['yearly', '0.2'],
   terms: ['yearly', '0.2'],

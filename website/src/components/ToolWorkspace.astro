@@ -6,6 +6,7 @@ import { TOOL_STRINGS } from '../lib/tools'
 import {
   OCR_LANGUAGES,
   TRANSLATE_LANGUAGES,
+  buildEditSeo,
   buildPdfSeo,
   buildToolJsonLd,
   buildTranslateSeo,
@@ -17,7 +18,8 @@ interface Props {
   lang: Lang
   /** Page path relative to `/<lang>/`, without `.html` (e.g. `tools/translate-epub` or `tools/translate-epub/to-spanish`). */
   pagePath: string
-  pluginId: 'PdfToEpub' | 'BookTranslator'
+  /** `BookEditor` is no plugin: the page hands the file to the app's own editor (scripts/tools/editHost.ts). */
+  pluginId: 'PdfToEpub' | 'BookTranslator' | 'BookEditor'
   accept?: string
   acceptExtensions?: string[]
   showTranslateAction?: boolean
@@ -39,11 +41,16 @@ const {
 } = Astro.props
 
 const allTools = TOOL_STRINGS[lang]
-const meta = pluginId === 'PdfToEpub' ? allTools.pdfToEpub : allTools.translateEpub
+const isEditor = pluginId === 'BookEditor'
+const meta = isEditor ? allTools.editEpub : pluginId === 'PdfToEpub' ? allTools.pdfToEpub : allTools.translateEpub
 const nav = allTools.nav
 const common = allTools.common
 
-const seo = pluginId === 'BookTranslator' ? buildTranslateSeo(lang, targetLanguage) : buildPdfSeo(lang, ocrLanguage)
+const seo = isEditor
+  ? buildEditSeo(lang)
+  : pluginId === 'BookTranslator'
+    ? buildTranslateSeo(lang, targetLanguage)
+    : buildPdfSeo(lang, ocrLanguage)
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/')
 const webApp = import.meta.env.PUBLIC_WEB_APP || WEB_APP
@@ -62,8 +69,8 @@ const cleanRootUrl = `${ORIGIN}${pagePath}/`
 
 const isPdf = pluginId === 'PdfToEpub'
 const isTranslator = pluginId === 'BookTranslator'
-const parentSlug = isPdf ? 'tools/pdf-to-epub' : 'tools/translate-epub'
-const crossHref = isPdf ? `${toToolsDir}translate-epub.html` : `${toToolsDir}pdf-to-epub.html`
+const parentSlug = isEditor ? 'tools/edit-epub' : isPdf ? 'tools/pdf-to-epub' : 'tools/translate-epub'
+const crossHref = isPdf || isEditor ? `${toToolsDir}translate-epub.html` : `${toToolsDir}pdf-to-epub.html`
 
 const breadcrumbs = [
   { name: seo.breadcrumbHome, url: `${ORIGIN}${lang}/` },
@@ -114,7 +121,8 @@ const payload = {
     closeBtn: common.closeBtn,
     sampleLoading: common.sampleLoading,
     sampleReady: common.sampleReady,
-    reader: common.reader,
+    // The overlay's own words for when the online app can't take the file.
+    reader: meta.unavailable ? { ...common.reader, dropHint: meta.unavailable } : common.reader,
   },
 }
 ---
@@ -385,6 +393,9 @@ const payload = {
     .tw-empty-drop p { color: var(--muted); font-size: 0.86rem; max-width: 32rem; }
     .tw-empty-drop-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.55rem; margin-top: 0.25rem; }
 
+    /* The editor page's stage is only the place to give it a file. */
+    .tw-edit-drop { margin: auto; padding: 2.6rem 1.5rem; }
+
     /* ---- Main plugin stage ---- */
     .tw-stage-wrap { position: relative; flex: 1; min-height: 0; overflow: hidden; }
     #tool-stage { width: 100%; height: 100%; }
@@ -589,10 +600,10 @@ const payload = {
     .tr-meta small { color: #a69c8e; font-size: 0.75rem; }
     .tr-bar-actions { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
     .tr-ext {
-      padding: 0.34rem 0.72rem; border-radius: 8px; background: var(--accent); color: #fff;
+      padding: 0.34rem 0.72rem; border-radius: 8px; background: #d8434f; color: #fff;
       text-decoration: none; font-size: 0.8rem; font-weight: 600; white-space: nowrap;
     }
-    .tr-ext:hover { background: color-mix(in srgb, var(--accent) 85%, #000); color: #fff; }
+    .tr-ext:hover { background: #b8303a; color: #fff; }
     .tr-link-subtle {
       padding: 0.32rem 0.65rem; border-radius: 8px; border: 1px solid rgb(255 255 255 / 0.2);
       color: #ececea; text-decoration: none; font-size: 0.8rem; white-space: nowrap;
@@ -626,6 +637,7 @@ const payload = {
         <div class="tw-tabs">
           <a href={`${toToolsDir}pdf-to-epub.html`} aria-current={isPdf ? 'page' : undefined}>{nav.pdfToEpub}</a>
           <a href={`${toToolsDir}translate-epub.html`} aria-current={isTranslator ? 'page' : undefined}>{nav.translateEpub}</a>
+          <a href={`${toToolsDir}edit-epub.html`} aria-current={isEditor ? 'page' : undefined}>{nav.editEpub}</a>
         </div>
       </nav>
 
@@ -634,10 +646,12 @@ const payload = {
           <>
             <input type="file" accept={accept} data-tool-file-input hidden>
             <button type="button" class="tw-btn-quiet tw-sample-btn" data-tool-sample>{meta.sampleBtn}</button>
+            {!isEditor && (
             <button type="button" class="tw-btn-quiet" data-tool-files title={nav.files}>
               <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h3.5l2 2.5H18a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/></svg>
               <span class="tw-label">{nav.files}</span><span class="tw-badge" data-tool-files-count hidden>0</span>
             </button>
+            )}
             <button type="button" class="tw-btn-primary" data-tool-upload>
               <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4.5M7.5 9 12 4.5 16.5 9M5 15v3a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 18v-3"/></svg>
               {meta.uploadBtn}
@@ -645,9 +659,11 @@ const payload = {
             <span class="tw-sep"></span>
           </>
         )}
+        {!isEditor && (
         <button type="button" class="tw-icon-btn" data-tool-settings title={nav.settings} aria-label={nav.settings}>
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
         </button>
+        )}
         <button type="button" class="tw-icon-btn" data-tool-theme title={nav.theme} aria-label={nav.theme}>
           <svg class="tw-moon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.500 4a8 8 0 1 0 10.5 10.500z"/></svg>
           <svg class="tw-sun" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M18.700 5.300l-1.400 1.400M6.700 17.300l-1.400 1.400"/></svg>
@@ -687,7 +703,19 @@ const payload = {
     )}
 
     <div class="tw-stage-wrap">
-      <div id="tool-stage" class="ra-page" aria-label={seo.h1}></div>
+      <div id="tool-stage" class="ra-page" aria-label={seo.h1}>
+        {isEditor && (
+          <section class="tw-empty-drop tw-edit-drop">
+            <h2>{meta.emptyTitle}</h2>
+            <p>{meta.emptyBody}</p>
+            <div class="tw-empty-drop-btns">
+              <button type="button" class="tw-btn-primary" data-empty-upload>{meta.uploadBtn}</button>
+              <button type="button" class="tw-btn-subtle" data-empty-sample>{meta.sampleBtn}</button>
+            </div>
+            <p class="ra-quiet">{meta.dropHint}</p>
+          </section>
+        )}
+      </div>
     </div>
   </div>
 
@@ -732,6 +760,7 @@ const payload = {
       </div>
     </section>
 
+    {!isEditor && (
     <section class="tw-seo-block">
       <h2>{seo.languagesTitle}</h2>
       <p class="tw-seo-sub">{seo.languagesSub}</p>
@@ -771,6 +800,7 @@ const payload = {
         )}
       </div>
     </section>
+    )}
 
     <section class="tw-seo-block">
       <h2>{seo.faqTitle}</h2>
@@ -852,6 +882,7 @@ const payload = {
 
   <script id="tool-host-config" type="application/json" set:html={JSON.stringify(payload)} />
   <script>
+    import { mountEditor } from '../scripts/tools/editHost'
     import { mountToolPlugin } from '../scripts/tools/toolHost'
     for (const a of document.querySelectorAll<HTMLAnchorElement>('.tw-lang-menu a')) {
       a.addEventListener('click', () => {
@@ -865,7 +896,8 @@ const payload = {
       if (open && !open.contains(e.target as Node)) open.open = false
     })
     const config = JSON.parse(document.getElementById('tool-host-config')!.textContent!)
-    mountToolPlugin(document.getElementById('tool-stage')!, config)
+    if (config.pluginId === 'BookEditor') mountEditor(config)
+    else mountToolPlugin(document.getElementById('tool-stage')!, config)
   </script>
 </body>
 </html>

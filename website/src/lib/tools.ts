@@ -3,7 +3,7 @@
 import type { Lang } from './site'
 import type { ReaderOverlayStrings } from '../scripts/tools/toolReader'
 
-export const TOOL_PAGES = ['tools', 'tools/pdf-to-epub', 'tools/translate-epub'] as const
+export const TOOL_PAGES = ['tools', 'tools/pdf-to-epub', 'tools/translate-epub', 'tools/edit-epub'] as const
 export type ToolPage = (typeof TOOL_PAGES)[number]
 
 export interface ToolCardMeta {
@@ -26,6 +26,8 @@ export interface ToolWorkspaceMeta {
   emptyTitle: string
   emptyBody: string
   unsupportedFile: string
+  /** Said where the page needs the online app and it cannot do the job (the editor page). */
+  unavailable?: string
 }
 
 export interface ToolStrings {
@@ -39,6 +41,7 @@ export interface ToolStrings {
     cards: {
       pdfToEpub: ToolCardMeta
       translateEpub: ToolCardMeta
+      editEpub: ToolCardMeta
     }
     ctaTitle: string
     ctaBody: string
@@ -51,6 +54,7 @@ export interface ToolStrings {
     tools: string
     pdfToEpub: string
     translateEpub: string
+    editEpub: string
     files: string
     settings: string
     getApp: string
@@ -58,6 +62,7 @@ export interface ToolStrings {
   }
   pdfToEpub: ToolWorkspaceMeta
   translateEpub: ToolWorkspaceMeta
+  editEpub: ToolWorkspaceMeta
   common: {
     failed: string
     fileAdded: string
@@ -82,11 +87,11 @@ export interface ToolStrings {
 export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
   en: {
     hub: {
-      title: 'Free Offline Ebook Tools: PDF to EPUB & EPUB Translator · Readahead',
-      description: 'Free browser-based ebook tools powered by Readahead plugins: convert PDF and scanned books to EPUB with OCR, and translate EPUB books offline across 22 languages—with instant reading in Readahead.',
+      title: 'Free Ebook Tools: PDF to EPUB, EPUB Editor & Translator · Readahead',
+      description: 'Free browser-based ebook tools powered by Readahead plugins: convert PDF and scanned books to EPUB with OCR, translate EPUB books offline across 22 languages and edit EPUB files.',
       eyebrow: 'Free browser tools · powered by Readahead plugins',
       heading: 'Ebook tools that run right in your browser',
-      lead: 'Convert PDFs to EPUB with OCR or translate whole books offline. Everything runs locally on your device—no account, no uploads, no limits—and you can open the finished book straight in Readahead.',
+      lead: 'Convert PDFs to EPUB with OCR, translate whole books offline or edit an EPUB. Everything runs locally on your device—no account, no uploads, no limits—and you can open the finished book straight in Readahead.',
       privacyBadge: '100% local in your browser · your files never leave your device',
       cards: {
         pdfToEpub: {
@@ -103,6 +108,13 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
           cta: 'Open translator',
           pluginNote: '22 languages · optional bilingual edition',
         },
+        editEpub: {
+          title: 'EPUB Editor',
+          badge: 'Readahead editor',
+          description: 'Fix typos, rework chapters, add pictures and footnotes, find and replace across the whole book, then save the EPUB to your device.',
+          cta: 'Open editor',
+          pluginNote: 'Page view and code view',
+        },
       },
       ctaTitle: 'Want these built right into your library?',
       ctaBody: 'Readahead is a free, open-source ebook reader for Windows, Mac, Linux, Android, iOS, and Web—with both plugins installable in one click.',
@@ -115,6 +127,7 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       tools: 'Tools',
       pdfToEpub: 'PDF → EPUB',
       translateEpub: 'Translate EPUB',
+      editEpub: 'Edit EPUB',
       files: 'Files',
       settings: 'Settings',
       getApp: 'Get app',
@@ -146,6 +159,20 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       emptyBody: 'Translation runs 100% locally in your browser with Mozilla neural models—your book is never uploaded anywhere.',
       unsupportedFile: 'Supported formats: .epub, .fb2, .fbz, .txt, .md.',
     },
+    editEpub: {
+      title: 'Free Online EPUB Editor',
+      description: 'Edit an EPUB in your browser.',
+      heading: 'EPUB Editor',
+      shortLabel: 'Edit EPUB',
+      uploadBtn: 'Upload EPUB',
+      sampleBtn: 'Try sample EPUB',
+      dropTitle: 'Drop an EPUB anywhere to edit it',
+      dropHint: 'It is edited in your browser and is not uploaded to us.',
+      emptyTitle: 'Edit an EPUB in your browser',
+      emptyBody: 'Drop an EPUB here or pick one. It opens in the editor, where you can change its text and chapters and save it back to your device.',
+      unsupportedFile: 'Please choose an .epub file.',
+      unavailable: 'The editor could not open here. Open Readahead Web, add the file, and choose Edit.',
+    },
     common: {
       failed: 'Could not start this tool on your browser.',
       fileAdded: 'Added to local workspace',
@@ -175,11 +202,11 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
   },
   ru: {
     hub: {
-      title: 'Бесплатные офлайн-инструменты: PDF в EPUB и переводчик EPUB · Readahead',
-      description: 'Бесплатные браузерные инструменты на основе плагинов Readahead: конвертация PDF и сканов в EPUB с OCR и офлайн-перевод книг EPUB на 22 языка с чтением в Readahead.',
+      title: 'Инструменты для книг: PDF в EPUB, редактор и переводчик EPUB · Readahead',
+      description: 'Бесплатные браузерные инструменты на основе плагинов Readahead: конвертация PDF и сканов в EPUB с OCR офлайн-перевод книг EPUB на 22 языка и редактор EPUB.',
       eyebrow: 'Бесплатные инструменты в браузере · на плагинах Readahead',
       heading: 'Инструменты для книг прямо в браузере',
-      lead: 'Превращайте PDF и сканы в EPUB с распознаванием текста или переводите книги целиком офлайн. Всё работает локально — без аккаунта и загрузки файлов на сервер — а готовую книгу можно сразу открыть в Readahead.',
+      lead: 'Превращайте PDF и сканы в EPUB с распознаванием текста, переводите книги целиком офлайн или редактируйте EPUB. Всё работает локально — без аккаунта и загрузки файлов на сервер — а готовую книгу можно сразу открыть в Readahead.',
       privacyBadge: '100% локально в браузере · файлы не покидают ваше устройство',
       cards: {
         pdfToEpub: {
@@ -196,6 +223,13 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
           cta: 'Открыть переводчик',
           pluginNote: '22 языка · двуязычный режим',
         },
+        editEpub: {
+          title: 'Редактор EPUB',
+          badge: 'Редактор Readahead',
+          description: 'Исправляйте опечатки, переделывайте главы, добавляйте картинки и сноски, ищите и заменяйте по всей книге и сохраняйте EPUB на своё устройство.',
+          cta: 'Открыть редактор',
+          pluginNote: 'Режим страницы и режим кода',
+        },
       },
       ctaTitle: 'Хотите эти инструменты прямо в своей библиотеке?',
       ctaBody: 'Readahead — бесплатная читалка с открытым кодом для Windows, Mac, Linux, Android, iOS и веба. Оба плагина ставятся в один клик.',
@@ -208,6 +242,7 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       tools: 'Инструменты',
       pdfToEpub: 'PDF → EPUB',
       translateEpub: 'Перевод EPUB',
+      editEpub: 'Редактор EPUB',
       files: 'Файлы',
       settings: 'Настройки',
       getApp: 'Скачать',
@@ -239,6 +274,20 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       emptyBody: 'Перевод выполняется на 100% в вашем браузере нейросетями Mozilla — книга никуда не загружается.',
       unsupportedFile: 'Поддерживаются форматы: .epub, .fb2, .fbz, .txt, .md.',
     },
+    editEpub: {
+      title: 'Бесплатный онлайн-редактор EPUB',
+      description: 'Редактируйте EPUB в браузере.',
+      heading: 'Редактор EPUB',
+      shortLabel: 'Редактор EPUB',
+      uploadBtn: 'Загрузить EPUB',
+      sampleBtn: 'Пример EPUB',
+      dropTitle: 'Перетащите EPUB, чтобы редактировать его',
+      dropHint: 'Книга редактируется в браузере и не загружается к нам.',
+      emptyTitle: 'Редактирование EPUB в браузере',
+      emptyBody: 'Перетащите сюда EPUB или выберите файл. Он откроется в редакторе: меняйте текст и главы и сохраняйте книгу обратно на устройство.',
+      unsupportedFile: 'Выберите файл .epub.',
+      unavailable: 'Не удалось открыть редактор здесь. Откройте веб-версию Readahead, добавьте файл и выберите редактирование.',
+    },
     common: {
       failed: 'Не удалось запустить инструмент в этом браузере.',
       fileAdded: 'Добавлено в локальное хранилище',
@@ -268,11 +317,11 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
   },
   ro: {
     hub: {
-      title: 'Unelte gratuite offline pentru cărți: PDF în EPUB și Traducător EPUB · Readahead',
-      description: 'Unelte gratuite direct în browser bazate pe pluginurile Readahead: convertește PDF și scanări în EPUB cu OCR și traduce EPUB offline în 22 de limbi, cu citire în Readahead.',
+      title: 'Unelte pentru cărți: PDF în EPUB, editor și traducător EPUB · Readahead',
+      description: 'Unelte gratuite direct în browser bazate pe pluginurile Readahead: convertește PDF și scanări în EPUB cu OCR traduce EPUB offline în 22 de limbi și editează fișiere EPUB.',
       eyebrow: 'Unelte gratuite în browser · bazate pe pluginurile Readahead',
       heading: 'Unelte pentru cărți, direct în browser',
-      lead: 'Transformă PDF-uri în EPUB cu OCR sau traduce cărți întregi offline. Totul rulează local pe dispozitivul tău — fără cont și fără încărcare pe server — și poți citi cartea direct în Readahead.',
+      lead: 'Transformă PDF-uri în EPUB cu OCR, traduce cărți întregi offline sau editează un EPUB. Totul rulează local pe dispozitivul tău — fără cont și fără încărcare pe server — și poți citi cartea direct în Readahead.',
       privacyBadge: '100% local în browser · fișierele tale nu părăsesc dispozitivul',
       cards: {
         pdfToEpub: {
@@ -289,6 +338,13 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
           cta: 'Deschide traducătorul',
           pluginNote: '22 de limbi · ediție bilingvă opțională',
         },
+        editEpub: {
+          title: 'Editor EPUB',
+          badge: 'Editorul Readahead',
+          description: 'Corectează greșeli, rearanjează capitole, adaugă imagini și note de subsol, caută și înlocuiește în toată cartea, apoi salvează EPUB-ul pe dispozitiv.',
+          cta: 'Deschide editorul',
+          pluginNote: 'Vizualizare pagină și cod',
+        },
       },
       ctaTitle: 'Vrei aceste unelte direct în biblioteca ta?',
       ctaBody: 'Readahead este un cititor de cărți gratuit și open-source pentru Windows, Mac, Linux, Android, iOS și Web — ambele pluginuri se instalează dintr-un clic.',
@@ -301,6 +357,7 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       tools: 'Unelte',
       pdfToEpub: 'PDF → EPUB',
       translateEpub: 'Traduce EPUB',
+      editEpub: 'Editor EPUB',
       files: 'Fișiere',
       settings: 'Setări',
       getApp: 'Descarcă',
@@ -332,6 +389,20 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       emptyBody: 'Traducerea rulează 100% local în browser cu modele neuronale Mozilla — cartea ta nu este încărcată nicăieri.',
       unsupportedFile: 'Formate suportate: .epub, .fb2, .fbz, .txt, .md.',
     },
+    editEpub: {
+      title: 'Editor EPUB online gratuit',
+      description: 'Editează un EPUB în browser.',
+      heading: 'Editor EPUB',
+      shortLabel: 'Editor EPUB',
+      uploadBtn: 'Încarcă EPUB',
+      sampleBtn: 'Exemplu EPUB',
+      dropTitle: 'Trage un EPUB oriunde pentru a-l edita',
+      dropHint: 'Cartea se editează în browser și nu ajunge la noi.',
+      emptyTitle: 'Editează un EPUB în browser',
+      emptyBody: 'Trage un EPUB aici sau alege unul. Se deschide în editor, unde îi poți schimba textul și capitolele și îl poți salva înapoi pe dispozitiv.',
+      unsupportedFile: 'Alege un fișier .epub.',
+      unavailable: 'Editorul nu s-a putut deschide aici. Deschide Readahead Web, adaugă fișierul și alege editarea.',
+    },
     common: {
       failed: 'Nu s-a putut porni această unealtă în browser.',
       fileAdded: 'Adăugat în spațiul local',
@@ -361,11 +432,11 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
   },
   fr: {
     hub: {
-      title: 'Outils ebook gratuits hors ligne : PDF vers EPUB et Traducteur EPUB · Readahead',
-      description: 'Outils ebook gratuits dans le navigateur propulsés par les extensions Readahead : convertissez PDF et scans en EPUB avec OCR et traduisez des EPUB hors ligne en 22 langues, avec lecture dans Readahead.',
+      title: 'Outils ebook gratuits : PDF vers EPUB, éditeur et traducteur EPUB · Readahead',
+      description: 'Outils ebook gratuits dans le navigateur propulsés par les extensions Readahead : convertissez PDF et scans en EPUB avec OCR traduisez des EPUB hors ligne en 22 langues et modifiez vos fichiers EPUB.',
       eyebrow: 'Outils gratuits dans le navigateur · extensions Readahead',
       heading: 'Des outils ebook directement dans votre navigateur',
-      lead: 'Convertissez vos PDF en EPUB avec OCR ou traduisez des livres entiers hors ligne. Tout tourne en local — sans compte, sans envoi de fichier — et vous pouvez lire le résultat tout de suite dans Readahead.',
+      lead: 'Convertissez vos PDF en EPUB avec OCR, traduisez des livres entiers hors ligne ou modifiez un EPUB. Tout tourne en local — sans compte, sans envoi de fichier — et vous pouvez lire le résultat tout de suite dans Readahead.',
       privacyBadge: '100 % local dans le navigateur · vos fichiers ne quittent jamais votre appareil',
       cards: {
         pdfToEpub: {
@@ -382,6 +453,13 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
           cta: 'Ouvrir le traducteur',
           pluginNote: '22 langues · édition bilingue en option',
         },
+        editEpub: {
+          title: 'Éditeur EPUB',
+          badge: 'Éditeur Readahead',
+          description: 'Corrigez les coquilles, remaniez les chapitres, ajoutez images et notes, recherchez et remplacez dans tout le livre, puis enregistrez l’EPUB sur votre appareil.',
+          cta: 'Ouvrir l’éditeur',
+          pluginNote: 'Vue page et vue code',
+        },
       },
       ctaTitle: 'Envie d’avoir ces outils directement dans votre bibliothèque ?',
       ctaBody: 'Readahead est une liseuse gratuite et open source pour Windows, Mac, Linux, Android, iOS et Web — les deux extensions s’installent en un clic.',
@@ -394,6 +472,7 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       tools: 'Outils',
       pdfToEpub: 'PDF → EPUB',
       translateEpub: 'Traduire EPUB',
+      editEpub: 'Éditeur EPUB',
       files: 'Fichiers',
       settings: 'Réglages',
       getApp: 'Télécharger',
@@ -424,6 +503,20 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       emptyTitle: 'Déposez un EPUB, FB2, TXT ou Markdown à traduire',
       emptyBody: 'La traduction tourne à 100 % en local dans votre navigateur grâce aux modèles Mozilla — votre livre n’est jamais envoyé.',
       unsupportedFile: 'Formats pris en charge : .epub, .fb2, .fbz, .txt, .md.',
+    },
+    editEpub: {
+      title: 'Éditeur EPUB en ligne gratuit',
+      description: 'Modifiez un EPUB dans votre navigateur.',
+      heading: 'Éditeur EPUB',
+      shortLabel: 'Éditeur EPUB',
+      uploadBtn: 'Importer un EPUB',
+      sampleBtn: 'Exemple d’EPUB',
+      dropTitle: 'Déposez un EPUB n’importe où pour le modifier',
+      dropHint: 'Le livre est modifié dans votre navigateur et ne nous est pas envoyé.',
+      emptyTitle: 'Modifiez un EPUB dans votre navigateur',
+      emptyBody: 'Déposez un EPUB ici ou choisissez-en un. Il s’ouvre dans l’éditeur, où vous pouvez changer le texte et les chapitres puis l’enregistrer sur votre appareil.',
+      unsupportedFile: 'Choisissez un fichier .epub.',
+      unavailable: 'L’éditeur n’a pas pu s’ouvrir ici. Ouvrez Readahead Web, ajoutez le fichier et choisissez de le modifier.',
     },
     common: {
       failed: 'Impossible de lancer cet outil dans votre navigateur.',

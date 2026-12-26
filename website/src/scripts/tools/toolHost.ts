@@ -26,7 +26,7 @@ import {
 } from './toolStore'
 
 export interface ToolHostConfig {
-  pluginId: 'PdfToEpub' | 'BookTranslator'
+  pluginId: 'PdfToEpub' | 'BookTranslator' | 'BookEditor'
   lang: string
   base: string
   webApp: string

@@ -17,6 +17,7 @@ const webApp = import.meta.env.PUBLIC_WEB_APP || WEB_APP
 const tools = [
   { href: 'tools/pdf-to-epub.html', ...t.cards.pdfToEpub },
   { href: 'tools/translate-epub.html', ...t.cards.translateEpub },
+  { href: 'tools/edit-epub.html', ...t.cards.editEpub },
 ]
 
 const pageUrl = `${ORIGIN}${lang}/tools.html`
@@ -33,6 +34,7 @@ const ld = [
       itemListElement: [
         { '@type': 'ListItem', position: 1, name: t.cards.pdfToEpub.title, url: `${ORIGIN}${lang}/tools/pdf-to-epub.html` },
         { '@type': 'ListItem', position: 2, name: t.cards.translateEpub.title, url: `${ORIGIN}${lang}/tools/translate-epub.html` },
+        { '@type': 'ListItem', position: 3, name: t.cards.editEpub.title, url: `${ORIGIN}${lang}/tools/edit-epub.html` },
       ],
     },
   },
