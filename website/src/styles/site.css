@@ -67,9 +67,9 @@ p { text-wrap: pretty; }
   font-size: 12.5px; line-height: 1.2; white-space: nowrap; color: var(--fg-2); text-decoration: none; transition: background 120ms, color 120ms;
 }
 .sections .icon, .top-end .icon { width: 19px; height: 19px; color: var(--muted); }
-.sections a:hover, .sections a[aria-current], .top-end > a:hover, .langs summary:hover, .langs[open] summary { color: var(--fg); background: var(--hover); }
+.sections a:hover, .sections a[aria-current], .top-end > a:hover, .top-end > a[aria-current], .langs summary:hover, .langs[open] summary { color: var(--fg); background: var(--hover); }
 .sections a:hover .icon, .top-end > a:hover .icon, .langs summary:hover .icon { color: var(--fg); }
-.sections a[aria-current] .icon { color: var(--accent); }
+.sections a[aria-current] .icon, .top-end > a[aria-current] .icon { color: var(--accent); }
 /* Download is its icon alone, as tall as the tabs beside it. */
 .top-end > a.top-get { align-self: stretch; justify-content: center; padding-inline: 12px; }
 .top-end > a.top-get .icon, .top-end > a.top-get:hover .icon { width: 22px; height: 22px; color: var(--accent); }
@@ -91,7 +91,8 @@ p { text-wrap: pretty; }
   .sections a { flex: 1 0 auto; }
 }
 /* Russian words are longer: its row gives way sooner. */
-@media (max-width: 640px) { .top-end > a.top-web { display: none; } }
+@media (max-width: 640px) { .top-end > a.top-web, .top-end > a.top-gh { display: none; } }
+@media (max-width: 380px) { .langs summary span { display: none; } .top-end > a.top-get { padding-inline: 8px; } .top-in { gap: 0.5rem; padding-inline: 0.75rem; } }
 
 /* ---- Page ---- */
 main { max-width: var(--wide); margin: 0 auto; padding: 0 1.5rem 3rem; }

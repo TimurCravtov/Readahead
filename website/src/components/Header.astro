@@ -10,15 +10,13 @@ const { lang, page } = Astro.props
 const t = strings(lang)
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/')
 const home = page === 'index'
-// The front page's tabs are its sections and the other two pages; elsewhere, the three pages.
+// On the left, places on this page (on the front page its sections, elsewhere the way home). On the right, links away.
 const pages = [
   { id: 'tools', href: 'tools.html', label: t.nav.tools },
   { id: 'themes', href: 'themes.html', label: t.nav.themes },
 ] as const
 const sections = ['formats', 'reading', 'notes', 'sync', 'plugins', 'faq', 'changes'] as const
-const tabs = home
-  ? [...sections.map((id) => ({ id, href: `#${id}`, label: t.nav[id] })), ...pages]
-  : [{ id: 'index' as const, href: './', label: t.homeLink }, ...pages]
+const tabs = home ? sections.map((id) => ({ id, href: `#${id}`, label: t.nav[id] })) : [{ id: 'home' as const, href: './', label: t.homeLink }]
 ---
 <header class="top">
   <div class="top-in">
@@ -27,13 +25,16 @@ const tabs = home
     </a>
     <nav class="sections">
       {tabs.map((tab) => (
-        <a href={tab.href} aria-current={tab.id === page ? 'page' : undefined}>
-          <Icon name={tab.id === 'index' ? 'home' : tab.id} />
+        <a href={tab.href}>
+          <Icon name={tab.id} />
           <span>{tab.label}</span>
         </a>
       ))}
     </nav>
     <div class="top-end">
+      {pages.map((p) => (
+        <a href={p.href} aria-current={p.id === page ? 'page' : undefined}><Icon name={p.id} /><span>{p.label}</span></a>
+      ))}
       <a class="top-web" href={WEB_APP} title={t.web.short}><Icon name="globe" /><span>{t.web.short}</span></a>
       <a class="top-gh" href={REPO}><Icon name="github" /><span>GitHub</span></a>
       <details class="langs">
