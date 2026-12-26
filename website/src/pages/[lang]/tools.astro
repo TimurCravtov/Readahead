@@ -15,14 +15,14 @@ const webApp = import.meta.env.PUBLIC_WEB_APP || WEB_APP
 
 const tools = [
   {
-    href: 'tools/pdf-to-epub.html', ...t.cards.pdfToEpub, label: t.scansLabel,
+    href: 'tools/pdf-to-epub.html', banner: 'pdf-to-epub', ...t.cards.pdfToEpub, label: t.scansLabel,
     languages: OCR_LANGUAGES.map((l) => ({ href: `tools/pdf-to-epub/${l.slug}.html`, name: l.name[lang] })),
   },
   {
-    href: 'tools/translate-epub.html', ...t.cards.translateEpub, label: t.intoLabel,
+    href: 'tools/translate-epub.html', banner: 'translate-epub', ...t.cards.translateEpub, label: t.intoLabel,
     languages: TRANSLATE_LANGUAGES.map((l) => ({ href: `tools/translate-epub/to-${l.slug}.html`, name: l.name[lang] })),
   },
-  { href: 'tools/edit-epub.html', ...t.cards.editEpub, label: '', languages: [] },
+  { href: 'tools/edit-epub.html', banner: 'edit-epub', ...t.cards.editEpub, label: '', languages: [] },
 ]
 
 const pageUrl = `${ORIGIN}${lang}/tools.html`
@@ -65,10 +65,13 @@ const ld = [
     <h1>{t.heading}</h1>
     <p class="lead">{t.lead}</p>
 
-    {tools.map((tool) => (
+    {tools.map((tool, i) => (
       <section>
         <div class="sec-head"><h2>{tool.title}</h2></div>
         <div class="sec-body">
+          <a class="tool-banner" href={tool.href} tabindex="-1" aria-hidden="true">
+            <img src={`${import.meta.env.BASE_URL.replace(/\/?$/, '/')}tools/${tool.banner}.webp`} width="1280" height="720" alt="" loading={i === 0 ? 'eager' : 'lazy'} />
+          </a>
           <p>{tool.description}</p>
           <p class="tool-get"><a class="btn" href={tool.href}><strong>{tool.cta}</strong></a></p>
           {tool.languages.length > 0 && (
@@ -99,7 +102,10 @@ const ld = [
 <style is:global>
   .tools-hub { padding-top: 3.2rem; }
   .tools-hub .lead { max-width: 40rem; }
-  .tools-hub .sec-body p:first-child { margin-top: 0; max-width: 38rem; }
+  .tools-hub .sec-body > p { max-width: 38rem; }
+  .tools-hub .sec-body > p:first-child { margin-top: 0; }
+  .tool-banner { display: block; max-width: 38rem; margin-bottom: 1.25rem; }
+  .tool-banner img { width: 100%; border: 1px solid var(--line); border-radius: 12px; }
   .tool-get { margin: 1.25rem 0 0; font-family: var(--sans); }
   .tool-langs { max-width: 38rem; }
   .tool-langs a { color: var(--fg-2); }
