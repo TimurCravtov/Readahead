@@ -9,6 +9,8 @@ each with a list.
 
 ## Unreleased
 
+## 0.19.0 — 2026-12-26
+
 ### New
 
 - Notes take Markdown and LaTeX math (`$x^2$`, or `$$…$$` on its own lines), shown formatted as you type, wherever
