@@ -40,6 +40,6 @@
     display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
   }
   /* The glyph sits at the top of a tall line: only that part is given room. */
-  .mark { flex-shrink: 0; height: 1.7rem; font: 3.6rem/1 Georgia, 'Noto Serif', serif; color: var(--accent); user-select: none; }
+  .mark { flex-shrink: 0; height: 1.7rem; font: 3.6rem/1 Georgia, 'Noto Serif', serif; color: var(--muted); user-select: none; }
   :global(html.mobile) .quote p { font-size: 0.95rem; }
 </style>
