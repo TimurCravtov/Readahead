@@ -25,13 +25,19 @@ pub fn set_app_icon(window: WebviewWindow, request: Request<'_>) -> Result<(), S
     }
 }
 
-/// The taskbar (and Alt+Tab) show the window's big icon, which Tauri does not set: with none, Windows shows the
-/// program's own.
+/// The taskbar (and Alt+Tab) show the window's big icon, which Tauri does not set. Taking it away again is not enough:
+/// the taskbar goes on showing the last one. So for the app's own icon (`None`), the program's is put there.
 #[cfg(windows)]
 fn taskbar(window: &WebviewWindow, icon: Option<&Image<'_>>) -> Result<(), Box<dyn std::error::Error>> {
-    use windows::Win32::{
-        Foundation::{HWND, LPARAM, WPARAM},
-        UI::WindowsAndMessaging::{CreateIcon, DestroyIcon, SendMessageW, HICON, ICON_BIG, WM_SETICON},
+    use windows::{
+        core::HSTRING,
+        Win32::{
+            Foundation::{HWND, LPARAM, WPARAM},
+            UI::{
+                Shell::SHDefExtractIconW,
+                WindowsAndMessaging::{CreateIcon, DestroyIcon, SendMessageW, HICON, ICON_BIG, WM_SETICON},
+            },
+        },
     };
     let hwnd = HWND(window.hwnd()?.0);
     let new = match icon {
@@ -43,7 +49,12 @@ fn taskbar(window: &WebviewWindow, icon: Option<&Image<'_>>) -> Result<(), Box<d
             let (w, h) = (icon.width() as i32, icon.height() as i32);
             unsafe { CreateIcon(None, w, h, 1, 32, mask.as_ptr(), bgra.as_ptr())? }
         }
-        None => HICON::default(),
+        None => {
+            let program = HSTRING::from(std::env::current_exe()?.as_os_str());
+            let mut icon = HICON::default();
+            unsafe { SHDefExtractIconW(&program, 0, 0, Some(&mut icon), None, 256).ok()? };
+            icon
+        }
     };
     let old = unsafe { SendMessageW(hwnd, WM_SETICON, Some(WPARAM(ICON_BIG as usize)), Some(LPARAM(new.0 as isize))) };
     if old.0 != 0 {
