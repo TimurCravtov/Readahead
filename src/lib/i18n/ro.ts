@@ -896,6 +896,7 @@ const ro: Messages = {
   "about.support": "Susține Readahead",
   "about.sponsor": "Sponsorizează-l pe GitHub",
   // The app around the pages: windows, the taskbar, the widget
+  "app.finishEditing": "Închide mai întâi această carte, apoi deschide-o pe cealaltă.",
   "app.couldNotOpen": "Nu am putut deschide cartea",
   "win.notInLibrary": "Această carte nu e în bibliotecă",
   "win.removed": "Poate a fost eliminată. Deschide biblioteca ca s-o găsești din nou.",

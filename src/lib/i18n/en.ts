@@ -901,6 +901,7 @@ const en = {
   "about.support": "Support Readahead",
   "about.sponsor": "Sponsor it on GitHub",
   // The app around the pages: windows, the taskbar, the widget
+  "app.finishEditing": "Close this book first, then open the other one.",
   "app.couldNotOpen": "Could not open the book",
   "win.notInLibrary": "This book is not in the library",
   "win.removed": "It may have been removed. Open the library to find it again.",

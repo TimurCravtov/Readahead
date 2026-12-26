@@ -896,6 +896,7 @@ const ru: Messages = {
   "about.support": "Поддержать Readahead",
   "about.sponsor": "Стать спонсором на GitHub",
   // The app around the pages: windows, the taskbar, the widget
+  "app.finishEditing": "Сначала закройте эту книгу, затем откройте другую.",
   "app.couldNotOpen": "Не удалось открыть книгу",
   "win.notInLibrary": "Этой книги нет в библиотеке",
   "win.removed": "Возможно, её удалили. Откройте библиотеку, чтобы найти её снова.",

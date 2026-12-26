@@ -16,6 +16,7 @@
   import { bookMenu } from './lib/ui/menuState.svelte'
   import { onOpenedFiles } from './lib/platform/openFiles'
   import { isEmbedded, notifyEmbedClose, onFreeBookRequests } from './lib/platform/freeBookLink'
+  import { bookEdit, editText } from './lib/library/bookEdit.svelte'
   import { onJumpList } from './lib/platform/jumpList'
   import { message } from '@tauri-apps/plugin-dialog'
   import { openInWindow, opensInWindows } from './lib/platform/bookWindows'
@@ -26,6 +27,26 @@
   import TabView from './lib/tabs/TabView.svelte'
   import TabDialogs from './lib/tabs/TabDialogs.svelte'
   import { isReading, openTab, tabs } from './lib/tabs/tabs.svelte'
+
+  // A book handed over by the website's editor page opens in the editor; closing it goes back to that page.
+  let editingForHost = false
+  async function editForHost(book: Book) {
+    // Another book is still being changed: it stays, so that nothing typed there is lost.
+    if (bookEdit.text && bookEdit.text.id !== book.id) {
+      await message(t('app.finishEditing'), { title: bookEdit.text.title })
+      return
+    }
+    tabs.library = true
+    libraryPage = 'library'
+    editingForHost = true
+    editText(book)
+  }
+  $effect(() => {
+    if (!bookEdit.text && editingForHost) {
+      editingForHost = false
+      notifyEmbedClose()
+    }
+  })
 
   // The library's page survives reading a book, so Back from a note lands on the notes again.
   let libraryPage = $state<'library' | 'notes' | 'settings' | 'book' | 'catalogs'>(reopenSettings() ? 'settings' : 'library')
@@ -65,6 +86,7 @@
       (title) => (openingFreeBook = title),
       (b) => read(b),
       (reason) => message(reason, { title: t('app.couldNotOpen'), kind: 'error' }),
+      (b) => editForHost(b),
     )
     // The taskbar's list: a book opens as one opened from outside; "Open a book…" picks files in the library.
     const stopJumpList = onJumpList(
