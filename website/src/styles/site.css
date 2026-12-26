@@ -54,6 +54,8 @@ p { text-wrap: pretty; }
 .top-in { display: flex; align-items: center; gap: 2.25rem; max-width: var(--wide); margin: 0 auto; padding: 0.95rem 1.5rem; }
 .brand { display: flex; align-items: center; gap: 0.5rem; font: 650 1.05rem/1 var(--display); letter-spacing: -0.01em; text-decoration: none; }
 .sections { display: flex; gap: 1.3rem; white-space: nowrap; }
+.sections a { display: inline-flex; align-items: center; gap: 0.35rem; }
+.sections .icon { color: var(--muted); }
 .sections a, .top-end a, .langs summary { color: var(--fg-2); text-decoration: none; }
 .sections a:hover, .top-end a:hover, .langs summary:hover { color: var(--fg); text-decoration: underline; text-underline-offset: 4px; }
 .top-end { display: flex; align-items: center; gap: 1.4rem; margin-left: auto; }
@@ -71,10 +73,10 @@ p { text-wrap: pretty; }
 .langs a { padding: 0.35rem 0.9rem; }
 .langs a[aria-current] { color: var(--fg); font-weight: 600; }
 @media (max-width: 1180px) { .top-in { gap: 1.5rem; } .sections { gap: 1rem; } }
-@media (max-width: 1060px) { .sections { display: none; } }
+@media (max-width: 1080px) { .sections { display: none; } }
 /* Russian words are longer: its row is tighter, and gives way sooner. */
-@media (max-width: 1360px) { html[lang='ru'] .sections { gap: 0.75rem; font-size: 14px; } }
-@media (max-width: 1180px) { html[lang='ru'] .sections { display: none; } }
+@media (max-width: 1440px) { html[lang='ru'] .sections { gap: 0.75rem; font-size: 14px; } }
+@media (max-width: 1210px) { html[lang='ru'] .sections { display: none; } }
 @media (max-width: 520px) { .top-end .top-web { display: none; } .top-gh span { display: none; } .top-end { gap: 1rem; } }
 
 /* ---- Page ---- */

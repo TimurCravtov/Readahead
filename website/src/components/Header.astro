@@ -22,14 +22,14 @@ const sections = ['changes', 'formats', 'reading', 'notes', 'sync', 'plugins', '
       {home ? (
         <>
           {sections.map((id) => <a href={`#${id}`}>{t.nav[id]}</a>)}
-          <a href="tools.html">{t.nav.tools}</a>
-          <a href="themes.html">{t.nav.themes}</a>
+          <a href="tools.html"><Icon name="tools" />{t.nav.tools}</a>
+          <a href="themes.html"><Icon name="themes" />{t.nav.themes}</a>
         </>
       ) : (
         <>
-          <a href="./">{t.homeLink}</a>
-          {page !== 'tools' && <a href="tools.html">{t.nav.tools}</a>}
-          {page !== 'themes' && <a href="themes.html">{t.nav.themes}</a>}
+          <a href="./"><Icon name="home" />{t.homeLink}</a>
+          {page !== 'tools' && <a href="tools.html"><Icon name="tools" />{t.nav.tools}</a>}
+          {page !== 'themes' && <a href="themes.html"><Icon name="themes" />{t.nav.themes}</a>}
         </>
       )}
     </nav>
