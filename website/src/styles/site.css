@@ -231,6 +231,11 @@ section:not(.plugins) .grid > article { padding-top: 0.95rem; border-top: 1px so
 .faq summary::after { content: '+'; font-family: var(--sans); font-weight: 400; color: var(--muted); }
 .faq details[open] summary::after { content: '–'; }
 .faq details p { margin: 0 0 1rem; color: var(--fg-2); font-size: 0.95rem; }
+/* While shutting, the sign already says shut. */
+.faq details.closing summary::after { content: '+'; }
+.versions details.closing summary::before { transform: none; }
+.faq details > p, .version-body { transition: opacity 260ms; }
+details.closing > p, details.closing > .version-body { opacity: 0; }
 
 .get .sub { margin-top: 0; }
 .downloads { display: flex; flex-direction: column; margin: 1.5rem 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); font-family: var(--sans); }
