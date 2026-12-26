@@ -23,23 +23,23 @@
 
 <Dialog title={initial ? t('note.edit') : t('note.add')} compact width={560} onClose={onCancel} action={{ label: t('ui.save'), run: () => onSave(note) }}>
   <blockquote class="quote">
-    <p>{quote}</p>
-    <span class="mark" aria-hidden="true">”</span>
+    <p><span class="words"><span class="mark" aria-hidden="true">”</span>{quote}</span></p>
   </blockquote>
   <NoteEditor bind:value={note} class="filled" label={t('note.label')} hint={t('note.placeholder')} />
 </Dialog>
 
 <style>
-  /* The passage as a quotation: in a box of its own, with the closing mark large at its right. */
+  /* The passage as a quotation, its closing mark at the top right. */
   .quote {
-    display: flex; flex-shrink: 0; align-items: flex-start; gap: 0.6rem; margin: 0; padding: 0.5rem 0.7rem; border-radius: 7px;
-    background: color-mix(in srgb, var(--fg) 5%, transparent);
+    flex-shrink: 0; margin: 0; padding: 0.5rem 0.7rem; border-radius: 7px; background: color-mix(in srgb, var(--fg) 5%, transparent);
   }
   .quote p {
-    flex: 1; min-width: 0; margin: 0; color: var(--muted); font-size: 0.82rem; line-height: 1.45; overflow-wrap: anywhere;
+    margin: 0; color: var(--muted); font-size: 0.82rem; line-height: 1.45; overflow-wrap: anywhere;
     display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
   }
-  /* The glyph sits at the top of a tall line: only that part is given room. */
-  .mark { flex-shrink: 0; height: 0.9rem; font: 1.8rem/1 Georgia, 'Noto Serif', serif; color: var(--muted); user-select: none; }
+  /* A block of its own inside the clamped box, where a float still floats: only the first line makes room for the mark,
+     and the lines under it run the whole width. */
+  .words { display: block; }
+  .mark { float: right; height: 0.9rem; margin-left: 0.6rem; font: 1.8rem/1 Georgia, 'Noto Serif', serif; user-select: none; }
   :global(html.mobile) .quote p { font-size: 0.88rem; }
 </style>
