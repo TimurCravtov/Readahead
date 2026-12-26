@@ -135,7 +135,11 @@ export async function addBook(c: Ctx, bytes: Uint8Array, format: string, title: 
   }
   await c.blobs.write('books', bookFile(id, format), bytes)
   c.db.tx(() => {
-    c.db.run('INSERT INTO books (id, title, format, added_at) VALUES (?1, ?2, ?3, ?4)', id, title, format, now())
+    // Synced from the start, unless Settings → Sync says not to.
+    c.db.run(
+      "INSERT INTO books (id, title, format, added_at, sync_enabled) VALUES (?1, ?2, ?3, ?4, COALESCE((SELECT value FROM meta WHERE key = 'sync.new'), '1') <> '0')",
+      id, title, format, now(),
+    )
     // Imported again after being removed: it is wanted after all.
     c.db.run("DELETE FROM tombstones WHERE book_id = ?1 AND kind IN ('book', 'left')", id)
     c.db.run('DELETE FROM excluded WHERE book_id = ?1', id)

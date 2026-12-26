@@ -10,6 +10,8 @@
     cancelSignIn,
     disconnectSync,
     setSyncPaused,
+    setSyncNew,
+    placeNames,
     loadSyncStatus,
     restoreExcluded,
     activePlaces,
@@ -19,6 +21,7 @@
   } from './sync.svelte'
   import { onMount } from 'svelte'
   import Icon from '../ui/Icon.svelte'
+  import { SYNC_STATES } from './states'
   import { isMobile, isWeb } from '../platform/platform'
 
   /** Adding a place: choosing its kind, or filling in what a kind needs. */
@@ -185,6 +188,17 @@
       {/each}
     </ul>
     <p class="note">{activePlaces().length ? t('sync.onNote') : t('sync.offNote')}{places.length > 1 ? ` ${t('sync.several')}` : ''}</p>
+    <label class="new">
+      <span>{t('sync.new')}</span>
+      <input type="checkbox" role="switch" checked={st!.syncNew} disabled={sync.busy} onchange={(e) => setSyncNew(e.currentTarget.checked)} />
+    </label>
+    <p class="note">{st!.syncNew ? t('sync.newOn') : t('sync.newOff')}</p>
+    <dl>
+      {#each SYNC_STATES as state (state.icon)}
+        <dt><Icon name={state.icon} size={16} /> {t(state.name)}</dt>
+        <dd>{t(state.about, { place: placeNames() })}</dd>
+      {/each}
+    </dl>
     {#if st?.excluded}
       <p class="note">
         {t('sync.excluded', { n: st.excluded })}
@@ -207,6 +221,11 @@
 <style>
   p { margin: 0 0 0.8rem; }
   .note { color: var(--muted); font-size: 0.82rem; line-height: 1.5; }
+  .new { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 2.4rem; cursor: pointer; }
+  .new input { flex-shrink: 0; }
+  dl { margin: 0 0 0.9rem; font-size: 0.82rem; line-height: 1.45; }
+  dt { display: flex; align-items: center; gap: 0.45rem; font-weight: 600; }
+  dd { margin: 0.1rem 0 0.55rem calc(16px + 0.45rem); color: var(--muted); }
   .warn { margin: 0 0 0.6rem; color: var(--accent); }
   ul { margin: 0 0 0.9rem; padding: 0; list-style: none; }
   .place { display: flex; align-items: flex-start; gap: 0.85rem; padding: 0.75rem 0; }

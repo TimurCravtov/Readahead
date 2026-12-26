@@ -12,6 +12,8 @@ each with a list.
 ### New
 
 - A search in Settings → Plugins, for the plugins you have and the ones in the store.
+- Press a book's sync icon to see what it means, and to sync the book or stop. Settings → Sync explains the icons, and
+  can leave new books on the device until you sync them.
 - Pick the app's icon in Settings → Appearance: black and white, minimal, red and more, or on a computer your own picture.
 
 ## 0.18.0 — 2026-12-25

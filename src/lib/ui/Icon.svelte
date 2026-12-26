@@ -63,11 +63,14 @@
     sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     eye: '<path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
-    // Synced is just the cloud: the other states add as little as they can.
     cloud: CLOUD,
+    // Where a book stands with sync (sync/states.ts): a tick for synced, a dashed cloud while it waits, and a cloud
+    // broken where it is struck through when it is left out.
+    cloudDone: `${CLOUD}<path d="M9 13.8l2.2 2.2 4.1-4.2"/>`,
     cloudAlert: `${CLOUD}<path d="M12 12.2v3M12 17.2v.1"/>`,
-    cloudOff: `${CLOUD}<path d="M4 4l16 16"/>`,
-    cloudWait: `${CLOUD}<path d="M9 14.6h.01M12 14.6h.01M15 14.6h.01"/>`,
+    cloudOff:
+      '<path d="M16 19H7a4.5 4.5 0 0 1-.5-8.97 6 6 0 0 1 1-1.63M9.5 6.8a6 6 0 0 1 8.5 4.43 3.9 3.9 0 0 1 2.9 5.87"/><path d="M4 4l16 16"/>',
+    cloudWait: CLOUD.replace('<path ', '<path stroke-width="1.8" stroke-linecap="butt" stroke-dasharray="3 2.1" '),
     refresh: '<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>',
     play: '<path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.8l-10-6.5A1 1 0 0 0 8 5.5z"/>',
     pause: '<path d="M8.5 5.5v13M15.5 5.5v13"/>',

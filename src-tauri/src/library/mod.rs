@@ -279,7 +279,9 @@ impl Library {
         fs::write(self.book_file(&id, format), bytes).map_err(err)?;
         let db = self.db()?;
         db.execute(
-            "INSERT INTO books (id, title, format, added_at) VALUES (?1, ?2, ?3, ?4)",
+            // Synced from the start, unless Settings → Sync says not to.
+            "INSERT INTO books (id, title, format, added_at, sync_enabled)
+             VALUES (?1, ?2, ?3, ?4, COALESCE((SELECT value FROM meta WHERE key = 'sync.new'), '1') <> '0')",
             params![id, title, format, now()],
         )
         .map_err(err)?;

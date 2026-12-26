@@ -3,6 +3,8 @@
   import { coverUrl, isPaged, titleHue, type Book } from './library'
   import { bookSyncInfo, isFinished } from './libraryView'
   import Icon from '../ui/Icon.svelte'
+  import ConfirmDialog from '../ui/ConfirmDialog.svelte'
+  import { placeNames } from '../sync/sync.svelte'
   import { bookMenu, openMenuAtPointer, toggleMenuAtButton } from '../ui/menuState.svelte'
   import BookActions from './BookActions.svelte'
   import { isPinned } from './pins.svelte'
@@ -45,8 +47,11 @@
   const picking = $derived(isPicking())
 
   // With Ctrl (⌘) or Shift, or while some are picked, a click picks the book instead of opening its page.
+  // A press on the sync icon (on the cover, or its words in the list) says what it means.
+  let explaining = $state(false)
   function click(e: MouseEvent) {
     if (e.ctrlKey || e.metaKey || e.shiftKey || picking) onPick(book, e.shiftKey)
+    else if ((e.target as Element).closest('.badge, .syncstate')) explaining = true
     else onView(book)
   }
   // Shift + click would select the text between the two books.
@@ -108,7 +113,7 @@
         <span class="pages">{book.page}/{book.totalPages}</span>
       {/if}
       {#if layout === 'list' && syncOn}
-        <span class="syncstate" class:off={!book.syncEnabled}><Icon name={sync.icon} size={12} /> {sync.short}</span>
+        <button class="syncstate" class:off={!book.syncEnabled} onclick={click}><Icon name={sync.icon} size={12} /> {sync.short}</button>
       {/if}
       <span class="format">{book.format.toUpperCase()}</span>
       <div class="menu">
@@ -122,6 +127,20 @@
     <Icon name="check" size={layout === 'grid' ? 14 : 11} />
   </button>
 </article>
+
+{#if explaining}
+  <ConfirmDialog
+    title={sync.short}
+    message={`${sync.about(placeNames())}${book.syncedAt && book.syncEnabled ? ` ${sync.long}.` : ''}`}
+    confirmLabel={book.syncEnabled ? t('book.stopSync') : t('book.sync')}
+    danger={false}
+    onConfirm={() => {
+      explaining = false
+      onSync(book, !book.syncEnabled)
+    }}
+    onCancel={() => (explaining = false)}
+  />
+{/if}
 
 {#if open}
   <BookActions {book} {syncOn} {onOpen} {onRemove} {onSync} {onMove} {onTags} {onShare} {onMarkRead} />
@@ -199,6 +218,9 @@
 
   /* The pin in the cover's top left corner (the top right one is for picking), the sync status at its foot,
      just above the progress line. */
+  /* A larger target than it looks, for a finger. */
+  .badge::after { content: ''; position: absolute; inset: -8px; }
+  .badge:hover { background: rgb(0 0 0 / 0.75); }
   .badge {
     position: absolute; left: 6px; bottom: 10px; display: grid; place-items: center;
     width: 24px; height: 24px; border-radius: 50%;
@@ -237,7 +259,9 @@
   .list .cover { outline-width: 2px; }
   .card.list.picked { background: color-mix(in srgb, var(--accent) 10%, transparent); }
   .card.picking .cover:hover { transform: none; }
-  .syncstate { display: inline-flex; align-items: center; gap: 0.25rem; }
+  .syncstate { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0; border: none; background: none; color: inherit; font: inherit; }
+  .syncstate:hover { color: var(--accent); }
+  :global(html.mobile) .syncstate { min-height: 0; }
 
   /* Another book held over this one makes a folder of the two (BookDrag.svelte): the cover turns into the folder, a
      tinted box, and its picture shrinks into the left of it, leaving the right for the book about to come in. */

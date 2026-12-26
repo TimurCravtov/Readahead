@@ -210,6 +210,7 @@ pub fn run() {
             sync::sync_connect_webdav,
             sync::sync_disconnect,
             sync::sync_set_paused,
+            sync::sync_set_new,
             sync::sync_cancel_sign_in,
             sync::sync_restore_excluded,
             sync::sync_now,
