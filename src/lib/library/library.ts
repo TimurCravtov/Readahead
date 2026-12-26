@@ -133,8 +133,14 @@ export const progressSaved = () => Promise.allSettled([...saving])
 export const coverUrl = (book: Book) =>
   book.coverPath ? convertFileSrc(book.coverPath) : null
 
-/** The hue of the made-up cover of a book that has none: the same for a title every time. */
-export const titleHue = (title: string) => [...title].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7)
+/** The hue of the made-up cover of a book that has none: one of a few, and the same for a title every time. */
+const COVER_HUES = [8, 30, 155, 215, 260]
+export const titleHue = (title: string) =>
+  // FNV-1a, and its high bits: they spread over a few choices better than a sum of the letters does.
+  COVER_HUES[([...title].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 0x811c9dc5) >>> 16) % COVER_HUES.length]
+
+/** A title as a made-up cover shows it: a file name with no spaces may wrap after its `_`, `.` and `-`. */
+export const coverTitle = (title: string) => title.replace(/[_.-](?=\S)/g, '$&\u200b')
 
 /**
  * Import a file: Rust copies it into the library, which is quick. The book is in the library from then on;

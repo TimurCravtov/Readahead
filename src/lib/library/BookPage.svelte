@@ -8,7 +8,7 @@
   import BookActions from './BookActions.svelte'
   import { bookMenu, openMenuAtPointer, toggleMenuAtButton } from '../ui/menuState.svelte'
   import type { TagAction } from './folders'
-  import { coverUrl, isPaged, languageLabel, readDetails, titleHue, type Book, type FileDetails } from './library'
+  import { coverTitle, coverUrl, isPaged, languageLabel, readDetails, titleHue, type Book, type FileDetails } from './library'
   import { bookSyncInfo, isFinished } from './libraryView'
   import { listBookmarks, type Bookmark } from '../reader/bookmarks'
   import { colorValue, listHighlights, type Highlight } from '../reader/highlights'
@@ -253,7 +253,10 @@
           {#if cover}
             <img src={cover} alt="" draggable="false" class:page={isPaged(book.format)} />
           {:else}
-            <div class="placeholder" style="--h: {hue}">{book.title}</div>
+            <div class="placeholder" style="--h: {hue}">
+              <span>{coverTitle(book.title)}</span>
+              {#if book.author}<small>{book.author}</small>{/if}
+            </div>
           {/if}
         </button>
         {#if cover}
@@ -424,10 +427,11 @@
   .expand:hover { color: #fff; background: rgb(0 0 0 / 0.75); }
   :global(html.mobile) .expand { display: none; }
   .placeholder {
-    display: grid; place-items: center; width: 100%; height: 100%; padding: 12%; box-sizing: border-box; text-align: center;
-    overflow: hidden; color: #fff; font-family: Georgia, serif;
-    background: linear-gradient(160deg, hsl(var(--h) 45% 46%), hsl(calc(var(--h) + 40) 50% 30%));
+    display: grid; place-items: center; align-content: center; gap: 0.5em; width: 100%; height: 100%; padding: 12%; box-sizing: border-box; text-align: center;
+    grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; overflow: hidden; color: #fff; font-family: Georgia, serif;
+    background: linear-gradient(160deg, hsl(var(--h) 45% 46%), hsl(calc(var(--h) + 12) 48% 30%));
   }
+  .placeholder small { font-size: 0.75em; opacity: 0.8; }
   .head { min-width: 0; }
   h2 { margin: 0; font-size: 1.5rem; line-height: 1.25; overflow-wrap: anywhere; }
   .author { margin: 0.35rem 0 0; color: var(--muted); }

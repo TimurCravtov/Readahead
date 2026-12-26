@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from '../i18n'
-  import { coverUrl, isPaged, titleHue, type Book } from './library'
+  import { coverTitle, coverUrl, isPaged, titleHue, type Book } from './library'
   import { bookSyncInfo, isFinished } from './libraryView'
   import Icon from '../ui/Icon.svelte'
   import ConfirmDialog from '../ui/ConfirmDialog.svelte'
@@ -80,7 +80,8 @@
       <img src={cover} alt="" loading="lazy" class:page={isPaged(book.format)} />
     {:else}
       <div class="placeholder" style="--h: {hue}">
-        <span>{book.title}</span>
+        <span>{coverTitle(book.title)}</span>
+        {#if book.author}<small>{book.author}</small>{/if}
       </div>
     {/if}
     {#if pinned}
@@ -181,12 +182,14 @@
   .cover img.page { object-fit: contain; background: #fff; }
 
   .placeholder {
-    width: 100%; height: 100%; display: grid; place-items: center; padding: 12%;
-    background: linear-gradient(160deg, hsl(var(--h) 45% 46%), hsl(calc(var(--h) + 40) 50% 30%));
+    width: 100%; height: 100%; display: grid; place-items: center; align-content: center; gap: 0.5em; padding: 12%;
+    grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere;
+    background: linear-gradient(160deg, hsl(var(--h) 45% 46%), hsl(calc(var(--h) + 12) 48% 30%));
     color: #fff; text-align: center; font-family: Georgia, 'Times New Roman', serif;
     font-size: 0.95rem; line-height: 1.25;
   }
   .list .placeholder { font-size: 0; }
+  .placeholder small { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 0.75em; opacity: 0.8; }
   .placeholder span { display: -webkit-box; -webkit-line-clamp: 5; line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
 
   .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgb(0 0 0 / 0.25); }
