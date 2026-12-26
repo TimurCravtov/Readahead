@@ -9,6 +9,7 @@
   import { updater, loadCurrentVersion } from './updater.svelte'
   import { changelog } from './changelog'
   import ReleaseNotesList from './ReleaseNotesList.svelte'
+  import StarLink from './StarLink.svelte'
 
   // About the app: its name, version and what it is, then rows for what changed and where its code is. What changed
   // opens in its place, with ← back.
@@ -24,6 +25,7 @@
 </script>
 
 <Dialog title={showLog ? t('upd.whatsNew') : t('about.title')} {onClose} onBack={showLog ? () => (showLog = false) : undefined} width={showLog ? 480 : 400}>
+  <StarLink />
   {#if showLog}
     <ReleaseNotesList releases={changelog} />
   {:else}
