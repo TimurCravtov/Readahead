@@ -67,11 +67,11 @@ const ld = [
     <p class="lead">{t.lead}</p>
 
     {tools.map((tool, i) => (
-      <section class="tool-row">
-        <a class="tool-banner" href={tool.href} tabindex="-1" aria-hidden="true">
+      <section class="pair tool-row">
+        <a class="pair-pic" href={tool.href} tabindex="-1" aria-hidden="true">
           <img src={`${import.meta.env.BASE_URL.replace(/\/?$/, '/')}tools/${tool.banner}.webp`} width="1280" height="720" alt="" loading={i === 0 ? 'eager' : 'lazy'} />
         </a>
-        <div class="tool-text">
+        <div class="pair-text">
           <h2>{tool.title}</h2>
           <p>{tool.description}</p>
           <dl>
@@ -110,31 +110,18 @@ const ld = [
   .tools-hub { padding-top: 3.2rem; }
   .tools-hub .lead { max-width: 40rem; }
 
-  /* One row a tool: its picture and its words side by side, changing sides from row to row. */
-  .tools-hub > .tool-row {
-    display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 2rem 3.5rem; align-items: center;
-    margin-top: 5.5rem; padding-top: 0; border-top: 0;
-  }
+  /* A row a tool (.pair in site.css): no heading in the margin, as other sections have. */
+  .tools-hub > .tool-row { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 2rem 3.5rem; margin-top: 5.5rem; padding-top: 0; border-top: 0; }
   .tools-hub > .tool-row:first-of-type { margin-top: 3.5rem; }
-  .tool-row:nth-of-type(even) .tool-banner { order: 1; }
-  .tool-banner { display: block; border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1px var(--line), 0 30px 60px -36px rgb(0 0 0 / 0.55); transition: transform 220ms, box-shadow 220ms; }
-  .tool-banner:hover { transform: translateY(-3px); box-shadow: 0 0 0 1px var(--line), 0 34px 60px -30px rgb(0 0 0 / 0.6); }
-  .tool-banner img { width: 100%; }
-  .tool-text h2 { margin: 0; font-size: 1.9rem; line-height: 1.15; letter-spacing: -0.025em; }
-  .tool-text > p { margin: 0.7rem 0 0; color: var(--fg-2); }
-  .tool-text dl { margin: 1.4rem 0; font: 14.5px/1.5 var(--sans); }
-  .tool-text dl div { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 1rem; padding: 0.6rem 0; border-top: 1px solid var(--line); }
-  .tool-text dl div:last-child { border-bottom: 1px solid var(--line); }
-  .tool-text dt { color: var(--muted); }
-  .tool-text dd { margin: 0; }
+  .pair-text dl { margin: 1.4rem 0; font: 14.5px/1.5 var(--sans); }
+  .pair-text dl div { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 1rem; padding: 0.6rem 0; border-top: 1px solid var(--line); }
+  .pair-text dl div:last-child { border-bottom: 1px solid var(--line); }
+  .pair-text dt { color: var(--muted); }
+  .pair-text dd { margin: 0; }
   .tool-langs a { color: var(--fg-2); }
-  .tool-text .btn { font-family: var(--sans); }
+  .pair-text dl + .btn { margin-top: 0; }
   .tools-hub > section:last-child { margin-top: 6.5rem; }
   .tools-hub > section:last-child p:first-child { margin-top: 0; max-width: 38rem; }
-  @media (max-width: 820px) {
-    .tools-hub > .tool-row { grid-template-columns: 1fr; margin-top: 4rem; }
-    .tool-row:nth-of-type(even) .tool-banner { order: 0; }
-  }
-  @media (prefers-reduced-motion: reduce) { .tool-banner { transition: none; } .tool-banner:hover { transform: none; } }
+  @media (max-width: 820px) { .tools-hub > .tool-row { grid-template-columns: 1fr; margin-top: 4rem; } }
   .tool-links { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
 </style>

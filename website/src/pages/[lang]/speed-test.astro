@@ -24,7 +24,6 @@ const payload = {
   social={{ title: t.heading, description: t.description, imageAlt: all.home.ogImageAlt }}
 >
   <main class="toy-page" id="speed-test-root">
-    <p class="toy-eyebrow">{t.eyebrow}</p>
     <h1>{t.heading}</h1>
     <p class="lead">{t.lead}</p>
 
@@ -136,7 +135,7 @@ const payload = {
   .toy-page { max-width: calc(48rem + 3rem); padding-top: 3.2rem; }
   .toy-page [hidden] { display: none !important; }
   .toy-page h1 { font-size: clamp(2.1rem, 4.8vw, 3.1rem); }
-  .toy-eyebrow { margin: 0 0 0.65rem; font: 600 0.82rem/1.3 var(--sans); letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); }
+  .toy-eyebrow { margin: 0 0 0.5rem; font: 600 0.95rem/1.3 var(--sans); color: var(--muted); }
   .toy-card {
     margin-top: 2rem; padding: 1.75rem; border-radius: 16px;
     background: var(--raised); border: 1px solid var(--line);

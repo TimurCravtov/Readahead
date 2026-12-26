@@ -173,6 +173,7 @@
     "note": "Список изменений пока только на английском."
   },
   "guides": {
+    "how": "Как это работает",
     "more": "Ещё о Readahead",
     "pages": {
       "character-tracker": {
