@@ -62,19 +62,24 @@ p { text-wrap: pretty; }
 /* Everything in the bar but the name is one kind of tab: an icon over its word. */
 .sections { display: flex; gap: 0.1rem; white-space: nowrap; }
 .top-end { display: flex; align-items: center; gap: 0.1rem; margin-left: auto; }
-.sections a, .top-end > a, .langs summary {
+.sections a, .top-end > a {
   display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 8px 5px; border-radius: 10px;
   font-size: 12.5px; line-height: 1.2; white-space: nowrap; color: var(--fg-2); text-decoration: none; transition: background 120ms, color 120ms;
 }
 .sections .icon, .top-end .icon { width: 19px; height: 19px; color: var(--muted); }
-.sections a:hover, .sections a[aria-current], .top-end > a:hover, .top-end > a[aria-current], .langs summary:hover, .langs[open] summary { color: var(--fg); background: var(--hover); }
-.sections a:hover .icon, .top-end > a:hover .icon, .langs summary:hover .icon { color: var(--fg); }
+.sections a:hover, .sections a[aria-current], .top-end > a:hover, .top-end > a[aria-current] { color: var(--fg); background: var(--hover); }
+.sections a:hover .icon, .top-end > a:hover .icon { color: var(--fg); }
 .sections a[aria-current] .icon, .top-end > a[aria-current] .icon { color: var(--accent); }
 /* Download is its icon alone, as tall as the tabs beside it. */
 .top-end > a.top-get { align-self: stretch; justify-content: center; padding-inline: 12px; }
 .top-end > a.top-get .icon, .top-end > a.top-get:hover .icon { width: 22px; height: 22px; color: var(--accent); }
 .langs { position: relative; }
-.langs summary { list-style: none; cursor: pointer; user-select: none; }
+/* The language is a setting, not a tab: a word with a small arrow. */
+.langs { margin-left: 0.6rem; }
+.langs summary { list-style: none; cursor: pointer; user-select: none; white-space: nowrap; font-size: 14px; color: var(--fg-2); }
+.langs summary:hover, .langs[open] summary { color: var(--fg); }
+.langs summary::after { content: ' ▾'; font-size: 0.75em; color: var(--muted); }
+.lang-code { display: none; }
 .langs summary::-webkit-details-marker { display: none; }
 .langs div {
   position: absolute; right: 0; top: calc(100% + 0.6rem); display: flex; flex-direction: column; min-width: 9rem;
@@ -92,7 +97,7 @@ p { text-wrap: pretty; }
 }
 /* Russian words are longer: its row gives way sooner. */
 @media (max-width: 640px) { .top-end > a.top-web, .top-end > a.top-gh { display: none; } }
-@media (max-width: 380px) { .langs summary span { display: none; } .top-end > a.top-get { padding-inline: 8px; } .top-in { gap: 0.5rem; padding-inline: 0.75rem; } }
+@media (max-width: 380px) { .lang-name { display: none; } .lang-code { display: inline; } .langs { margin-left: 0.2rem; } .top-end > a.top-get { padding-inline: 8px; } .top-in { gap: 0.5rem; padding-inline: 0.75rem; } }
 
 /* ---- Page ---- */
 main { max-width: var(--wide); margin: 0 auto; padding: 0 1.5rem 3rem; }

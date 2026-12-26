@@ -37,8 +37,9 @@ const tabs = home ? sections.map((id) => ({ id, href: `#${id}`, label: t.nav[id]
       ))}
       <a class="top-web" href={WEB_APP} title={t.web.short}><Icon name="globe" /><span>{t.web.short}</span></a>
       <a class="top-gh" href={REPO}><Icon name="github" /><span>GitHub</span></a>
+      <a class="top-get" href={home ? '#get' : './#get'} aria-label={t.nav.get} title={t.nav.get}><Icon name="download" /></a>
       <details class="langs">
-        <summary aria-label={`${t.languageLabel}: ${LANG_NAMES[lang]}`}><Icon name="languages" /><span>{LANG_NAMES[lang]}</span></summary>
+        <summary aria-label={`${t.languageLabel}: ${LANG_NAMES[lang]}`}><span class="lang-name">{LANG_NAMES[lang]}</span><span class="lang-code">{lang.toUpperCase()}</span></summary>
         <div>
           {LANGS.map((l) => (
             <a href={`../${l}/${file(page)}`} hreflang={l} lang={l} aria-current={l === lang ? 'page' : undefined}>
@@ -47,7 +48,6 @@ const tabs = home ? sections.map((id) => ({ id, href: `#${id}`, label: t.nav[id]
           ))}
         </div>
       </details>
-      <a class="top-get" href={home ? '#get' : './#get'} aria-label={t.nav.get} title={t.nav.get}><Icon name="download" /></a>
     </div>
   </div>
 </header>
