@@ -100,11 +100,6 @@
   <div class="meta">
     <button class="title" onclick={click} onmousedown={noTextPick}>{book.title}</button>
     <div class="author">{book.author || t('card.unknownAuthor')}</div>
-    {#if book.tags.length}
-      <div class="tags" title={book.tags.join(', ')}>
-        {#each book.tags as tag (tag)}<span>{tag}</span>{/each}
-      </div>
-    {/if}
     <div class="row">
       <span class="status" class:done={status === 'finished'} class:new={status === 'new'}>
         {#if status === 'finished'}<Icon name="check" size={12} />{/if}
@@ -123,6 +118,11 @@
         </button>
       </div>
     </div>
+    {#if book.tags.length}
+      <div class="tags" title={book.tags.join(', ')}>
+        {#each book.tags as tag (tag)}<span>{tag}</span>{/each}
+      </div>
+    {/if}
   </div>
   <button class="tick" onclick={() => onPick(book, false)} aria-label={picked ? t('card.unselect', { title: book.title }) : t('card.select', { title: book.title })} aria-pressed={picked}>
     <Icon name="check" size={layout === 'grid' ? 14 : 11} />
