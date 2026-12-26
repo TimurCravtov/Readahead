@@ -127,8 +127,13 @@ h1 { margin: 0; font-size: clamp(2.6rem, 6vw, 4.2rem); line-height: 1.06; letter
 .note { margin: 1.1rem 0 0; font: 14px/1.5 var(--sans); color: var(--muted); }
 
 /* ---- Buttons ---- */
-.get-actions .break { flex-basis: 100%; height: 0; }
-.get-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 2.2rem; font-family: var(--sans); }
+/* One column: the web version across it, and under it the system's downloads in equal halves (one of them fills it). */
+.get-actions { display: flex; flex-direction: column; gap: 0.6rem; width: min(100%, 33rem); margin-top: 2.2rem; font-family: var(--sans); }
+.get-actions ~ .note { width: min(100%, 33rem); text-align: center; }
+.get-actions .btn { justify-content: center; }
+.get-actions .btn-main { text-align: center; }
+.get-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.6rem; }
+.get-actions .all { align-self: center; }
 .btn {
   display: inline-flex; align-items: center; gap: 0.7rem; padding: 0.7rem 1.05rem; border: 1px solid var(--line);
   border-radius: var(--radius); text-decoration: none; color: var(--fg); background: var(--raised); transition: background 120ms, border-color 120ms;
@@ -151,7 +156,7 @@ html:not(.on-android, .on-ios, .on-mac, .on-linux) [data-for='windows'], .on-and
 .on-mac [data-for='mac'], .on-linux [data-for='linux'] { display: inline-flex; }
 .all { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.7rem 0.4rem; font-size: 15px; color: var(--fg-2); text-decoration: none; }
 .all .icon { width: 1rem; height: 1rem; }
-@media (max-width: 560px) { .btn { width: 100%; } }
+@media (max-width: 560px) { .btn { width: 100%; } .get-row { grid-auto-flow: row; } }
 
 /* ---- Screenshots: the phone beside the opening, the desktop under it ---- */
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: 4rem; align-items: center; }
