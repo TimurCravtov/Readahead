@@ -41,6 +41,9 @@ export const strings = (lang: Lang): Strings => STRINGS[lang] as Strings
 
 /** A page about one thing the app does, for people who search for that (src/pages/[lang]/[guide].astro). Its address
  *  says what it is about, in English in every language. Its picture is in public/shots. */
+/** The front page's sections that are linked to: tabs in the header, and on a phone a line under the headline. */
+export const SECTIONS = ['formats', 'reading', 'notes', 'sync', 'plugins', 'faq', 'changes'] as const
+
 export const GUIDES = [
   { id: 'character-tracker', shot: [1600, 900] },
   { id: 'tabs-split-view', shot: [1600, 800] },

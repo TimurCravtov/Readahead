@@ -8,7 +8,7 @@ import Toys from '../../components/Toys.astro'
 import Versions from '../../components/Versions.astro'
 import { day, versions } from '../../lib/changelog'
 import { fragment } from '../../lib/fragments'
-import { langPaths, strings, type Lang } from '../../lib/site'
+import { SECTIONS, langPaths, strings, type Lang } from '../../lib/site'
 
 export const getStaticPaths = langPaths
 const lang = Astro.params.lang as Lang
@@ -33,6 +33,9 @@ const latest = versions()[0]
           </p>
         )}
         <h1 set:html={t.hero.title} />
+        <nav class="hero-sections">
+          {SECTIONS.map((id) => <a href={`#${id}`}>{t.nav[id]}</a>)}
+        </nav>
         <p class="lead" set:html={t.hero.lead} />
         <Get lang={lang} home />
         <p class="note" set:html={t.hero.note} />

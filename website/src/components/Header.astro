@@ -1,5 +1,5 @@
 ---
-import { LANGS, LANG_NAMES, REPO, WEB_APP, file, strings, type Lang, type Page } from '../lib/site'
+import { SECTIONS, LANGS, LANG_NAMES, REPO, WEB_APP, file, strings, type Lang, type Page } from '../lib/site'
 import Icon from './Icon.astro'
 
 interface Props {
@@ -15,8 +15,7 @@ const pages = [
   { id: 'tools', href: 'tools.html', label: t.nav.tools },
   { id: 'themes', href: 'themes.html', label: t.nav.themes },
 ] as const
-const sections = ['formats', 'reading', 'notes', 'sync', 'plugins', 'faq', 'changes'] as const
-const tabs = home ? sections.map((id) => ({ id, href: `#${id}`, label: t.nav[id] })) : [{ id: 'home' as const, href: './', label: t.homeLink }]
+const tabs = home ? SECTIONS.map((id) => ({ id, href: `#${id}`, label: t.nav[id] })) : [{ id: 'home' as const, href: './', label: t.homeLink }]
 ---
 <header class="top">
   <div class="top-in">
