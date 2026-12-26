@@ -81,7 +81,7 @@ export const THEME_STRINGS: Record<Lang, ThemeStrings> = {
     download: 'Download .css',
     themes: {
       'e-ink': 'Black on paper with hard lines, grey covers and no animations or blur. Made for Boox, Bigme and other e-ink screens.',
-      'liquid-glass': 'Frosted, rounded panels with soft light. It follows the colours of the theme you have picked.',
+      'liquid-glass': 'Clear glass capsules and floating panels over a soft wash of colour. It takes its colours from the theme you have picked.',
       netscape: 'Grey toolbars and chiselled buttons, as browsers looked in 1997.',
     },
     howTitle: 'How to add a theme',
@@ -124,7 +124,7 @@ export const THEME_STRINGS: Record<Lang, ThemeStrings> = {
     download: 'Скачать .css',
     themes: {
       'e-ink': 'Чёрное на бумаге, чёткие линии, серые обложки, без анимаций и размытия. Для Boox, Bigme и других экранов E-Ink.',
-      'liquid-glass': 'Матовое стекло, скруглённые панели и мягкий свет. Берёт цвета выбранной вами темы.',
+      'liquid-glass': 'Прозрачные стеклянные капсулы и парящие панели на мягком цветном фоне. Цвета берёт из выбранной вами темы.',
       netscape: 'Серые панели и объёмные кнопки, как у браузеров 1997 года.',
     },
     howTitle: 'Как добавить тему',
@@ -167,7 +167,7 @@ export const THEME_STRINGS: Record<Lang, ThemeStrings> = {
     download: 'Descarcă .css',
     themes: {
       'e-ink': 'Negru pe hârtie, linii clare, coperți gri, fără animații sau estompare. Pentru Boox, Bigme și alte ecrane E-Ink.',
-      'liquid-glass': 'Panouri rotunjite din sticlă mată, cu lumină moale. Preia culorile temei alese.',
+      'liquid-glass': 'Capsule de sticlă clară și panouri plutitoare peste un fundal colorat moale. Preia culorile temei alese.',
       netscape: 'Bare gri și butoane în relief, cum arătau browserele în 1997.',
     },
     howTitle: 'Cum adaugi o temă',
@@ -210,7 +210,7 @@ export const THEME_STRINGS: Record<Lang, ThemeStrings> = {
     download: 'Télécharger le .css',
     themes: {
       'e-ink': 'Noir sur papier, traits nets, couvertures grises, sans animation ni flou. Pour les Boox, Bigme et autres écrans E-Ink.',
-      'liquid-glass': 'Panneaux arrondis en verre dépoli et lumière douce. Il reprend les couleurs du thème choisi.',
+      'liquid-glass': 'Capsules de verre clair et panneaux flottants sur un doux fond de couleurs. Il reprend les couleurs du thème choisi.',
       netscape: 'Barres grises et boutons en relief, comme les navigateurs de 1997.',
     },
     howTitle: 'Comment ajouter un thème',
