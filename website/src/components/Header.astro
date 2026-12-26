@@ -10,8 +10,15 @@ const { lang, page } = Astro.props
 const t = strings(lang)
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/')
 const home = page === 'index'
-// The front page's sections; the other pages link home.
+// The front page's tabs are its sections and the other two pages; elsewhere, the three pages.
+const pages = [
+  { id: 'tools', href: 'tools.html', label: t.nav.tools },
+  { id: 'themes', href: 'themes.html', label: t.nav.themes },
+] as const
 const sections = ['formats', 'reading', 'notes', 'sync', 'plugins', 'faq', 'changes'] as const
+const tabs = home
+  ? [...sections.map((id) => ({ id, href: `#${id}`, label: t.nav[id] })), ...pages]
+  : [{ id: 'index' as const, href: './', label: t.homeLink }, ...pages]
 ---
 <header class="top">
   <div class="top-in">
@@ -19,25 +26,18 @@ const sections = ['formats', 'reading', 'notes', 'sync', 'plugins', 'faq', 'chan
       <img src={`${base}logo.svg`} alt="" width="26" height="26"> Readahead
     </a>
     <nav class="sections">
-      {home ? (
-        <>
-          {sections.map((id) => <a href={`#${id}`}>{t.nav[id]}</a>)}
-          <a href="tools.html"><Icon name="tools" />{t.nav.tools}</a>
-          <a href="themes.html"><Icon name="themes" />{t.nav.themes}</a>
-        </>
-      ) : (
-        <>
-          <a href="./"><Icon name="home" />{t.homeLink}</a>
-          {page !== 'tools' && <a href="tools.html"><Icon name="tools" />{t.nav.tools}</a>}
-          {page !== 'themes' && <a href="themes.html"><Icon name="themes" />{t.nav.themes}</a>}
-        </>
-      )}
+      {tabs.map((tab) => (
+        <a href={tab.href} aria-current={tab.id === page ? 'page' : undefined}>
+          <Icon name={tab.id === 'index' ? 'home' : tab.id} />
+          <span>{tab.label}</span>
+        </a>
+      ))}
     </nav>
     <div class="top-end">
-      <a class="top-web" href={WEB_APP}>{t.web.short}<Icon name="arrow-up-right" /></a>
-      <a class="top-gh" href={REPO} aria-label="GitHub" title="GitHub"><Icon name="github" /><span>GitHub</span></a>
+      <a class="top-web" href={WEB_APP} title={t.web.short}><Icon name="globe" /><span>{t.web.short}</span></a>
+      <a class="top-gh" href={REPO}><Icon name="github" /><span>GitHub</span></a>
       <details class="langs">
-        <summary aria-label={t.languageLabel}>{LANG_NAMES[lang]}</summary>
+        <summary aria-label={`${t.languageLabel}: ${LANG_NAMES[lang]}`}><Icon name="languages" /><span>{LANG_NAMES[lang]}</span></summary>
         <div>
           {LANGS.map((l) => (
             <a href={`../${l}/${file(page)}`} hreflang={l} lang={l} aria-current={l === lang ? 'page' : undefined}>
@@ -46,6 +46,7 @@ const sections = ['formats', 'reading', 'notes', 'sync', 'plugins', 'faq', 'chan
           ))}
         </div>
       </details>
+      <a class="top-get" href={home ? '#get' : './#get'} aria-label={t.nav.get} title={t.nav.get}><Icon name="download" /></a>
     </div>
   </div>
 </header>
@@ -68,4 +69,26 @@ const sections = ['formats', 'reading', 'notes', 'sync', 'plugins', 'faq', 'chan
   const mark = () => top.classList.toggle('scrolled', scrollY > 8)
   addEventListener('scroll', mark, { passive: true })
   mark()
+  // On the front page, the tab of the section being read is marked, and kept in sight where the tabs scroll sideways.
+  const nav = document.querySelector<HTMLElement>('.sections')!
+  const tabs = [...nav.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')]
+  if (tabs.length) {
+    const sections = [...document.querySelectorAll<HTMLElement>('main > section[id]')]
+    let shown = ''
+    const follow = () => {
+      const at = top.getBoundingClientRect().height + 120
+      const id = sections.filter((s) => s.getBoundingClientRect().top <= at).pop()?.id ?? ''
+      if (id === shown) return
+      shown = id
+      for (const a of tabs) {
+        if (a.hash !== `#${id}`) a.removeAttribute('aria-current')
+        else {
+          a.setAttribute('aria-current', 'true')
+          nav.scrollTo({ left: a.offsetLeft - nav.offsetLeft - (nav.clientWidth - a.offsetWidth) / 2 })
+        }
+      }
+    }
+    addEventListener('scroll', follow, { passive: true })
+    follow()
+  }
 </script>
