@@ -72,6 +72,9 @@ p { text-wrap: pretty; }
 .langs a[aria-current] { color: var(--fg); font-weight: 600; }
 @media (max-width: 1180px) { .top-in { gap: 1.5rem; } .sections { gap: 1rem; } }
 @media (max-width: 1060px) { .sections { display: none; } }
+/* Russian words are longer: its row is tighter, and gives way sooner. */
+@media (max-width: 1360px) { html[lang='ru'] .sections { gap: 0.75rem; font-size: 14px; } }
+@media (max-width: 1180px) { html[lang='ru'] .sections { display: none; } }
 @media (max-width: 520px) { .top-end .top-web { display: none; } .top-gh span { display: none; } .top-end { gap: 1rem; } }
 
 /* ---- Page ---- */
