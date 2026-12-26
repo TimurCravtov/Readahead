@@ -24,7 +24,7 @@
     --fg-2: #bdbcb7;
     --muted: #92908a;
     --line: rgb(255 255 255 / 0.12);
-    --accent: #e4606a;
+    --accent: #d8434f;
     --accent-hover: #b8303a;
   }
 }
@@ -105,9 +105,9 @@ main .btn { text-decoration: none; }
 .btn strong { font-size: 15px; font-weight: 600; }
 .btn small { font-size: 12.5px; color: var(--muted); }
 .btn .icon { width: 1.15rem; height: 1.15rem; }
-/* White on red reads in both themes: the dark one's lighter red is for words, not for this. */
+/* The app's own red in each theme, with white on it, as on the app's buttons. */
 .btn-main, .btn-main:hover { color: #fff; }
-.btn-main { background: #a4202a; border-color: transparent; }
+.btn-main { background: var(--accent); border-color: transparent; }
 .btn-main small { color: rgb(255 255 255 / 0.82); }
 .btn-main:hover { background: var(--accent-hover); }
 /* Only the visitor's own system; all of them are in the list at the end of the front page. */

@@ -164,7 +164,7 @@ const payload = {
   }
   .st-preview-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.6rem; font-size: 0.82rem; color: #5e5a52; margin-bottom: 0.75rem; }
   .st-switch { display: inline-flex; align-items: center; gap: 0.45rem; cursor: pointer; color: #1d1b18; font-weight: 600; }
-  .st-switch input { accent-color: #a4202a; width: 1rem; height: 1rem; }
+  .st-switch input { accent-color: var(--accent); width: 1rem; height: 1rem; }
   .st-sample-text {
     margin: 0; font-family: 'Literata', Georgia, serif; font-size: 1.14rem; line-height: 1.78;
     font-weight: 400; color: #24211d; -webkit-font-smoothing: antialiased;
@@ -176,7 +176,7 @@ const payload = {
   }
   .st-read-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem; margin-bottom: 1.3rem; font-size: 0.82rem; }
   .st-pill { padding: 0.22rem 0.65rem; border-radius: 999px; background: rgb(29 27 24 / 0.08); color: #1d1b18; font-weight: 600; }
-  .st-pill-mode[data-mode='bionic'] { background: rgb(164 32 42 / 0.12); color: #a4202a; }
+  .st-pill-mode[data-mode='bionic'] { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
   .st-timer { margin-left: auto; font-variant-numeric: tabular-nums; color: #5e5a52; font-weight: 600; }
   .st-passage {
     font-family: 'Literata', Georgia, serif; font-size: 1.2rem; line-height: 1.88;
@@ -207,7 +207,7 @@ const payload = {
   .st-bar-labels { display: flex; justify-content: space-between; font-size: 0.92rem; margin-bottom: 0.35rem; }
   .st-track { height: 14px; border-radius: 999px; background: color-mix(in srgb, var(--fg) 9%, transparent); overflow: hidden; }
   .st-fill { height: 100%; border-radius: 999px; transition: width 450ms ease; }
-  .st-fill-accent { background: #a4202a; }
+  .st-fill-accent { background: var(--accent); }
   .st-fill-muted { background: var(--fg-2); }
   .st-insight-box {
     margin-top: 1.5rem; padding: 1rem 1.15rem; border-radius: 12px;
