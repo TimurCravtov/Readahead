@@ -55,7 +55,10 @@ p { text-wrap: pretty; }
 }
 .top.scrolled { border-bottom-color: var(--line); }
 .top-in { display: flex; align-items: center; gap: 1.25rem; max-width: 1280px; margin: 0 auto; padding: 0.4rem 1.5rem; min-height: 4rem; }
-.brand { display: flex; align-items: center; gap: 0.5rem; font: 650 1.05rem/1 var(--display); letter-spacing: -0.01em; text-decoration: none; }
+/* The name is a tab too: the owl over the word. Its drawing fills only the middle of its square. */
+.brand { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 8px 5px; border-radius: 10px; font: 700 12.5px/1.2 var(--sans); text-decoration: none; }
+.brand img { width: 32px; height: 32px; margin-block: -6.5px; }
+.brand:hover { background: var(--hover); }
 /* Everything in the bar but the name is one kind of tab: an icon over its word. */
 .sections { display: flex; gap: 0.1rem; white-space: nowrap; }
 .top-end { display: flex; align-items: center; gap: 0.1rem; margin-left: auto; }
