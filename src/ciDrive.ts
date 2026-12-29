@@ -21,7 +21,7 @@ function env() {
 }
 async function look(name: string) {
   const v = (n: string) => document.documentElement.style.getPropertyValue(n) || '-'
-  await say(`STATE ${name} on=${fullscreen.on} full=${document.documentElement.classList.contains('full')} win=${innerWidth}x${innerHeight} env=[${env()}] cutTop=${v('--cut-top')} barTop=${v('--bar-top')} stage=${box('.stage')} view=${box('foliate-view')} header=${box('.stage > header')} footer=${box('.stage footer')} title=${document.querySelector('.shell.overlay')?.classList.contains('reveal')} titlebar=${box('.shell.overlay')} search=${!!document.querySelector('input[type=search], .search input')}`)
+  await say(`STATE ${name} on=${fullscreen.on} full=${document.documentElement.classList.contains('full')} win=${innerWidth}x${innerHeight} env=[${env()}] cutTop=${v('--cut-top')} barTop=${v('--bar-top')} stage=${box('.stage')} view=${box('foliate-view')} header=${box('.stage > header')} footer=${box('.stage footer')} title=${document.querySelector('.shell.overlay')?.classList.contains('reveal')} titlebar=${box('.shell.overlay')} search=${!!document.querySelector('[role="search"] input')}`)
   await say(`SHOT ${name}`)
   await wait(3500)
 }
@@ -48,6 +48,8 @@ const open = async (name: string, bytes: Uint8Array) => {
   await invoke('ci_open', { name, bytes: [...bytes] })
   await wait(6000)
 }
+const book = () =>
+  strToU8(Array.from({ length: 6 }, (_, i) => `Chapter ${i + 1}\n\n${'It was a bright cold day in April, and the clocks were striking. '.repeat(120)}\n\n`).join(''))
 async function run() {
   await wait(4000)
   await say(`UA ${navigator.userAgent} touch=${navigator.maxTouchPoints} mac=${isMac} keys=${FULLSCREEN_KEYS}`)
@@ -62,7 +64,11 @@ async function run() {
     addEventListener('keydown', (e) => void say(`KEY ${e.key} ctrl=${e.ctrlKey} meta=${e.metaKey} prevented=${e.defaultPrevented}`))
     await say('PRESS full'); await wait(6000); await mac('keys-on')
     await say('PRESS full'); await wait(6000); await mac('keys-off')
-    await say('PRESS find'); await wait(3000); await mac('find')
+    await open('text.txt', book())
+    await say(`FOCUS ${document.activeElement?.tagName}`)
+    await say('PRESS full'); await wait(5000); await mac('text-on')
+    await say(`FOCUS ${document.activeElement?.tagName}`)
+    await say('PRESS find'); await wait(3000); await say(`FOCUS ${document.activeElement?.outerHTML.slice(0, 120)}`); await mac('find')
   } else {
     tap(); await wait(1200); await look('controls')
     tap(); await wait(1200); await look('controls-gone')
@@ -71,8 +77,7 @@ async function run() {
     await invoke('ci_rotate', { mask: 2 }); await wait(2500); await look('portrait-again')
     updateSettings({ phoneFullscreen: false }); await wait(1200); await look('setting-off')
     updateSettings({ phoneFullscreen: true, headerLeft: 'chapter', footerLeft: 'chapterPages', footerRight: 'pagePercent' }); await wait(1200)
-    const text = Array.from({ length: 6 }, (_, i) => `Chapter ${i + 1}\n\n${'It was a bright cold day in April, and the clocks were striking. '.repeat(120)}\n\n`).join('')
-    await open('text.txt', strToU8(text))
+    await open('text.txt', book())
     await look('text')
     tap(); await wait(1200); await look('text-controls')
     tap(); await wait(800)
