@@ -20,6 +20,7 @@ function env() {
   return p
 }
 async function look(name: string) {
+  await invoke('ci_insets')
   const v = (n: string) => document.documentElement.style.getPropertyValue(n) || '-'
   await say(`STATE ${name} on=${fullscreen.on} full=${document.documentElement.classList.contains('full')} win=${innerWidth}x${innerHeight} env=[${env()}] cutTop=${v('--cut-top')} barTop=${v('--bar-top')} stage=${box('.stage')} view=${box('foliate-view')} header=${box('.stage > header')} footer=${box('.stage footer')} title=${document.querySelector('.shell.overlay')?.classList.contains('reveal')} titlebar=${box('.shell.overlay')} search=${!!document.querySelector('[role="search"] input')}`)
   await say(`SHOT ${name}`)
@@ -73,7 +74,7 @@ async function run() {
     tap(); await wait(1200); await look('controls')
     tap(); await wait(1200); await look('controls-gone')
     updateSettings({ headerLeft: 'none', headerRight: 'none', footerLeft: 'none', footerRight: 'none' }); await wait(1200); await look('bare')
-    await invoke('ci_rotate', { mask: 8 }); await wait(2500); await look('landscape')
+    await invoke('ci_rotate', { mask: 8 }); await wait(2500); await look('landscape'); tap(); await wait(1200); await look('landscape-controls'); tap(); await wait(800)
     await invoke('ci_rotate', { mask: 2 }); await wait(2500); await look('portrait-again')
     updateSettings({ phoneFullscreen: false }); await wait(1200); await look('setting-off')
     updateSettings({ phoneFullscreen: true, headerLeft: 'chapter', footerLeft: 'chapterPages', footerRight: 'pagePercent' }); await wait(1200)

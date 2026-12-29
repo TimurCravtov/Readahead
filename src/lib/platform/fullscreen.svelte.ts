@@ -117,6 +117,7 @@ if (phoneFullscreen) {
       window.addEventListener('resize', measure) // turned on its side
       return () => {
         root.classList.remove('full')
+        root.style.removeProperty('--foot-room') // the bars' own room is under the line again
         window.removeEventListener('resize', measure)
       }
     })

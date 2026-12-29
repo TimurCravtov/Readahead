@@ -132,6 +132,7 @@ pub fn run() {
             ci::ci_say,
             ci::ci_open,
             ci::ci_rotate,
+            ci::ci_insets,
             export::export_text,
             export::export_sound,
             export::export_book,

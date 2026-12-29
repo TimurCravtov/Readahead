@@ -35,3 +35,35 @@ pub fn ci_rotate(window: tauri::WebviewWindow, mask: usize) -> Result<(), String
         Ok(())
     }
 }
+
+#[tauri::command]
+pub fn ci_insets(window: tauri::WebviewWindow) -> Result<(), String> {
+    #[cfg(target_os = "ios")]
+    return window
+        .with_webview(|page| unsafe {
+            use objc2::runtime::AnyObject;
+            use objc2::{class, msg_send};
+            let web = page.inner().cast::<AnyObject>().as_ref().unwrap();
+            let window: *mut AnyObject = msg_send![web, window];
+            let scene: *mut AnyObject = msg_send![window, windowScene];
+            let way: isize = msg_send![scene, interfaceOrientation];
+            let mut said = format!("NATIVE orientation={way}");
+            for (name, view) in [("window", window as *const AnyObject), ("web", web as *const AnyObject)] {
+                for key in ["safeAreaInsets", "frame"] {
+                    let k = std::ffi::CString::new(key).unwrap();
+                    let k: *mut AnyObject = msg_send![class!(NSString), stringWithUTF8String: k.as_ptr()];
+                    let v: *mut AnyObject = msg_send![view, valueForKey: k];
+                    let v: *mut AnyObject = msg_send![v, description];
+                    let v: *const std::ffi::c_char = msg_send![v, UTF8String];
+                    said += &format!(" {name}.{key}={}", std::ffi::CStr::from_ptr(v).to_string_lossy());
+                }
+            }
+            ci_say(said);
+        })
+        .map_err(|e| e.to_string());
+    #[cfg(not(target_os = "ios"))]
+    {
+        let _ = window;
+        Ok(())
+    }
+}

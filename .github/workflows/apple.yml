@@ -1,7 +1,7 @@
 name: Apple full screen
 on: { push: { branches: ['test/apple-full-screen'] } }
 permissions: { contents: read }
-concurrency: { group: apple-full-screen-4, cancel-in-progress: true }
+concurrency: { group: apple-full-screen-5, cancel-in-progress: true }
 jobs:
   ios:
     strategy:
@@ -11,7 +11,6 @@ jobs:
           - { name: iphone, device: iPhone 16e }
           - { name: iphone-island, device: iPhone 17 Pro }
           - { name: ipad, device: iPad Pro }
-          - { name: ipad-windows, device: iPad Air }
     name: ${{ matrix.name }}
     runs-on: macos-latest
     timeout-minutes: 25
