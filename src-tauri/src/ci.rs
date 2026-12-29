@@ -4,6 +4,11 @@ pub fn ci_say(text: String) {
     use std::io::Write;
     println!("CI {text}");
     let _ = std::io::stdout().flush();
+    if let Ok(path) = std::env::var("CI_LOG") {
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+            let _ = writeln!(f, "CI {text}");
+        }
+    }
 }
 #[tauri::command]
 pub fn ci_open(app: tauri::AppHandle, name: String, bytes: Vec<u8>) -> Result<(), String> {
