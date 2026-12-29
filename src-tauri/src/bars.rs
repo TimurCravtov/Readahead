@@ -32,3 +32,23 @@ pub fn show_bars(window: tauri::WebviewWindow, show: bool) -> Result<(), String>
         Ok(())
     }
 }
+
+/// Give the page the whole screen, behind the bars, whose room it leaves itself (`env(safe-area-inset-*)`). Left to the
+/// system, the page is short of the screen's end until it is first turned, and does not hear of the new room after.
+#[cfg(target_os = "ios")]
+pub fn fill_screen(window: &tauri::WebviewWindow) -> tauri::Result<()> {
+    use objc2::msg_send;
+    use objc2::runtime::AnyObject;
+
+    /// UIScrollViewContentInsetAdjustmentNever
+    const NEVER: isize = 2;
+    window.with_webview(|page| {
+        let Some(web) = (unsafe { page.inner().cast::<AnyObject>().as_ref() }) else {
+            return;
+        };
+        let scroller: *mut AnyObject = unsafe { msg_send![web, scrollView] };
+        if let Some(scroller) = unsafe { scroller.as_ref() } {
+            let _: () = unsafe { msg_send![scroller, setContentInsetAdjustmentBehavior: NEVER] };
+        }
+    })
+}

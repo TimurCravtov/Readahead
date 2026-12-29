@@ -1,7 +1,7 @@
 name: Apple full screen
 on: { push: { branches: ['test/apple-full-screen'] } }
 permissions: { contents: read }
-concurrency: { group: apple-full-screen-3, cancel-in-progress: true }
+concurrency: { group: apple-full-screen-4, cancel-in-progress: true }
 jobs:
   ios:
     strategy:
@@ -42,29 +42,6 @@ jobs:
           xcrun simctl launch "$DEVICE" dev.readahead.app
           x=0; ./follow.sh "$SIMCTL_CHILD_CI_LOG" "shots/${{ matrix.name }}" xcrun simctl io "$DEVICE" screenshot || x=$?
           grep -a '^CI' *.log | grep -v SHOT || true
-          exit $x
-      - name: Pictures
-        if: always()
-        run: |
-          for f in $(find shots -name '*.png'); do
-            sips -s format jpeg -s formatOptions 60 -Z 900 "$f" --out pic.jpg > /dev/null 2>&1 || continue
-            echo "PIC $f"; base64 -b 900 -i pic.jpg | sed 's/^/B64 /'; echo "ENDPIC"
-          done
-  mac:
-    runs-on: macos-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7
-        with: { persist-credentials: false }
-      - uses: ./.github/actions/setup
-      - run: npx tauri build --ci --debug --bundles app --config '{"bundle":{"createUpdaterArtifacts":false}}'
-      - name: Run it
-        run: |
-          app=$(find src-tauri/target -name '*.app' -type d | head -n 1)
-          "$app"/Contents/MacOS/* > mac.log 2>&1 &
-          (sleep 6; osascript -e 'tell application "System Events" to set frontmost of (first process whose bundle identifier is "dev.readahead.app") to true') &
-          ./follow.sh mac.log shots/mac screencapture -x; x=$?
-          grep -a '^CI\|panick' mac.log | grep -v SHOT || true
           exit $x
       - name: Pictures
         if: always()

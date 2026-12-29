@@ -40,9 +40,9 @@ async function comic() {
   return zipSync(files)
 }
 const tap = () => {
-  const s = document.querySelector('.stage')!
+  const s = document.querySelector('.reader')!
   const at = { bubbles: true, cancelable: true, clientX: innerWidth / 2, clientY: innerHeight / 2, button: 0 }
-  for (const t of ['pointerdown', 'pointerup', 'click']) s.dispatchEvent(new (t === 'click' ? MouseEvent : PointerEvent)(t, at))
+  for (const t of ['click']) s.dispatchEvent(new (t === 'click' ? MouseEvent : PointerEvent)(t, at))
 }
 const open = async (name: string, bytes: Uint8Array) => {
   await invoke('ci_open', { name, bytes: [...bytes] })

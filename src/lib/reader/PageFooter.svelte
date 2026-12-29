@@ -69,6 +69,7 @@
     font-variant-numeric: tabular-nums; user-select: none; -webkit-user-select: none; transition: opacity 150ms ease;
   }
   footer.faded { opacity: 0; }
+  footer.bare { padding-bottom: 0; }
   footer.bare .place { position: absolute; bottom: calc(6px + var(--foot-room, 0px)); border-radius: 999px; background: var(--bg); }
   /* With something in the middle, the sides are equal, so it is in the middle of the page. */
   footer.middle { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }

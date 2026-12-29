@@ -114,6 +114,10 @@ pub fn run() {
             if portable::on() {
                 app.asset_protocol_scope().allow_directory(root.join("covers"), false)?;
             }
+            #[cfg(target_os = "ios")]
+            for window in app.webview_windows().values() {
+                bars::fill_screen(window)?;
+            }
             migrate_old_data(&root);
             app.manage(library::Library::open(root)?);
             #[cfg(desktop)]
