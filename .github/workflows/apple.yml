@@ -1,15 +1,29 @@
 name: Apple full screen
 on: { push: { branches: ['test/apple-full-screen'] } }
 permissions: { contents: read }
-concurrency: { group: apple-full-screen-2, cancel-in-progress: true }
+concurrency: { group: apple-full-screen-3, cancel-in-progress: true }
 jobs:
   ios:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: iphone, device: iPhone 16e }
+          - { name: iphone-island, device: iPhone 17 Pro }
+          - { name: ipad, device: iPad Pro }
+          - { name: ipad-windows, device: iPad Air }
+    name: ${{ matrix.name }}
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 25
     env: { VITE_READAHEAD_STORE: appstore }
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
+      - name: Start the device
+        run: |
+          device=$(xcrun simctl list devices available --json | jq -r --arg n "${{ matrix.device }}" '[.devices | to_entries[] | select(.key | test("iOS")) | .value[] | select(.name | startswith($n))][-1].udid')
+          echo "DEVICE=$device" >> "$GITHUB_ENV"
+          xcrun simctl boot "$device"
       - uses: ./.github/actions/setup
         with: { targets: aarch64-apple-ios-sim }
       - run: node scripts/ios-project.mjs
@@ -17,27 +31,18 @@ jobs:
       - name: Run it
         run: |
           app=$(find src-tauri/gen/apple/build -name '*.app' -type d | head -n 1)
-          id=dev.readahead.app
-          xcrun simctl list devices available
-          pick() { xcrun simctl list devices available --json | jq -r --arg n "$1" '[.devices | to_entries[] | select(.key | test("iOS")) | .value[] | select(.name | startswith($n))][-1].udid'; }
-          one() {
-            local name=$1 device=$2
-            xcrun simctl boot "$device" || true; xcrun simctl bootstatus "$device" -b
-            xcrun simctl install "$device" "$app"
-            xcrun simctl launch --console-pty "$device" $id > "$name.log" 2>&1 &
-            ./follow.sh "$name.log" "shots/$name" xcrun simctl io "$device" screenshot
-          }
-          one iphone "$(pick iPhone)" & a=$!
-          one ipad "$(pick 'iPad Pro')" & b=$!
-          wait $a; x=$?; wait $b; y=$?
-          # An iPad with its windows on.
-          device=$(pick 'iPad Air')
-          xcrun simctl boot "$device" || true; xcrun simctl bootstatus "$device" -b
-          xcrun simctl spawn "$device" defaults write com.apple.springboard SBChamoisWindowingEnabled -bool true || true
-          xcrun simctl shutdown "$device"
-          one ipad-windows "$device"; z=$?
-          grep -a '^CI\|panick' *.log | grep -v SHOT || true
-          exit $((x + y + z))
+          xcrun simctl bootstatus "$DEVICE" -b
+          if [ "${{ matrix.name }}" = ipad-windows ]; then
+            xcrun simctl spawn "$DEVICE" defaults read com.apple.springboard || true
+            xcrun simctl spawn "$DEVICE" defaults write com.apple.springboard SBChamoisWindowingEnabled -bool true
+            xcrun simctl spawn "$DEVICE" launchctl stop com.apple.SpringBoard; sleep 15
+          fi
+          xcrun simctl install "$DEVICE" "$app"
+          export SIMCTL_CHILD_CI_LOG="$PWD/${{ matrix.name }}.log"
+          xcrun simctl launch "$DEVICE" dev.readahead.app
+          x=0; ./follow.sh "$SIMCTL_CHILD_CI_LOG" "shots/${{ matrix.name }}" xcrun simctl io "$DEVICE" screenshot || x=$?
+          grep -a '^CI' *.log | grep -v SHOT || true
+          exit $x
       - name: Pictures
         if: always()
         run: |
