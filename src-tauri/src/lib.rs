@@ -2,6 +2,8 @@
 mod app_icon;
 mod articles;
 mod awake;
+mod bars;
+mod ci;
 #[cfg(desktop)]
 mod book_window;
 mod characters;
@@ -122,6 +124,10 @@ pub fn run() {
             #[cfg(desktop)]
             app_icon::set_app_icon,
             awake::keep_screen_on,
+            bars::show_bars,
+            ci::ci_say,
+            ci::ci_open,
+            ci::ci_rotate,
             export::export_text,
             export::export_sound,
             export::export_book,

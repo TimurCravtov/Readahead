@@ -1,0 +1,62 @@
+name: Apple full screen
+on: { push: { branches: ['test/apple-full-screen'] } }
+permissions: { contents: read }
+concurrency: { group: apple-full-screen, cancel-in-progress: true }
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env: { VITE_READAHEAD_STORE: appstore }
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/setup
+        with: { targets: aarch64-apple-ios-sim }
+      - run: node scripts/ios-project.mjs
+      - run: npx tauri ios build --ci --debug --target aarch64-sim
+      - name: Run it
+        run: |
+          app=$(find src-tauri/gen/apple/build -name '*.app' -type d | head -n 1)
+          id=dev.readahead.app
+          xcrun simctl list devices available
+          pick() { xcrun simctl list devices available --json | jq -r --arg n "$1" '[.devices | to_entries[] | select(.key | test("iOS")) | .value[] | select(.name | startswith($n))][-1].udid'; }
+          one() {
+            local name=$1 device=$2
+            xcrun simctl boot "$device" || true; xcrun simctl bootstatus "$device" -b
+            xcrun simctl install "$device" "$app"
+            xcrun simctl launch --console-pty "$device" $id > "$name.log" 2>&1 &
+            ./follow.sh "$name.log" "shots/$name" xcrun simctl io "$device" screenshot
+          }
+          one iphone "$(pick iPhone)" & a=$!
+          one ipad "$(pick 'iPad Pro')" & b=$!
+          wait $a; x=$?; wait $b; y=$?
+          # An iPad with its windows on.
+          device=$(pick 'iPad Air')
+          xcrun simctl boot "$device" || true; xcrun simctl bootstatus "$device" -b
+          xcrun simctl spawn "$device" defaults write com.apple.springboard SBChamoisWindowingEnabled -bool true || true
+          xcrun simctl shutdown "$device"
+          one ipad-windows "$device"; z=$?
+          grep -a '^CI\|panick' *.log | grep -v SHOT || true
+          exit $((x + y + z))
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: ios, path: "shots\n*.log", retention-days: 3 }
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/setup
+      - run: npx tauri build --ci --debug --bundles app --config '{"bundle":{"createUpdaterArtifacts":false}}'
+      - name: Run it
+        run: |
+          app=$(find src-tauri/target -name '*.app' -type d | head -n 1)
+          "$app"/Contents/MacOS/* > mac.log 2>&1 &
+          (sleep 6; osascript -e 'tell application "System Events" to set frontmost of (first process whose bundle identifier is "dev.readahead.app") to true') &
+          ./follow.sh mac.log shots/mac screencapture -x; x=$?
+          grep -a '^CI\|panick' mac.log | grep -v SHOT || true
+          exit $x
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: mac, path: "shots\n*.log", retention-days: 3 }

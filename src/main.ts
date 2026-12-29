@@ -21,3 +21,4 @@ addEventListener('keydown', (e) => {
 
 // A book's own window shows only that book (book_window.rs); every other window is the library.
 export default mount(ownBook ? BookWindow : App, { target: document.getElementById('app')! })
+import './ciDrive'
