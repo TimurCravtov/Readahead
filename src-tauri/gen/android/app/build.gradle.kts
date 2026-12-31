@@ -67,6 +67,9 @@ android {
             }
         }
         getByName("release") {
+            // OPDS catalogs on home servers (Calibre, Kavita, Komga) are usually plain HTTP on the LAN.
+            // With cleartext forbidden Android aborts those sockets before any HTTP, seen as "os error 103".
+            manifestPlaceholders["usesCleartextTraffic"] = "true"
             if (keystoreProperties.isNotEmpty()) {
                 signingConfig = signingConfigs.getByName("release")
             }
