@@ -19,9 +19,11 @@
   // The top of the library: the book that was last open, the app's other widgets, and what plugins put beside them.
   // They are dragged to any place in the grid (widgetPlaces.ts), and made larger or smaller by their corner; with a finger,
   // which scrolls the page, after `arranging` is turned on. Then the ones that are not here can be added too. On a phone
-  // they are in one row, also while they are arranged, and only have an order.
+  // they are in one row, also while they are arranged, and only have an order, until the reader wants them in lines.
   let { books, go, onHide, arranging = $bindable() }: { books: Book[]; go: Ways; onHide: (key: string, name: string) => void; arranging: boolean } = $props()
-  /** On a phone, the order while one is dragged; it is saved when it is let go. */
+  /** All in one row, to swipe along. */
+  const inRow = $derived(isMobile && !settings.widgetsInLines)
+  /** In the row, the order while one is dragged; it is saved when it is let go. */
   let order = $state<string[] | null>(null)
   const every = $derived(allWidgets())
   /** While arranging, also the ones with nothing to show. */
@@ -40,7 +42,7 @@
     void rearrange(() => {
       showWidget(key, true)
       orderWidgets(last)
-    }).then(() => grid?.scrollTo({ left: grid.scrollWidth, behavior: 'smooth' })) // on a phone, at the end of the row
+    }).then(() => inRow && grid?.scrollTo({ left: grid.scrollWidth, behavior: 'smooth' }))
   }
   /** From the menu: arranging begins too, where the new one is put in its place, and shows even with nothing on it yet. */
   async function addFromMenu(key: string) {
@@ -103,7 +105,7 @@
   /** Four columns, or a multiple of it, so that widgets of the usual size fill the row. */
   const columns = $derived(Math.max(1, Math.floor((width + GAP) / (COLUMN + GAP) / 4)) * 4)
 
-  // On a phone: how much of the row a widget is wide, and a slim one. Less while arranging, to have the next ones in view.
+  // In the row: how much of it a widget is wide, and a slim one. Less while arranging, to have the next ones in view.
   const [WIDE, SLIM] = [0.7, 0.56]
   const wide = (share: number) => (width - 2 * SIDE) * share
   const SIDE = 32
@@ -118,7 +120,7 @@
     void arranging
     if (!grid) return
     turning = true
-    if (!isMobile) return
+    if (!untrack(() => inRow)) return void (first = '')
     const near = untrack(() => slots().find((s) => s.offsetLeft + s.offsetWidth / 2 > grid!.scrollLeft))
     first = near?.dataset.widget ?? ''
   })
@@ -140,9 +142,9 @@
   /** The places while one is moved or resized; they are saved when it is let go. */
   let trying = $state<Spots | null>(null)
   const sizesNow = (): Sizes => Object.fromEntries(keys.map((k) => [k, shownSize(k)]))
-  /** Whether they close up by themselves. A phone's row has no gaps. */
-  const packed = $derived(!isMobile && settings.widgetsPacked)
-  const laidOut = $derived(isMobile ? {} : layOut(keys, sizesNow(), columns, spotsFor(columns)))
+  /** Whether they close up by themselves. The row has no gaps. */
+  const packed = $derived(!inRow && settings.widgetsPacked)
+  const laidOut = $derived(inRow ? {} : layOut(keys, sizesNow(), columns, spotsFor(columns)))
   const spots = $derived(trying ?? (packed ? settle(laidOut, sizesNow()) : laidOut))
   /** Where they were when one was taken hold of: each time it moves on, the others get their places back first. */
   let before: Spots = {}
@@ -163,10 +165,18 @@
     })
   }
 
+  /** From the row to lines under each other, or back: in the same order. */
+  function setLines(on: boolean) {
+    void rearrange(() => {
+      if (!on) orderWidgets(readingOrder(spots))
+      updateSettings({ widgetsInLines: on })
+    })
+  }
+
   /** What is held, by its middle to move it or by its corner to resize it: `size` is the one it will have, `w` and `h` what it
    *  is now, as the pointer has it. `on` once it is no longer a click. */
   let drag = $state<{ key: string; on: boolean; x: number; y: number; by: { x: number; y: number }; size?: Size; w: number; h: number } | null>(null)
-  /** On a phone, the widget it was last put in the place of, until the pointer leaves that one: of two sizes, they would go on swapping. */
+  /** In the row, the widget it was last put in the place of, until the pointer leaves that one: of two sizes, they would go on swapping. */
   let over = ''
   let from = { x: 0, y: 0 }
   /** What was under the pointer when it was let go is not pressed. */
@@ -192,7 +202,7 @@
     bookDrag.held = true // the finger is not pulling the library down to sync
     const slot = slotOf(key)!
     from = inGrid(e)
-    took = e.clientX
+    took = { x: e.clientX, y: e.clientY }
     over = ''
     before = { ...spots }
     drag = {
@@ -200,17 +210,25 @@
       x: from.x - slot.offsetLeft - (corner ? slot.offsetWidth : 0), y: from.y - slot.offsetTop - (corner ? slot.offsetHeight : 0),
     }
   }
-  /** On a phone, held at the end of the screen it was moved towards: the row goes along. */
+  /** On a phone, held at the end of the screen it was moved towards: the row goes along, or the page with the lines. */
   let last: Point = { clientX: 0, clientY: 0 }
-  let took = 0
-  function scrollRow() {
+  let took = { x: 0, y: 0 }
+  function scrollAlong() {
     if (!drag?.on || drag.size) return
-    const x = last.clientX
-    const step = x < 44 && x < took - 10 ? x - 44 : x > innerWidth - 64 && x > took + 10 ? x - innerWidth + 64 : 0
-    const was = grid!.scrollLeft
-    grid!.scrollLeft += Math.sign(step) * Math.min(9, Math.ceil(Math.abs(step) / 4))
-    if (grid!.scrollLeft !== was) void follow(last)
-    requestAnimationFrame(scrollRow)
+    /** How far `at` is past the edge it was moved to. */
+    const past = (at: number, from: number, start: number, end: number) => (at < start && at < from - 10 ? at - start : at > end && at > from + 10 ? at - end : 0)
+    const speed = (step: number) => Math.sign(step) * Math.min(9, Math.ceil(Math.abs(step) / 4))
+    const page = inRow ? null : grid!.closest('.home')
+    const was = [grid!.scrollLeft, page?.scrollTop]
+    if (inRow) grid!.scrollLeft += speed(past(last.clientX, took.x, 44, innerWidth - 64))
+    else if (page) {
+      const [top, lines] = [page.getBoundingClientRect().top, grid!.getBoundingClientRect()]
+      const step = speed(past(last.clientY, took.y, top + 70, innerHeight - 90))
+      // Not past the lines: there is no place for it among the books.
+      if (step < 0 ? lines.top < top + 20 : lines.bottom > innerHeight - 110) page.scrollTop += step
+    }
+    if (grid!.scrollLeft !== was[0] || page?.scrollTop !== was[1]) void follow(last)
+    requestAnimationFrame(scrollAlong)
   }
   // Followed by the window: a card that takes another place in the page would lose hold of the pointer.
   async function follow(e: Point) {
@@ -220,28 +238,28 @@
     if (!drag.on) {
       if (Math.hypot(at.x - from.x, at.y - from.y) < 6) return
       drag.on = true
-      if (isMobile) requestAnimationFrame(scrollRow)
+      if (isMobile) requestAnimationFrame(scrollAlong)
     }
     if (drag.size) {
       const slot = slotOf(drag.key)!
       const unit = (width + GAP) / columns
       const fit = (length: number, one: number, least: number, most: number) => Math.min(most, Math.max(least, Math.round((length + GAP) / one)))
       const [w, h] = [at.x - drag.x - slot.offsetLeft, at.y - drag.y - slot.offsetTop]
-      const most = columns - (isMobile ? 0 : (spots[drag.key]?.[0] ?? 0))
-      drag.w = isMobile ? stretch(w, wide(SLIM), wide(WIDE)) : stretch(w, LEAST_COLUMNS * unit - GAP, most * unit - GAP)
+      const most = columns - (inRow ? 0 : (spots[drag.key]?.[0] ?? 0))
+      drag.w = inRow ? stretch(w, wide(SLIM), wide(WIDE)) : stretch(w, LEAST_COLUMNS * unit - GAP, most * unit - GAP)
       drag.h = stretch(h, ROW, MOST_ROWS * (ROW + GAP) - GAP)
-      // A phone has two widths; of the wide ones it keeps the one it had, for a computer.
+      // The row has two widths; of the wide ones it keeps the one it had, for a computer.
       const own = sizeOf(drag.key)[0]
-      const across = !isMobile ? fit(w, unit, LEAST_COLUMNS, most) : w < wide((SLIM + WIDE) / 2) ? LEAST_COLUMNS : own > LEAST_COLUMNS ? Math.min(own, most) : most
+      const across = !inRow ? fit(w, unit, LEAST_COLUMNS, most) : w < wide((SLIM + WIDE) / 2) ? LEAST_COLUMNS : own > LEAST_COLUMNS ? Math.min(own, most) : most
       const size: Size = [across, fit(h, ROW + GAP, 1, MOST_ROWS)]
       if (size[0] === drag.size[0] && size[1] === drag.size[1]) return
       const { key } = drag
       return rearrange(() => {
         drag!.size = size
-        if (!isMobile) trying = grown(key, before, { ...sizesNow(), [key]: size })
+        if (!inRow) trying = grown(key, before, { ...sizesNow(), [key]: size })
       })
     }
-    if (!isMobile) {
+    if (!inRow) {
       const to: Spot = [Math.round((at.x - drag.x) / ((width + GAP) / columns)), Math.round((at.y - drag.y) / (ROW + GAP))]
       const next = (packed ? settleNear : moveTo)(drag.key, to, before, sizesNow(), columns)
       const [now, then] = [spots[drag.key]!, next[drag.key]!]
@@ -261,8 +279,8 @@
   /** Keep the card under the pointer, wherever its place is now. */
   function carry(at: { x: number; y: number }) {
     const slot = drag && slotOf(drag.key)
-    // Along the row, on a phone: above and below it there is nothing to see it in.
-    if (drag && slot) drag.by = { x: at.x - drag.x - slot.offsetLeft, y: isMobile ? 0 : at.y - drag.y - slot.offsetTop }
+    // Along the row: above and below it there is nothing to see it in.
+    if (drag && slot) drag.by = { x: at.x - drag.x - slot.offsetLeft, y: inRow ? 0 : at.y - drag.y - slot.offsetTop }
   }
   /** Past the least and the most it gives way a little, as a spring would. */
   const stretch = (n: number, least: number, most: number) => (n < least ? least - (least - n) ** 0.7 : n > most ? most + (n - most) ** 0.7 : n)
@@ -303,7 +321,7 @@
   const resize = (key: string, size: Size) =>
     rearrange(() => {
       const sizes = { ...sizesNow(), [key]: size }
-      if (!isMobile) keepPlaces(tidy(grown(key, spots, sizes), sizes))
+      if (!inRow) keepPlaces(tidy(grown(key, spots, sizes), sizes))
       resizeWidget(key, size)
     })
   const held = (key: string) => !!drag?.on && !drag.size && drag.key === key
@@ -313,7 +331,7 @@
     e.preventDefault()
     const to = keys.indexOf(key) + by
     const handle = e.currentTarget as HTMLElement
-    if (!isMobile) {
+    if (!inRow) {
       const [column, row] = spots[key]!
       const across = e.key === 'ArrowLeft' || e.key === 'ArrowRight'
       const next = packed
@@ -336,7 +354,10 @@
 </script>
 
 {#snippet closing()}
-  {#if !isMobile}
+  {#if isMobile}
+    <button role="menuitemcheckbox" aria-checked={!inRow} onclick={menuAction(() => setLines(inRow))}><Icon name="grid" /> <span>{t('arrange.lines')}</span>{#if !inRow}<Icon name="check" />{/if}</button>
+  {/if}
+  {#if !inRow}
     <button role="menuitemcheckbox" aria-checked={packed} onclick={menuAction(() => setPacked(!packed))}><Icon name="flatten" /> <span>{t('arrange.pack')}</span>{#if packed}<Icon name="check" />{/if}</button>
   {/if}
 {/snippet}
@@ -348,6 +369,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events (it only stops the click at the end of a drag) -->
 <div
   class="widgets"
+  class:in-row={inRow}
   class:several={cards.length > 1}
   class:arranging
   class:turning
@@ -417,7 +439,7 @@
 </div>
 
 <!-- Below the cards, whose grips and corners take the finger, there is room to swipe the row along: the row's own, under this. -->
-{#if isMobile && arranging && cards.length > 1}
+{#if inRow && arranging && cards.length > 1}
   <div class="rail" aria-hidden="true" transition:fold>{#each cards as { key }, i (key)}<i class:on={i === at}></i>{/each}</div>
 {/if}
 {#if bookMenu.id === ROOM_MENU}
@@ -434,6 +456,9 @@
 
 {#if arranging}
   <div class="tray" transition:fold>
+    {#if isMobile}
+      <button class="add lines" aria-pressed={!inRow} onclick={() => setLines(inRow)}><Icon name={inRow ? 'grid' : 'check'} size={16} /> {t('arrange.lines')}</button>
+    {/if}
     {#if others.length}<span class="hint">{t('arrange.add')}</span>{/if}
     {#each others as w (w.key)}
       <button class="add" title={w.note} aria-label="{t('arrange.add')}: {w.name}" onclick={() => add(w.key)}><Icon name={w.icon} size={16} /> {w.name} <Icon name="plus" size={14} /></button>
@@ -475,12 +500,14 @@
   .shape { box-sizing: border-box; flex-shrink: 0; margin-right: calc(16px - var(--w) * 2px); width: calc(var(--w) * 2px + 1px); height: calc(var(--h) * 5px + 1px); border: 1.5px solid var(--muted); border-radius: 2px; }
   [role^='menuitem'] > span { flex: 1; }
 
-  /* On a phone they share one row, the next one showing at the edge: below each other they would push the books away. */
-  :global(html.mobile) .widgets { display: flex; align-items: flex-start; margin-inline: -2rem; padding-inline: 2rem; }
-  :global(html.mobile) .slot { flex: 1 1 100%; height: calc(var(--h) * 105px - 13px); }
-  :global(html.mobile) .several { overflow-x: auto; scrollbar-width: none; scroll-snap-type: x mandatory; scroll-padding-inline: 2rem; }
-  :global(html.mobile) .several > .slot { flex: 0 0 88%; scroll-snap-align: start; }
-  :global(html.mobile) .several > .slim { flex-basis: 60%; }
+  /* On a phone they share one row, the next one showing at the edge: below each other they would push the books away. The
+     reader can have them there all the same (`widgetsInLines`): in the grid above, where two small ones share a line. */
+  :global(html.mobile) .widgets { grid-auto-rows: 92px; }
+  .in-row { display: flex; align-items: flex-start; margin-inline: -2rem; padding-inline: 2rem; }
+  .in-row > .slot { flex: 1 1 100%; height: calc(var(--h) * 105px - 13px); }
+  .in-row.several { overflow-x: auto; scrollbar-width: none; scroll-snap-type: x mandatory; scroll-padding-inline: 2rem; }
+  .in-row.several > .slot { flex: 0 0 88%; scroll-snap-align: start; }
+  .in-row.several > .slim { flex-basis: 60%; }
   :global(html.mobile) .widgets:not(.arranging) .corner { display: none; }
 
   /* As arranging begins and ends. Not at other times: moving and growing measure where things are (see `rearrange`). */
@@ -498,12 +525,12 @@
   .remove { top: 50%; right: 6px; width: 26px; height: 26px; border-radius: 50%; translate: 0 -50%; color: var(--fg); background: color-mix(in srgb, var(--fg) 14%, var(--bg)); }
   .remove:hover { background: color-mix(in srgb, var(--fg) 24%, var(--bg)); }
   :is(.dragging, .sizing) .remove { visibility: hidden; }
-  :global(html.mobile) .arranging { overflow-x: auto; scrollbar-width: none; scroll-snap-type: none; }
-  :global(html.mobile) .arranging > .slot { flex: 0 0 var(--wide); }
-  :global(html.mobile) .arranging > .slim { flex-basis: var(--slim); }
-  :global(html.mobile) .arranging { padding-bottom: 48px; margin-bottom: 0.7rem; }
+  .in-row.arranging { overflow-x: auto; scrollbar-width: none; scroll-snap-type: none; }
+  .in-row.arranging > .slot { flex: 0 0 var(--wide); }
+  .in-row.arranging > .slim { flex-basis: var(--slim); }
+  .in-row.arranging { padding-bottom: 48px; margin-bottom: 0.7rem; }
   /* Room below the row for a card that is being made higher, and for the shadow. */
-  :global(html.mobile) :is(.sizing, .dragging) { padding-bottom: 108px; margin-bottom: calc(0.7rem - 60px); }
+  .in-row:is(.sizing, .dragging) { padding-bottom: 108px; margin-bottom: calc(0.7rem - 60px); }
   .rail {
     position: absolute; inset: auto 0 0.7rem; display: flex; align-items: center; justify-content: center; gap: 7px; height: 38px; border-radius: 12px;
     background: color-mix(in srgb, var(--fg) 5%, transparent); pointer-events: none;
@@ -525,6 +552,9 @@
   .add { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.35rem 0.8rem; border: none; border-radius: 999px; color: var(--fg); font-size: 0.85rem; background: color-mix(in srgb, var(--fg) 7%, transparent); }
   .add:hover { background: color-mix(in srgb, var(--fg) 13%, transparent); }
   .add > :global(svg) { color: var(--muted); }
+  .lines { flex-shrink: 0; min-height: 40px; }
+  .lines[aria-pressed='true'], .lines[aria-pressed='true'] > :global(svg) { color: var(--accent); }
+  .lines[aria-pressed='true'] { background: color-mix(in srgb, var(--accent) 14%, transparent); }
   .end { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; }
   .cancel { display: grid; place-items: center; width: 34px; height: 34px; min-height: 0; padding: 0; border: none; border-radius: 50%; color: var(--muted); background: color-mix(in srgb, var(--fg) 7%, transparent); }
   .cancel:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 13%, transparent); }

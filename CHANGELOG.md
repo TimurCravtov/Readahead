@@ -13,6 +13,8 @@ each with a list.
 
 - Font weight and automatic hyphenation: make text lighter or heavier, and break long words at the ends of lines, in Settings → Text.
 - Spoiler-free search: limit searching inside a book to what you have read so far, so later chapters do not give anything away.
+- On a phone, the widgets at the top of the library can be in several lines instead of one row: hold a widget and choose In
+  several lines. Small ones sit side by side.
 
 ## 0.22.0 — 2027-01-01
 

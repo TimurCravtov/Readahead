@@ -552,6 +552,7 @@ const en = {
   "arrange.title": "Arrange widgets",
   "arrange.stop": "Finish arranging",
   "arrange.pack": "Close gaps automatically",
+  "arrange.lines": "In several lines",
   "arrange.move": "Drag to move",
   "arrange.add": "Add a widget",
   "arrange.nothing": "Nothing to show yet",

@@ -548,6 +548,7 @@ const es: Messages = {
   "arrange.title": "Organizar widgets",
   "arrange.stop": "Terminar de organizar",
   "arrange.pack": "Cerrar los huecos automáticamente",
+  "arrange.lines": "En varias filas",
   "arrange.move": "Arrastra para mover",
   "arrange.add": "Añadir un widget",
   "arrange.nothing": "Aún no hay nada que mostrar",

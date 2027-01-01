@@ -547,6 +547,7 @@ const ru: Messages = {
   "arrange.title": "Настроить виджеты",
   "arrange.stop": "Закончить настройку",
   "arrange.pack": "Убирать пустоты автоматически",
+  "arrange.lines": "В несколько рядов",
   "arrange.move": "Перетащите, чтобы переместить",
   "arrange.add": "Добавить виджет",
   "arrange.nothing": "Пока нечего показать",

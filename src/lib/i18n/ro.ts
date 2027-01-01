@@ -547,6 +547,7 @@ const ro: Messages = {
   "arrange.title": "Aranjează widgeturile",
   "arrange.stop": "Termină aranjarea",
   "arrange.pack": "Închide golurile automat",
+  "arrange.lines": "Pe mai multe rânduri",
   "arrange.move": "Trage pentru a muta",
   "arrange.add": "Adaugă un widget",
   "arrange.nothing": "Încă nu e nimic de arătat",
