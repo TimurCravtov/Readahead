@@ -248,6 +248,8 @@ const bookFor = (b: Book) => ({
   tags: [...b.tags],
   folder: b.folderId,
   ...b.details,
+  // A copy, as with the tags: the list of an open book cannot be sent to a plugin as it is.
+  genres: [...(b.details.genres ?? [])],
 })
 export type PluginBook = ReturnType<typeof bookFor>
 export { bookFor }

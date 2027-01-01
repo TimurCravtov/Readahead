@@ -16,6 +16,10 @@ each with a list.
 - On a phone, the widgets at the top of the library can be in several lines instead of one row: hold a widget and choose In
   several lines. Small ones sit side by side.
 
+### Fixed
+
+- Plugins work again with books that list their genres: they did not notice when such a book was opened or closed.
+
 ## 0.22.0 — 2027-01-01
 
 ### New
