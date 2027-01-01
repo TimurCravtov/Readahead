@@ -9,6 +9,11 @@ each with a list.
 
 ## Unreleased
 
+### New
+
+- Font weight and automatic hyphenation: make text lighter or heavier, and break long words at the ends of lines, in Settings → Text.
+- Spoiler-free search: limit searching inside a book to what you have read so far, so later chapters do not give anything away.
+
 ## 0.22.0 — 2027-01-01
 
 ### New
