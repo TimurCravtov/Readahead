@@ -1,7 +1,7 @@
 {
   "id": "PdfToEpub",
   "name": "PDF to EPUB",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "author": "Readahead",
   "authorUrl": "https://readaheadnow.com/",
   "permissions": ["library:read", "library:files", "library:add"],

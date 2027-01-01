@@ -4,6 +4,8 @@ const plural = (n, one, many) => (n === 1 ? one : many)
 const en = {
   name: 'PDF to EPUB',
   convert: 'Convert to EPUB',
+  convertOpen: 'Convert this book to EPUB',
+  notPdf: 'This book is not a PDF. Only a PDF can be made into an EPUB here.',
   all: 'All PDFs',
   pick: 'Pick a PDF from your library. It stays as it is: the EPUB is a book of its own.',
   noPdfs: 'There are no PDFs in your library yet. Add one, and it can be made into an EPUB here.',
@@ -127,6 +129,8 @@ const en = {
 const fr = {
   name: 'PDF en EPUB',
   convert: 'Convertir en EPUB',
+  convertOpen: 'Convertir ce livre en EPUB',
+  notPdf: 'Ce livre n’est pas un PDF. Seul un PDF peut devenir un EPUB ici.',
   all: 'Tous les PDF',
   pick: 'Choisissez un PDF de votre bibliothèque. Il reste tel quel : l’EPUB est un livre à part.',
   noPdfs: 'Il n’y a pas encore de PDF dans votre bibliothèque. Ajoutez-en un pour en faire un EPUB ici.',
@@ -250,6 +254,8 @@ const fr = {
 const ro = {
   name: 'PDF în EPUB',
   convert: 'Convertește în EPUB',
+  convertOpen: 'Convertește această carte în EPUB',
+  notPdf: 'Această carte nu este un PDF. Aici doar un PDF poate deveni EPUB.',
   all: 'Toate PDF-urile',
   pick: 'Alege un PDF din bibliotecă. El rămâne cum este: EPUB-ul e o carte separată.',
   noPdfs: 'Nu ai încă niciun PDF în bibliotecă. Adaugă unul și îl poți face EPUB aici.',
@@ -375,6 +381,8 @@ const pick = (n, one, few, many) => (n % 10 === 1 && n % 100 !== 11 ? one : n % 
 const ru = {
   name: 'PDF в EPUB',
   convert: 'Преобразовать в EPUB',
+  convertOpen: 'Преобразовать эту книгу в EPUB',
+  notPdf: 'Эта книга не в формате PDF. Здесь в EPUB можно преобразовать только PDF.',
   all: 'Все PDF',
   pick: 'Выберите PDF из библиотеки. Он останется как есть: EPUB будет отдельной книгой.',
   noPdfs: 'В библиотеке пока нет PDF. Добавьте файл, и здесь его можно будет превратить в EPUB.',

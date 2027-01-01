@@ -125,6 +125,15 @@ export default {
       },
     })
     api.addBookAction({ id: 'convert', name: t.convert, icon: 'swap', formats: ['pdf'], run: (book) => page.show({ id: book.id }) })
+    api.addCommand({
+      id: 'convert-open', name: t.convertOpen, icon: 'swap', where: 'book',
+      async run() {
+        const book = await api.reader.book()
+        if (!book) return
+        if (book.format !== 'pdf') return api.notice(t.notPdf)
+        await page.show({ id: book.id })
+      },
+    })
     api.settings.onChange(() => session?.settle())
 
     // ---- In the library: the book that is being made
