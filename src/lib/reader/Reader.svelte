@@ -1515,6 +1515,7 @@
     listOpen={searchCtrl.listOpen}
     matchCase={searchCtrl.matchCase}
     wholeWords={searchCtrl.wholeWords}
+    upToHere={searchCtrl.upToHere}
     onOptions={searchCtrl.setOptions}
     onSubmit={searchCtrl.submit}
     onStep={searchCtrl.stepMatch}

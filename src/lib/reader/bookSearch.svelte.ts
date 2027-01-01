@@ -5,9 +5,11 @@ import { Overlayer } from '../../../vendor/foliate-js/overlayer.js'
 import type { FoliateView } from '../formats/foliate'
 import type { SearchGroup } from './SearchBar.svelte'
 import { frameRect, sleep } from './domGeom'
+import { isAtOrBefore } from './searchBound'
 
 /** Tint colour for search matches in the page overlay. */
 export const MATCH_COLOR = '#ffb020'
+const SEARCH_PREFIX = 'foliate-search:'
 
 const faintMark = (rects: DOMRect[], options: { color: string }) => {
   const mark = (Overlayer.highlight as (r: DOMRect[], o: { color: string }) => SVGElement)(rects, options)
@@ -26,9 +28,13 @@ export function createBookSearch(opts: {
   let searching = $state(false)
   let matchCase = $state(false)
   let wholeWords = $state(false)
+  let upToHere = $state(false)
   let results = $state<SearchGroup[]>([])
   /** The match gone to, counted through all the results; -1 before the first. */
   let at = $state(-1)
+  /** Where the reader was when search opened, kept steady while jumping through earlier matches. */
+  let anchorCfi: string | null = null
+  let jumped = false
   let token = 0
   let marked: string | null = null
   const matches = $derived(results.flatMap((g) => g.items))
@@ -57,6 +63,10 @@ export function createBookSearch(opts: {
       return
     }
     searching = true
+    if (!jumped) anchorCfi = v.lastLocation?.cfi ?? anchorCfi
+    const bound = upToHere ? anchorCfi : null
+    const boundSection = bound ? ((v.resolveNavigation(bound) as { index?: number } | undefined)?.index ?? null) : null
+    const sectionCount = v.book.sections.length
     try {
       const searchOpts = {
         query: q,
@@ -67,16 +77,37 @@ export function createBookSearch(opts: {
       }
       for await (const r of v.search(searchOpts as { query: string })) {
         if (currentToken !== token) return // a newer search took over
-        const item = r as { label?: string; subitems?: SearchGroup['items'] }
-        if (!item.subitems) continue
-        let label = item.label ?? ''
-        // A PDF's matches go by page: it may have no chapters at all.
-        if (v.isFixedLayout) {
-          const to = v.resolveNavigation(item.subitems[0]!.cfi) as { index: number }
-          label = `${t('reader.page', { n: to.index + 1 })}${label ? ` · ${label}` : ''}`
+        const item = r as { progress?: number; label?: string; subitems?: SearchGroup['items'] }
+        if (!item.subitems) {
+          if (bound && boundSection != null && typeof item.progress === 'number' && sectionCount > 0) {
+            if (Math.round(item.progress * sectionCount) - 1 > boundSection) break
+          }
+          continue
         }
-        results = [...results, { label, items: item.subitems }]
-        if (aim && at < 0) at = matches.findIndex((m) => m.cfi === aim)
+        const firstSection = (v.resolveNavigation(item.subitems[0]!.cfi) as { index?: number } | undefined)?.index ?? null
+        let subitems = item.subitems
+        if (bound) {
+          if (boundSection != null && firstSection != null && firstSection > boundSection) {
+            for (const m of subitems) void v.deleteAnnotation({ value: SEARCH_PREFIX + m.cfi })
+            break
+          }
+          const allowed: SearchGroup['items'] = []
+          for (const m of subitems) {
+            if (isAtOrBefore(m.cfi, bound)) allowed.push(m)
+            else void v.deleteAnnotation({ value: SEARCH_PREFIX + m.cfi })
+          }
+          subitems = allowed
+        }
+        if (subitems.length) {
+          let label = item.label ?? ''
+          // A PDF's matches go by page: it may have no chapters at all.
+          if (v.isFixedLayout && firstSection != null) {
+            label = `${t('reader.page', { n: firstSection + 1 })}${label ? ` · ${label}` : ''}`
+          }
+          results = [...results, { label, items: subitems }]
+          if (aim && at < 0) at = matches.findIndex((m) => m.cfi === aim)
+        }
+        if (bound && boundSection != null && firstSection === boundSection) break
       }
     } catch (err) {
       console.warn('Search failed', err)
@@ -96,15 +127,19 @@ export function createBookSearch(opts: {
   function goOnFrom(q: string, cfi: string) {
     opts.onOpen()
     open = true
+    upToHere = false
+    anchorCfi = cfi
+    jumped = true
     query = q
     void run(q, cfi)
     void showOnPage(cfi)
   }
 
   /** Turning an option on or off searches again for the same words. */
-  function setOptions(o: { matchCase: boolean; wholeWords: boolean }) {
+  function setOptions(o: { matchCase: boolean; wholeWords: boolean; upToHere: boolean }) {
     matchCase = o.matchCase
     wholeWords = o.wholeWords
+    upToHere = o.upToHere
     if (query) void run(query)
   }
 
@@ -146,6 +181,7 @@ export function createBookSearch(opts: {
     if (!v || !match) return
     const first = at < 0
     at = i
+    jumped = true
     if (isMobile) listOpen = false // the list covers the page
     // Only the first jump goes into the history, so Back returns to where you were reading, not match by match.
     if (first) await v.goTo(match.cfi)
@@ -161,6 +197,8 @@ export function createBookSearch(opts: {
 
   function openSearch() {
     opts.onOpen()
+    anchorCfi = opts.getView()?.lastLocation?.cfi ?? null
+    jumped = false
     open = true
     tick().then(() => document.querySelector<HTMLInputElement>('[role="search"] input')?.focus())
   }
@@ -172,6 +210,8 @@ export function createBookSearch(opts: {
     searching = false
     query = ''
     at = -1
+    anchorCfi = null
+    jumped = false
     results = []
     markMatch(null)
     opts.getView()?.clearSearch()
@@ -206,6 +246,9 @@ export function createBookSearch(opts: {
     },
     get wholeWords() {
       return wholeWords
+    },
+    get upToHere() {
+      return upToHere
     },
     get results() {
       return results

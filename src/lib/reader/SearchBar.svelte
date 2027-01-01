@@ -22,6 +22,7 @@
     listOpen,
     matchCase,
     wholeWords,
+    upToHere,
     onOptions,
     onSubmit,
     onStep,
@@ -40,7 +41,9 @@
     matchCase: boolean
     /** Only whole words, not parts of longer ones. */
     wholeWords: boolean
-    onOptions: (o: { matchCase: boolean; wholeWords: boolean }) => void
+    /** Only matches up to where you are reading (spoiler-free). */
+    upToHere: boolean
+    onOptions: (o: { matchCase: boolean; wholeWords: boolean; upToHere: boolean }) => void
     onSubmit: (text: string) => void
     onStep: (by: 1 | -1) => void
     onPick: (index: number) => void
@@ -75,7 +78,7 @@
   })
 
   /** An option searches again; the field keeps the keyboard, so Enter still goes through the matches. */
-  function setOption(o: { matchCase: boolean; wholeWords: boolean }) {
+  function setOption(o: { matchCase: boolean; wholeWords: boolean; upToHere: boolean }) {
     onOptions(o)
     input?.focus()
   }
@@ -112,7 +115,7 @@
         class="opt"
         class:on={matchCase}
         aria-pressed={matchCase}
-        onclick={() => setOption({ matchCase: !matchCase, wholeWords })}
+        onclick={() => setOption({ matchCase: !matchCase, wholeWords, upToHere })}
         title={t('find.case')}
         aria-label={t('find.case')}>Aa</button
       >
@@ -120,10 +123,20 @@
         class="opt words"
         class:on={wholeWords}
         aria-pressed={wholeWords}
-        onclick={() => setOption({ matchCase, wholeWords: !wholeWords })}
+        onclick={() => setOption({ matchCase, wholeWords: !wholeWords, upToHere })}
         title={t('find.words')}
         aria-label={t('find.words')}>ab</button
       >
+      <button
+        class="opt icon-opt"
+        class:on={upToHere}
+        aria-pressed={upToHere}
+        onclick={() => setOption({ matchCase, wholeWords, upToHere: !upToHere })}
+        title={t('find.upToHere')}
+        aria-label={t('find.upToHere')}
+      >
+        <Icon name="eyeOff" size={14} />
+      </button>
     </label>
     {#if current}
       <button class="count" onclick={onToggleList} aria-expanded={listOpen} title={t('find.list')}>
@@ -154,7 +167,7 @@
             </button>
           {/each}
         {/each}
-        {#if searching}<p class="empty">{t('find.searching')}</p>{:else if !found}<p class="empty">{t('find.nothing')}</p>{/if}
+        {#if searching}<p class="empty">{t('find.searching')}</p>{:else if !found}<p class="empty">{t(upToHere ? 'find.nothingUpToHere' : 'find.nothing')}</p>{/if}
       {/if}
     </div>
   {/if}
@@ -178,6 +191,7 @@
   }
   .opt + .opt { margin-left: -0.3rem; }
   .opt.words { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  .opt.icon-opt { display: inline-grid; place-items: center; }
   .opt:hover { background: color-mix(in srgb, var(--fg) 9%, transparent); color: var(--fg); }
   .opt.on { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--fg); }
   button { border: none; background: transparent; color: var(--fg); min-height: 0; }
