@@ -800,6 +800,7 @@ const ro: Messages = {
   "set.smaller": "Text mai mic",
   "set.textSize": "Mărimea textului",
   "set.larger": "Text mai mare",
+  "set.fontWeight": "Grosimea fontului",
   "set.spacing": "Spațiere",
   "set.lineSpacing": "Spațiul dintre rânduri",
   "set.paragraphSpacing": "Spațiul dintre paragrafe",

@@ -16,6 +16,7 @@
     FONTS,
     FONT_SIZE_MIN,
     FONT_SIZE_MAX,
+    FONT_WEIGHT,
     ALIGNS,
     PAGE_TURNS,
     type TurnStyleName,
@@ -724,6 +725,7 @@
         </button>
         <span class="px">{settings.fontSize} px</span>
       </div>
+      {@render slider(t('set.fontWeight'), settings.fontWeight, FONT_WEIGHT, (n) => String(n), (v) => updateSettings({ fontWeight: v }))}
     </section>
     {/if}
     {#if show('spacing')}

@@ -970,7 +970,7 @@
 
   type LayoutSettings = Pick<
     ReaderSettings,
-    'theme' | 'font' | 'fontSize' | 'layout' | 'margins' | 'lineHeight' | 'paragraphSpacing' | 'indent' | 'align' | 'pageTurn' | 'turnStyle' | 'animations' | 'bookCss'
+    'theme' | 'font' | 'fontSize' | 'fontWeight' | 'layout' | 'margins' | 'lineHeight' | 'paragraphSpacing' | 'indent' | 'align' | 'pageTurn' | 'turnStyle' | 'animations' | 'bookCss'
   >
 
   /** For a page that curls as it turns (vendor/foliate-js/page-curl.js): the colour of its back. */
@@ -1037,6 +1037,7 @@
       theme: settings.theme,
       font: settings.font,
       fontSize: settings.fontSize,
+      fontWeight: settings.fontWeight,
       layout: settings.layout,
       margins: settings.margins,
       lineHeight: settings.lineHeight,

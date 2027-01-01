@@ -50,6 +50,8 @@ export interface ReaderSettings {
   font: FontName
   /** Base text size in px. */
   fontSize: number
+  /** Text weight (200..800); null means "Book" (leave the book's own weight alone). */
+  fontWeight: number | null
   layout: LayoutName
   /** Page margins, from MARGIN_MIN (almost none) to MARGIN_MAX (large). Named `margins` so values saved on the old 0-6 scale are ignored. */
   margins: number
@@ -198,6 +200,8 @@ export const HIGHLIGHT_PALETTES: { name: string; colors: string[] }[] = [
 ]
 
 export const DEFAULT_FONT_SIZE = 18
+/** Text weight slider; `start` is where the thumb sits while the value is "Book". */
+export const FONT_WEIGHT = { min: 200, max: 800, step: 25, start: 400 }
 /** Ranges of the text spacing sliders; `start` is where the thumb sits while the value is "Book". */
 export const LINE_HEIGHT = { min: 1, max: 2.5, step: 0.05, start: 1.5 }
 export const PARAGRAPH_SPACING = { min: 0, max: 2.5, step: 0.1, start: 0.8 }
@@ -387,7 +391,7 @@ export const LAYOUTS: { id: LayoutName; label: string }[] = [
 const KEY = 'readahead.settings'
 const MAX_CSS = 50_000
 
-const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].colors], theme: 'system', lightTheme: 'light', darkTheme: 'dark', customTheme: null, bookCss: '', appCss: '', appIcon: 'default', font: 'book', fontSize: DEFAULT_FONT_SIZE, layout: isMobile ? 'single' : 'double',
+const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].colors], theme: 'system', lightTheme: 'light', darkTheme: 'dark', customTheme: null, bookCss: '', appCss: '', appIcon: 'default', font: 'book', fontSize: DEFAULT_FONT_SIZE, fontWeight: null, layout: isMobile ? 'single' : 'double',
   margins: isMobile ? MARGIN_MIN : MARGIN_DEFAULT,
   marginsChosen: false,
   lineHeight: null,
@@ -496,6 +500,7 @@ function load(): ReaderSettings {
     if (FONTS.some((f) => f.id === saved.font) || (typeof saved.font === 'string' && /^own:.{1,60}$/u.test(saved.font))) s.font = saved.font!
     if (LAYOUTS.some((l) => l.id === saved.layout)) s.layout = saved.layout!
     if (typeof saved.fontSize === 'number') s.fontSize = clampSize(saved.fontSize)
+    s.fontWeight = clampOrNull(saved.fontWeight, FONT_WEIGHT)
     // Margins saved before the reader ever chose one are just the old default: a phone starts from the minimum.
     if (typeof saved.margins === 'number' && (saved.marginsChosen || !isMobile)) s.margins = clampMargin(saved.margins)
     s.marginsChosen = saved.marginsChosen === true
@@ -595,6 +600,7 @@ export function applyTheme() {
 
 export function updateSettings(patch: Partial<ReaderSettings>) {
   if (patch.fontSize !== undefined) patch.fontSize = clampSize(patch.fontSize)
+  if (patch.fontWeight !== undefined) patch.fontWeight = clampOrNull(patch.fontWeight, FONT_WEIGHT)
   if (patch.bookCss !== undefined) patch.bookCss = patch.bookCss.slice(0, MAX_CSS)
   if (patch.appCss !== undefined) patch.appCss = patch.appCss.slice(0, MAX_CSS)
   if (patch.margins !== undefined) {

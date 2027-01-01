@@ -800,6 +800,7 @@ const ru: Messages = {
   "set.smaller": "Мельче",
   "set.textSize": "Размер текста",
   "set.larger": "Крупнее",
+  "set.fontWeight": "Насыщенность",
   "set.spacing": "Интервалы",
   "set.lineSpacing": "Межстрочный",
   "set.paragraphSpacing": "Между абзацами",

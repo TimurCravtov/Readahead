@@ -64,7 +64,7 @@
     r.setAttribute('flow', 'scrolled')
     r.setAttribute('gap', '3%')
     r.setAttribute('max-inline-size', '760px')
-    r.setStyles?.(bookCSS({ font: settings.font, fontSize: Math.max(12, Math.round(settings.fontSize * 0.85)) }, { note: true }))
+    r.setStyles?.(bookCSS({ font: settings.font, fontSize: Math.max(12, Math.round(settings.fontSize * 0.85)), fontWeight: settings.fontWeight }, { note: true }))
     // Links inside a note do nothing, so a back-link can't carry the panel off to another chapter.
     nv.addEventListener('link', (ev) => ev.preventDefault())
     nv.addEventListener('load', (ev) => {

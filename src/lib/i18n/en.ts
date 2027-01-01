@@ -805,6 +805,7 @@ const en = {
   "set.smaller": "Smaller text",
   "set.textSize": "Text size",
   "set.larger": "Larger text",
+  "set.fontWeight": "Font weight",
   "set.spacing": "Spacing",
   "set.lineSpacing": "Line spacing",
   "set.paragraphSpacing": "Paragraph spacing",

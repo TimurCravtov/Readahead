@@ -2,7 +2,7 @@ import { isDark, type ReaderSettings } from '../settings/settings.svelte'
 import { fontFaceCSS } from '../settings/fonts'
 import { fontOf } from '../settings/ownFonts.svelte'
 
-type TextSettings = Partial<Pick<ReaderSettings, 'lineHeight' | 'paragraphSpacing' | 'indent' | 'align' | 'bookCss'>>
+type TextSettings = Partial<Pick<ReaderSettings, 'fontWeight' | 'lineHeight' | 'paragraphSpacing' | 'indent' | 'align' | 'bookCss'>>
 
 /**
  * CSS injected into the book's iframes so pages use the app's colors and the
@@ -47,6 +47,13 @@ export function bookCSS(
         .filter(Boolean)
         .join(' ')
 
+  const boldWeight = s.fontWeight != null ? Math.min(900, Math.max(700, s.fontWeight + 200)) : null
+  const weightCss =
+    s.fontWeight != null
+      ? `body, body p, body li, body blockquote, body dd { font-weight: ${s.fontWeight} !important; }
+    body b, body strong, body th { font-weight: ${boldWeight} !important; }`
+      : ''
+
   const hideNotes = opts.note
     ? ''
     : `@namespace epub "http://www.idpf.org/2007/ops";
@@ -69,6 +76,7 @@ export function bookCSS(
     }
     ${grain && !opts.sheet ? `html, body { background-image: ${grain} !important; }` : ''}
     body { font-size: 1rem !important; }
+    ${weightCss}
     ${text}
     ${
       stack

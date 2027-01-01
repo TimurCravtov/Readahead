@@ -801,6 +801,7 @@ const es: Messages = {
   "set.smaller": "Texto más pequeño",
   "set.textSize": "Tamaño del texto",
   "set.larger": "Texto más grande",
+  "set.fontWeight": "Grosor de fuente",
   "set.spacing": "Espaciado",
   "set.lineSpacing": "Interlineado",
   "set.paragraphSpacing": "Espacio entre párrafos",

@@ -800,6 +800,7 @@ const fr: Messages = {
   "set.smaller": "Texte plus petit",
   "set.textSize": "Taille du texte",
   "set.larger": "Texte plus grand",
+  "set.fontWeight": "Graisse de la police",
   "set.spacing": "Espacement",
   "set.lineSpacing": "Interligne",
   "set.paragraphSpacing": "Espace entre paragraphes",
