@@ -2,7 +2,7 @@ import { isDark, type ReaderSettings } from '../settings/settings.svelte'
 import { fontFaceCSS } from '../settings/fonts'
 import { fontOf } from '../settings/ownFonts.svelte'
 
-type TextSettings = Partial<Pick<ReaderSettings, 'fontWeight' | 'lineHeight' | 'paragraphSpacing' | 'indent' | 'align' | 'bookCss'>>
+type TextSettings = Partial<Pick<ReaderSettings, 'fontWeight' | 'lineHeight' | 'paragraphSpacing' | 'indent' | 'align' | 'hyphens' | 'bookCss'>>
 
 /**
  * CSS injected into the book's iframes so pages use the app's colors and the
@@ -43,6 +43,8 @@ export function bookCSS(
         s.indent != null && `body p { text-indent: ${s.indent}em !important; }`,
         s.align && s.align !== 'book' &&
           `body p, body li, body blockquote, body dd { text-align: ${s.align} !important; }`,
+        s.hyphens !== undefined &&
+          `body p, body li, body blockquote, body dd { -webkit-hyphens: ${s.hyphens ? 'auto' : 'manual'} !important; hyphens: ${s.hyphens ? 'auto' : 'manual'} !important; }`,
       ]
         .filter(Boolean)
         .join(' ')

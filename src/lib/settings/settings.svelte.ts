@@ -65,6 +65,8 @@ export interface ReaderSettings {
   /** First-line indent of each paragraph, in em. */
   indent: number | null
   align: AlignName
+  /** Automatic hyphenation at line ends. */
+  hyphens: boolean
   /** The shades of the five highlight colours, in order. A highlight stores which of the five it is, not its shade. */
   highlightColors: string[]
   /** The style the highlight toolbar starts with. */
@@ -398,6 +400,7 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   paragraphSpacing: null,
   indent: null,
   align: 'book',
+  hyphens: false,
   highlightStyle: 'highlight',
   fullscreenInfo: true,
   phoneFullscreen: true,
@@ -505,6 +508,7 @@ function load(): ReaderSettings {
     if (typeof saved.margins === 'number' && (saved.marginsChosen || !isMobile)) s.margins = clampMargin(saved.margins)
     s.marginsChosen = saved.marginsChosen === true
     if (ALIGNS.some((a) => a.id === saved.align)) s.align = saved.align!
+    if (typeof saved.hyphens === 'boolean') s.hyphens = saved.hyphens
     const shades = saved.highlightColors
     if (Array.isArray(shades) && shades.length === 5 && shades.every((c) => /^#[0-9a-f]{6}$/i.test(c))) s.highlightColors = shades
     if (saved.highlightStyle === 'highlight' || saved.highlightStyle === 'underline' || saved.highlightStyle === 'squiggly') s.highlightStyle = saved.highlightStyle

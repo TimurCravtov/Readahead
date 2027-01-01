@@ -806,6 +806,7 @@ const ru: Messages = {
   "set.paragraphSpacing": "Между абзацами",
   "set.indent": "Отступ первой строки",
   "set.alignment": "Выравнивание",
+  "set.hyphenation": "Переносы слов",
   "set.animationsOff": "Все анимации выключены в разделе «Экран».",
   "set.margins": "Поля",
   "set.pageMargins": "Поля страницы",

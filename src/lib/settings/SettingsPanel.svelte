@@ -738,6 +738,7 @@
         <div class="row-head"><span>{t('set.alignment')}</span></div>
         {@render choices(ALIGNS, settings.align, (align) => updateSettings({ align }))}
       </div>
+      {@render toggle(t('set.hyphenation'), settings.hyphens, (hyphens) => updateSettings({ hyphens }))}
     </section>
     {/if}
     {#if show('layout')}

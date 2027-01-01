@@ -806,6 +806,7 @@ const ro: Messages = {
   "set.paragraphSpacing": "Spațiul dintre paragrafe",
   "set.indent": "Alineat",
   "set.alignment": "Aliniere",
+  "set.hyphenation": "Despărțire în silabe",
   "set.animationsOff": "Toate animațiile sunt oprite, la Ecran.",
   "set.margins": "Margini",
   "set.pageMargins": "Marginile paginii",

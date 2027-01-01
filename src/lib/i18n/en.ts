@@ -811,6 +811,7 @@ const en = {
   "set.paragraphSpacing": "Paragraph spacing",
   "set.indent": "First-line indent",
   "set.alignment": "Alignment",
+  "set.hyphenation": "Hyphenation",
   "set.animationsOff": "All animations are off, under Screen.",
   "set.margins": "Margins",
   "set.pageMargins": "Page margins",

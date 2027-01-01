@@ -807,6 +807,7 @@ const es: Messages = {
   "set.paragraphSpacing": "Espacio entre párrafos",
   "set.indent": "Sangría de primera línea",
   "set.alignment": "Alineación",
+  "set.hyphenation": "Guiones automáticos",
   "set.animationsOff": "Todas las animaciones están desactivadas en Pantalla.",
   "set.margins": "Márgenes",
   "set.pageMargins": "Márgenes de página",
