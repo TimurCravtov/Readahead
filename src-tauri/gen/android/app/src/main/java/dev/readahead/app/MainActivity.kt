@@ -42,7 +42,7 @@ class MainActivity : TauriActivity() {
   private val speech by lazy { Speech(this) }
   private val icon by lazy { AppIcon(applicationContext) }
   private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folders.picked(it) }
-  private val folders: Folders by lazy { Folders(contentResolver, { folderPicker.launch(null) }, ::tell) }
+  private val folders: Folders by lazy { Folders(contentResolver, TextFiles(contentResolver, File(filesDir, "unfinished-note.json")), { folderPicker.launch(null) }, ::tell) }
   private val homePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { homeNetwork.answered(it) }
   private val homeNetwork: HomeNetwork by lazy { HomeNetwork(this, { homePermission.launch(HomeNetwork.PERMISSION) }, ::tell) }
 

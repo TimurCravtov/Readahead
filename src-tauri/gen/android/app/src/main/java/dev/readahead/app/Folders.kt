@@ -12,11 +12,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Importing a whole folder (folderSource.ts). Android's own picker lets the app into one folder and what is inside it;
+ * Importing a whole folder (folderSource.ts), and a plugin's folder of notes (plugins/folder.ts). Android's own picker lets the app into one folder and what is inside it;
  * the app asks for no access to the rest of the storage. An answer can be megabytes long, so the page is only told that
  * it is there, and takes it.
  */
-class Folders(private val files: ContentResolver, private val openPicker: () -> Unit, private val tell: (String) -> Unit) {
+class Folders(private val files: ContentResolver, private val texts: TextFiles, private val openPicker: () -> Unit, private val tell: (String) -> Unit) {
   private val answers = ConcurrentHashMap<String, String>()
   /** The page's call that the open picker is for. */
   @Volatile private var picking: String? = null
@@ -43,11 +43,58 @@ class Folders(private val files: ContentResolver, private val openPicker: () -> 
 
   /** The files with one of these endings (a JSON list), in the folder and the folders inside it. */
   @JavascriptInterface
-  fun look(id: String, root: String, extensions: String) {
+  fun look(id: String, root: String, extensions: String) = answering(id) { lookIn(Uri.parse(root), strings(extensions).toSet()) }
+
+  // A plugin's folder. `names` is a JSON list: the folders on the way, and the file.
+
+  @JavascriptInterface
+  fun listText(id: String, root: String, names: String) = answering(id) { texts.list(root, strings(names)) }
+
+  @JavascriptInterface
+  fun readText(id: String, root: String, names: String) = answering(id) { texts.read(root, strings(names)) }
+
+  @JavascriptInterface
+  fun writeText(id: String, root: String, names: String, text: String) = answering(id) {
+    texts.write(root, strings(names), text)
+    null
+  }
+
+  /** Stay allowed to read and write in a plugin's folder. Whether Android lets it. */
+  @JavascriptInterface
+  fun keepToWrite(root: String): Boolean =
+    try {
+      files.takePersistableUriPermission(Uri.parse(root), READ or WRITE)
+      true
+    } catch (e: SecurityException) {
+      false
+    }
+
+  /** A plugin no longer uses the folder. `isImported`: books are still imported from it, which takes reading. */
+  @JavascriptInterface
+  fun letGo(root: String, isImported: Boolean) {
+    try {
+      files.releasePersistableUriPermission(Uri.parse(root), if (isImported) WRITE else READ or WRITE)
+    } catch (e: SecurityException) {
+      // It was not kept.
+    }
+  }
+
+  /** What a folder is called. */
+  @JavascriptInterface
+  fun nameOf(root: String): String =
+    try {
+      nameOf(Uri.parse(root)) ?: ""
+    } catch (e: Exception) {
+      ""
+    }
+
+  private fun strings(json: String) = JSONArray(json).let { list -> (0 until list.length()).map { list.getString(it) } }
+
+  /** Answer with what `work` gives, or how it failed. */
+  private fun answering(id: String, work: () -> Any?) {
     thread {
       try {
-        val wanted = JSONArray(extensions).let { list -> (0 until list.length()).map { list.getString(it) }.toSet() }
-        answer(id, JSONObject().put("ok", lookIn(Uri.parse(root), wanted)))
+        answer(id, JSONObject().put("ok", work() ?: JSONObject.NULL))
       } catch (e: Exception) {
         fail(id, e)
       }
@@ -61,7 +108,7 @@ class Folders(private val files: ContentResolver, private val openPicker: () -> 
   @JavascriptInterface
   fun keep(root: String) {
     try {
-      files.takePersistableUriPermission(Uri.parse(root), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      files.takePersistableUriPermission(Uri.parse(root), READ)
     } catch (e: SecurityException) {
       // Not every app that has folders offers that: the folder works until the restart.
     }
@@ -69,19 +116,24 @@ class Folders(private val files: ContentResolver, private val openPicker: () -> 
 
   @JavascriptInterface
   fun forget(root: String) {
+    // A plugin writes in it, and needs to read there too.
+    if (files.persistedUriPermissions.any { it.isWritePermission && it.uri == Uri.parse(root) }) return
     try {
-      files.releasePersistableUriPermission(Uri.parse(root), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      files.releasePersistableUriPermission(Uri.parse(root), READ)
     } catch (e: SecurityException) {
       // It was not kept.
     }
   }
 
+  private fun nameOf(tree: Uri): String? =
+    files.query(DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree)), arrayOf(Document.COLUMN_DISPLAY_NAME), null, null, null)
+      ?.use { if (it.moveToFirst()) it.getString(0) else null }
+
   private class Folder(val id: String, val dirs: List<String>)
 
   private fun lookIn(tree: Uri, wanted: Set<String>): JSONObject {
     val top = DocumentsContract.getTreeDocumentId(tree)
-    val name = files.query(DocumentsContract.buildDocumentUriUsingTree(tree, top), arrayOf(Document.COLUMN_DISPLAY_NAME), null, null, null)
-      ?.use { if (it.moveToFirst()) it.getString(0) else null }
+    val name = nameOf(tree)
     val found = JSONArray()
     var more = false
     val waiting = ArrayDeque(listOf(Folder(top, emptyList())))
@@ -132,6 +184,8 @@ class Folders(private val files: ContentResolver, private val openPicker: () -> 
   }
 
   companion object {
+    private const val READ = Intent.FLAG_GRANT_READ_URI_PERMISSION
+    private const val WRITE = Intent.FLAG_GRANT_WRITE_URI_PERMISSION
     // The same as on a computer (library/scan.rs).
     const val MAX_FILES = 20_000
     const val MAX_LEVELS = 20

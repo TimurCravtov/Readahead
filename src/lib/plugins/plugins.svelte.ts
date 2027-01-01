@@ -14,7 +14,8 @@ import { answer, bookFor, EVENTS, here, pressed, type AddedKind, type Host, type
 import { addDecoration, decorationCss, refreshDecoration, removeDecoration } from './decorations'
 import { leaveDiscord } from './discord'
 import { hasIcon, type IconName } from '../ui/Icon.svelte'
-import { listElsewhere, listPlugins, framePages, codeOf, foldersHere, fromStore, itemsStamp, missing, pluginsHere, pluginStamp, savePluginSettings, serversHere, setBusy, setPluginEnabled, valuesOf, type Plugin, type SettingValue } from './plugins'
+import { canUseFolder } from './folder'
+import { listElsewhere, listPlugins, framePages, codeOf, fromStore, itemsStamp, missing, pluginsHere, pluginStamp, savePluginSettings, serversHere, setBusy, setPluginEnabled, valuesOf, type Plugin, type SettingValue } from './plugins'
 import { STORE } from './github'
 import { CHANGED } from '../stats/stats.svelte'
 import { onReading, reading, type Kind } from './reading'
@@ -410,7 +411,7 @@ function start(p: Plugin, key: string) {
       code,
       manifest: $state.snapshot(manifest),
       granted: [...p.granted],
-      app: { version, language: lang, platform, mobile: isMobile, folders: foldersHere, servers: serversHere, window: ownBook ? 'book' : 'library' },
+      app: { version, language: lang, platform, mobile: isMobile, folders: canUseFolder, servers: serversHere, window: ownBook ? 'book' : 'library' },
       settings: valuesOf(p),
       look: look(),
     })),

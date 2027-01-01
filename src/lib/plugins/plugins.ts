@@ -8,7 +8,7 @@ import { STORE } from './github'
  */
 export const pluginsHere = 'trustedTypes' in globalThis
 
-/** Whether a plugin can be loaded from its author's folder, or write to one. */
+/** Whether a plugin can be loaded from its author's folder. */
 export const foldersHere = !isWeb && !isMobile
 /** Whether a plugin can talk to a server of the reader's own. */
 export const serversHere = !isWeb

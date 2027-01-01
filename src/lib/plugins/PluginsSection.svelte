@@ -14,6 +14,7 @@
   import PluginStore from './PluginStore.svelte'
   import { findPlugins } from './find'
   import { download, placeOf, STORE, type Place } from './github'
+  import { letGo } from './folder'
   import { agreeToPlugin, foldersHere, fromStore, inspectPlugin, installPlugin, removePlugin, type Offer, type Plugin, type Source } from './plugins'
   import { plugins } from './plugins.svelte'
 
@@ -86,7 +87,7 @@
   function remove(p: Plugin, everywhere = false) {
     removing = null
     error = ''
-    void removePlugin(p.id, everywhere).catch((e) => (error = String(e)))
+    void removePlugin(p.id, everywhere).then(() => p.folder ? letGo(p.folder) : undefined).catch((e) => (error = String(e)))
   }
   async function agree() {
     if (!agreeing?.manifest) return

@@ -8,15 +8,22 @@ import { isMobile, isWeb } from '../platform/platform'
 import type { FoundFolder } from './importFolder'
 import { SUPPORTED_EXTENSIONS } from './library'
 
-interface Bridge {
+/** Folders.kt. The page's answers come with `askAndroid`. */
+export interface Bridge {
   pick(id: string): void
   look(id: string, root: string, extensions: string): void
   /** The answer to a call, once `readahead-folder` has said that it is there. */
   take(id: string): string
   keep(root: string): void
   forget(root: string): void
+  listText(id: string, root: string, names: string): void
+  readText(id: string, root: string, names: string): void
+  writeText(id: string, root: string, names: string, text: string): void
+  keepToWrite(root: string): boolean
+  letGo(root: string, isImported: boolean): void
+  nameOf(root: string): string
 }
-const android = (window as unknown as { ReadaheadFolders?: Bridge }).ReadaheadFolders
+export const android = (window as unknown as { ReadaheadFolders?: Bridge }).ReadaheadFolders
 
 /** An iPhone's app cannot; a browser may not be able to. */
 export const canImportFolder = isWeb ? 'webkitdirectory' in HTMLInputElement.prototype : !isMobile || !!android
@@ -25,7 +32,7 @@ export const canImportFolder = isWeb ? 'webkitdirectory' in HTMLInputElement.pro
 export const canReopen = !isWeb
 
 let calls = 0
-function ask<T>(call: (id: string) => void): Promise<T> {
+export function askAndroid<T>(call: (id: string) => void): Promise<T> {
   // Not only a number: the page may have been loaded anew while Android's picker was open.
   const id = `${Date.now()}-${++calls}`
   return new Promise((resolve, reject) => {
@@ -43,12 +50,12 @@ function ask<T>(call: (id: string) => void): Promise<T> {
 
 /** Where the picked folder is, for `lookIn`; null when none was picked. */
 export const pickFolder = (): Promise<string | null> =>
-  android ? ask<string | null>((id) => android.pick(id)) : (open({ directory: true, title: t('folder.title') }) as Promise<string | null>)
+  android ? askAndroid<string | null>((id) => android.pick(id)) : (open({ directory: true, title: t('folder.title') }) as Promise<string | null>)
 
 /** The books in it and in the folders inside it. */
 export const lookIn = (root: string): Promise<FoundFolder> =>
   android
-    ? ask<FoundFolder>((id) => android.look(id, root, JSON.stringify(SUPPORTED_EXTENSIONS)))
+    ? askAndroid<FoundFolder>((id) => android.look(id, root, JSON.stringify(SUPPORTED_EXTENSIONS)))
     : invoke<FoundFolder>('scan_folder', { path: root })
 
 /** Android lets the app into a folder until the phone restarts, unless it asks to keep that. */

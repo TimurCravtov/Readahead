@@ -9,6 +9,10 @@ each with a list.
 
 ## Unreleased
 
+### New
+
+- On Android, plugins can write to a folder you pick, such as your notes.
+
 ### Improved
 
 - The plugin store shows which plugins need a newer Readahead, and lets you update it from there.

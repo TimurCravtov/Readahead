@@ -9,6 +9,7 @@ import { deleteBookmark, listBookmarks, saveBookmark } from '../reader/bookmarks
 import { deleteHighlight, HIGHLIGHT_COLORS, listHighlights, saveHighlight, type HighlightColor } from '../reader/highlights'
 import { toBase64 } from './github'
 import { leaveDiscord, showOnDiscord } from './discord'
+import { chooseFolder, listFolder, pathOf, readFile, writeFile } from './folder'
 import { fits, savePluginSettings, valuesOf, type Plugin } from './plugins'
 import { openBook, reading, removeBookPrompt, showBook, type Kind } from './reading'
 import { dropRecording, pauseRecording, recordingNow, startRecording, takeRecording } from './recorder.svelte'
@@ -640,11 +641,11 @@ const calls: Record<string, Call> = {
   }],
   'server.address': ['server:own', (p) => p.server],
   'server.choose': ['server:own', (_, host) => host.chooseServer()],
-  'folder.path': ['fs:folder', (p) => p.folder],
-  'folder.choose': ['fs:folder', (p) => invoke('plugin_choose_folder', { id: p.id })],
-  'folder.list': ['fs:folder', (p, _, path) => invoke('plugin_folder_list', { id: p.id, path: text(path, 'The path', 1000) })],
-  'folder.read': ['fs:folder', (p, _, path) => invoke('plugin_folder_read', { id: p.id, path: text(path, 'The path', 1000) })],
-  'folder.write': ['fs:folder', (p, _, path, content) => invoke('plugin_folder_write', { id: p.id, path: text(path, 'The path', 1000), text: content })],
+  'folder.path': ['fs:folder', (p) => pathOf(p)],
+  'folder.choose': ['fs:folder', (p) => chooseFolder(p)],
+  'folder.list': ['fs:folder', (p, _, path) => listFolder(p.id, text(path, 'The path', 1000))],
+  'folder.read': ['fs:folder', (p, _, path) => readFile(p.id, text(path, 'The path', 1000))],
+  'folder.write': ['fs:folder', (p, _, path, content) => writeFile(p.id, text(path, 'The path', 1000), String(content))],
 }
 
 /** Do what a plugin asks for, if it is something it may. */

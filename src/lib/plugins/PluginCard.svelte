@@ -1,11 +1,11 @@
 <script lang="ts">
   import { slide } from 'svelte/transition'
-  import { invoke } from '@tauri-apps/api/core'
   import { t } from '../i18n'
   import Icon from '../ui/Icon.svelte'
   import { animDuration } from '../ui/motion'
   import { settings } from '../settings/settings.svelte'
   import Developer from './Developer.svelte'
+  import { chooseFolder, pathOf } from './folder'
   import { inWords } from './permissions'
   import PluginHead from './PluginHead.svelte'
   import PluginSettings from './PluginSettings.svelte'
@@ -60,8 +60,8 @@
       {/if}
       {#if usesFolder}
         <div class="folder">
-          <span class="who"><span>{t('plug.folder')}</span><span class="sub">{p.folder ?? t('plug.noFolder')}</span></span>
-          <button class="small" disabled={!p.enabled} onclick={() => void invoke('plugin_choose_folder', { id: p.id }).catch(console.error)}>{t('plug.pickFolder')}</button>
+          <span class="who"><span>{t('plug.folder')}</span><span class="sub">{pathOf(p) ?? t('plug.noFolder')}</span></span>
+          <button class="small" disabled={!p.enabled} onclick={() => void chooseFolder(p).catch(console.error)}>{t('plug.pickFolder')}</button>
         </div>
       {/if}
       {#if usesServer}

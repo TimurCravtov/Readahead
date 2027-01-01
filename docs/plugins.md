@@ -230,7 +230,9 @@ Plugins are served as on Windows, from the same addresses. Three things are diff
   it. The app says to Rust when it starts waiting for a plugin and when it has its answer (`plugin_busy`). What takes
   over a second is written down (`stuck`), and a plugin the app was closed on is not started again until the reader
   presses "Start again" or turns it off and on. The web version does the same on a phone.
-- **No folders.** Only a `.zip` can be added, and `api.folder` cannot be used.
+- **Folders.** Only a `.zip` can be added, not a folder. `api.folder` works on Android and not on an iPhone. Android gives out
+  a picked folder as a link (`content://…`) that only Kotlin can use. Rust still says which files a plugin may use
+  (`plugin_folder_place`), and `folder.ts` has `TextFiles.kt` read and write them.
 
 ## The web version
 

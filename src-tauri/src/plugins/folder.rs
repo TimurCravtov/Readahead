@@ -7,7 +7,7 @@ use std::{
 };
 
 use rusqlite::params;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State, WebviewWindow};
 
 use super::{allowed, changed};
@@ -34,12 +34,18 @@ fn is_name(name: &str) -> bool {
         && !device
 }
 
-/// Where `path` is in the picked folder. "" is the folder itself.
-fn inside(root: &Path, path: &str) -> Result<PathBuf, String> {
+/// The folders on the way to `path`, and its own name. "" is the picked folder itself.
+fn names_of(path: &str) -> Result<Vec<&str>, String> {
     let names: Vec<&str> = path.split('/').filter(|_| !path.is_empty()).collect();
     if names.len() > 12 || !names.iter().all(|n| is_name(n)) {
         return Err(format!("{path:?} cannot be used as a file name"));
     }
+    Ok(names)
+}
+
+/// Where `path` is in the picked folder.
+fn inside(root: &Path, path: &str) -> Result<PathBuf, String> {
+    let names = names_of(path)?;
     let root = root.canonicalize().map_err(|_| "The folder picked for the plugin is not there any more")?;
     let whole = names.iter().fold(root.clone(), |at, n| at.join(n));
     // A link in the folder may lead out of it: go by where the part that exists really is.
@@ -50,11 +56,15 @@ fn inside(root: &Path, path: &str) -> Result<PathBuf, String> {
     Ok(whole)
 }
 
-fn text_file(root: &Path, path: &str) -> Result<PathBuf, String> {
-    let kind = path.rsplit_once('.').map(|(_, k)| k.to_ascii_lowercase()).unwrap_or_default();
-    if !KINDS.contains(&kind.as_str()) {
+fn only_text(path: &str) -> Result<(), String> {
+    if !text_kind(path) {
         return Err(format!("{path:?}: a plugin can only use text files ({})", KINDS.join(", ")));
     }
+    Ok(())
+}
+
+fn text_file(root: &Path, path: &str) -> Result<PathBuf, String> {
+    only_text(path)?;
     inside(root, path)
 }
 
@@ -77,12 +87,49 @@ pub async fn plugin_choose_folder(app: AppHandle, window: WebviewWindow, lib: St
         changed(&app, &id, false);
         Ok(Some(folder))
     }
-    // Android gives out folders as links that only its own calls can write to.
+    // Android's are picked by the page (plugins/folder.ts), which then has them kept below.
     #[cfg(mobile)]
     {
         let _ = (app, window, old);
-        Err("Folders cannot be picked on a phone yet".into())
+        Err("Folders cannot be picked here".into())
     }
+}
+
+// Android gives out a folder as a link that only its own calls can use (TextFiles.kt), which the page makes. What a plugin
+// may do with it is still decided here.
+
+/// Keep the folder picked on Android for a plugin.
+#[tauri::command]
+pub async fn plugin_keep_folder(app: AppHandle, lib: State<'_, Library>, id: String, link: String) -> Result<(), String> {
+    allowed(&*lib.db()?, &id, PERMISSION)?;
+    if !cfg!(target_os = "android") || !link.starts_with("content://") {
+        return Err("That is not a folder picked on Android".into());
+    }
+    lib.db()?.execute("UPDATE plugins SET folder = ?2 WHERE id = ?1", params![id, link]).map_err(err)?;
+    changed(&app, &id, false);
+    Ok(())
+}
+
+#[derive(Serialize)]
+pub struct Place {
+    root: String,
+    names: Vec<String>,
+}
+
+/// Where a plugin's text file (or a folder, to list it) is, for Android's own calls: an error if it may not use it.
+#[tauri::command]
+pub async fn plugin_folder_place(lib: State<'_, Library>, id: String, path: String, folder: bool) -> Result<Place, String> {
+    let root = allowed(&*lib.db()?, &id, PERMISSION)?.folder.ok_or("No folder has been picked yet")?;
+    if !folder {
+        only_text(&path)?;
+    }
+    Ok(Place { root, names: names_of(&path)?.into_iter().map(String::from).collect() })
+}
+
+/// What a plugin sees of a folder Android listed.
+#[tauri::command]
+pub fn plugin_folder_seen(entries: Vec<Entry>) -> Vec<Entry> {
+    seen(entries.into_iter())
 }
 
 #[tauri::command]
@@ -104,7 +151,7 @@ pub async fn plugin_folder_read(lib: State<'_, Library>, id: String, path: Strin
     fs::read(file).map(|b| Some(String::from_utf8_lossy(&b).into_owned())).map_err(err)
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 pub struct Entry {
     name: String,
     folder: bool,
@@ -115,16 +162,17 @@ pub struct Entry {
 pub async fn plugin_folder_list(lib: State<'_, Library>, id: String, path: String) -> Result<Vec<Entry>, String> {
     let dir = inside(&folder_of(&lib, &id)?, &path)?;
     let Ok(entries) = fs::read_dir(dir) else { return Ok(Vec::new()) };
-    let mut list: Vec<Entry> = entries
-        .filter_map(|e| {
-            let e = e.ok()?;
-            Some(Entry { name: e.file_name().into_string().ok()?, folder: e.file_type().ok()?.is_dir() })
-        })
-        .filter(|e| is_name(&e.name) && (e.folder || text_kind(&e.name)))
-        .take(MAX_LIST)
-        .collect();
+    Ok(seen(entries.filter_map(|e| {
+        let e = e.ok()?;
+        Some(Entry { name: e.file_name().into_string().ok()?, folder: e.file_type().ok()?.is_dir() })
+    })))
+}
+
+/// The files a plugin could use, and folders, in order.
+fn seen(entries: impl Iterator<Item = Entry>) -> Vec<Entry> {
+    let mut list: Vec<Entry> = entries.filter(|e| is_name(&e.name) && (e.folder || text_kind(&e.name))).take(MAX_LIST).collect();
     list.sort_by(|a, b| b.folder.cmp(&a.folder).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
-    Ok(list)
+    list
 }
 
 fn text_kind(name: &str) -> bool {
@@ -150,6 +198,13 @@ mod tests {
         }
         assert!(inside(&root, "").is_ok(), "the folder itself can be listed");
         let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_list_has_only_what_a_plugin_can_use() {
+        let entry = |name: &str, folder| Entry { name: name.into(), folder };
+        let list = seen([entry("b.md", false), entry(".obsidian", true), entry("run.exe", false), entry("A.md", false), entry("Books", true)].into_iter());
+        assert_eq!(list.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(), ["Books", "A.md", "b.md"]);
     }
 
     #[cfg(windows)]
