@@ -1,7 +1,7 @@
 // The store images, from capture.mjs's screenshots: each laid out as a small HTML page (caption, screenshot, logo)
 // and taken at the exact size the store asks for, into docs/store/. Then flatten.py makes them plain RGB PNGs.
 //
-//   node scripts/store/compose.mjs [--lang=ru] [phone] [tablet] [desktop] [art] [readme] [share]      all, or only those groups
+//   node scripts/store/compose.mjs [--lang=ru] [phone] [tablet] [desktop] [art] [android] [readme] [share]      all, or only those groups
 //
 // The stores' pictures are made in one language at a time; the icons, the README's and the shared links' only in English.
 // The captions are here; the listing text and each store's rules are in docs/store/.
@@ -170,6 +170,29 @@ const posterPage = (covers) => `${storeHead(1440, 2160, `
 const playIconPage = () => `${head(512, 512, `body { background: #fff; } img { width: 512px; height: 512px; }`)}
   <img src="src-tauri/icons/android/mipmap-xxxhdpi/ic_launcher_foreground.png" alt="">`
 
+/** What it does on a phone, in one picture, for posts about the Android app. */
+const ON_PHONE = [
+  ['library', 'Library', 'EPUB, PDF, MOBI, comics and more'],
+  ['themes', 'Themes', 'Dark, light, sepia or your own colours'],
+  ['selection', 'Highlights', 'Five colours, notes, search and translation'],
+  ['characters', 'Characters', 'Who is who, beside the text'],
+  ['aloud', 'Read aloud', 'Follow the sentence being read'],
+  ['stats', 'Statistics', 'Time, pages, streaks and your whole year'],
+]
+const androidPage = () => `${storeHead(2400, 1120, `
+  .circle { width: 1900px; height: 1900px; left: 1020px; top: 250px; }
+  .top { position: absolute; left: 64px; right: 64px; top: 56px; display: flex; align-items: center; gap: 30px; }
+  .top img { width: 132px; }
+  .top p { margin-left: auto; text-align: right; font-size: 36px; line-height: 1.35; color: #c9c4bc; }
+  .top b { display: block; color: #fff; font-size: 44px; font-weight: 700; letter-spacing: -0.02em; }
+  .row { position: absolute; left: 64px; right: 64px; top: 262px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 32px; }
+  h2 { font-size: 42px; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; color: #fff; }
+  .row p { height: 76px; margin: 10px 0 24px; font-size: 27px; line-height: 1.28; color: #c9c4bc; text-wrap: balance; }
+  .row .shot { display: block; position: static; width: 100%; border-radius: 30px; }`)}
+  <div class="circle"></div>
+  <div class="top"><img src="src/assets/logo.svg" alt="">${wordmark(66)}<p><b>For Android</b>Free and open source, in sync with your computer</p></div>
+  <div class="row">${ON_PHONE.map(([name, title, sub]) => `<section><h2>${title}</h2><p>${sub}</p><img class="shot" src="${raw('phone', name)}"></section>`).join('')}</div>`
+
 // ------------------------------------------------------------------------------------ the README's pictures
 
 /** A plain screenshot of the website's: its scenes (reading aloud, plugins, two books) are not in capture.mjs. */
@@ -332,7 +355,7 @@ const { tab, close } = await launch(join(HERE, '.cache', RU ? 'browser-compose-r
 const made = []
 const readme = []
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--'))
-const doing = (group) => (!only.length || only.includes(group)) && !(RU && ['readme', 'share'].includes(group))
+const doing = (group) => (!only.length || only.includes(group)) && !(RU && ['android', 'readme', 'share'].includes(group))
 const play = join(OUT, 'google-play', LANG)
 const microsoft = join(OUT, 'microsoft-store', LANG)
 const n = (i) => String(i + 1).padStart(2, '0')
@@ -352,6 +375,7 @@ try {
       made.push(await render(tab, logoPage(300, false), 300, 300, join(OUT, 'microsoft-store', 'tile-icon.png')))
     }
   }
+  if (doing('android')) made.push(await render(tab, androidPage(), 2400, 1120, join(ROOT, 'docs', 'assets', 'android-features.png')))
   if (doing('share'))
     for (const [html, file] of [[sharePage(), 'website/public/og.jpg'], [shareWebPage(), 'docs/assets/og-image.jpg']]) {
       await render(tab, html, 1200, 630, join(HERE, '.cache', 'share.png'))
