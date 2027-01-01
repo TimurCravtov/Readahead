@@ -9,6 +9,8 @@ each with a list.
 
 ## Unreleased
 
+## 0.22.1 — 2027-01-01
+
 ### New
 
 - Font weight and automatic hyphenation: make text lighter or heavier, and break long words at the ends of lines, in Settings → Text.
