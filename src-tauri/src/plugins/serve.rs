@@ -66,12 +66,13 @@ const CAGE: &str = "<!doctype html><html><head><meta charset=\"utf-8\">\
     <body><script type=\"module\" src=\"/_/cage.js\"></script></body></html>";
 
 /// The plugin's page. A thread of a plugin's is a `blob:` made by runtime.js, under these same rules, and only it can make
-/// one: the address has to be made by the policy `thread`, which it takes before the plugin's code runs.
+/// one: the address has to be made by the policy `thread`, which it takes before the plugin's code runs. WebAssembly may be
+/// compiled, as it has nothing but what the plugin's own code gives it; text is still never run (no `eval`).
 fn frame_policy(id: &str, slot: char) -> String {
     let base = base(slot);
     let own = format!("{base}/{id}/");
     format!(
-        "sandbox allow-scripts allow-forms; default-src 'none'; script-src {base}/_/runtime.js {own}; worker-src blob:; \
+        "sandbox allow-scripts allow-forms; default-src 'none'; script-src {base}/_/runtime.js {own} 'wasm-unsafe-eval'; worker-src blob:; \
          require-trusted-types-for 'script'; trusted-types thread; style-src {own} 'unsafe-inline'; img-src {own} data: blob:; font-src {own} data:; \
          media-src {own} data: blob:; base-uri 'none'; form-action 'none'"
     )
@@ -190,6 +191,9 @@ mod tests {
         let lib = setup("policy", true);
         for path in ["/MyPlugin/", "/MyPlugin/frame", "/MyPlugin/main.js", "/MyPlugin/banner.png", "/_/runtime.js", "/_/cage.js", "/_/look.css", "/nothing", "/Nobody/"] {
             let policy = policy(&respond(&lib, path));
+            // Only where the plugin runs.
+            assert_eq!(policy.contains("'wasm-unsafe-eval'"), path == "/MyPlugin/frame", "{path}: {policy}");
+            let policy = policy.replace(" 'wasm-unsafe-eval'", "");
             assert!(policy.starts_with("sandbox"), "{path}: {policy}");
             assert!(policy.contains("default-src 'none'"), "{path}: {policy}");
             for loose in ["allow-same-origin", "allow-top-navigation", "allow-popups", "connect-src", "unsafe-eval", "*"] {

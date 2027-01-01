@@ -118,7 +118,7 @@ function pluginPages(): Plugin {
   const pages: Record<string, () => string> = {
     // cage.js narrows frame-src to the one page before it opens a frame.
     'plugin/cage.html': () => page(file('cage.js'), 'html, body, iframe { display: block; width: 100%; height: 100%; margin: 0; border: none; overflow: hidden }', 'script-src OURS; frame-src http: https:'),
-    'plugin/frame.html': () => page(file('runtime.js'), file('look.css'), "script-src OURS blob:; worker-src blob:; img-src data: blob:; font-src data: blob:; media-src data: blob:", 'thread'),
+    'plugin/frame.html': () => page(file('runtime.js'), file('look.css'), "script-src OURS blob: 'wasm-unsafe-eval'; worker-src blob:; img-src data: blob:; font-src data: blob:; media-src data: blob:", 'thread'),
   }
   return {
     name: 'readahead-plugin-pages',

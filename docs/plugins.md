@@ -208,6 +208,12 @@ runs one of the plugin's files on another (a `Worker`), and `runtime.js` is the 
   what starts more threads. Only then do they load the plugin's file.
 - A plugin can have four at a time. They end with the plugin's frame.
 
+## WebAssembly
+
+A plugin can compile WebAssembly (`'wasm-unsafe-eval'` in the policy of its page, and so of its threads), since Readahead
+0.23. It can do no more than the plugin's own code: it reaches nothing but what that code hands to it, and there is still
+no network, no origin and no `eval`. It has to be given as bytes, such as from `api.cache`: nothing can be fetched.
+
 ## Windows
 
 Plugins run once in every window. Lists they change, settings and data are announced to the other windows
