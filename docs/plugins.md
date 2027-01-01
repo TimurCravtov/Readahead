@@ -211,7 +211,7 @@ runs one of the plugin's files on another (a `Worker`), and `runtime.js` is the 
 ## WebAssembly
 
 A plugin can compile WebAssembly (`'wasm-unsafe-eval'` in the policy of its page, and so of its threads), since Readahead
-0.23. It can do no more than the plugin's own code: it reaches nothing but what that code hands to it, and there is still
+0.22.1. It can do no more than the plugin's own code: it reaches nothing but what that code hands to it, and there is still
 no network, no origin and no `eval`. It has to be given as bytes, such as from `api.cache`: nothing can be fetched.
 
 ## Windows
