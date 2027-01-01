@@ -212,6 +212,15 @@
         "link": "Articles du web",
         "about": "Collez un lien et lisez l'article hors ligne, comme un livre."
       },
+      "audiobook-sync": {
+        "title": "Liseuse d'ebooks avec synchro livre audio, PC et téléphone · Readahead",
+        "description": "Réunissez un EPUB et son livre audio en un seul livre. Chaque phrase est surlignée quand le narrateur la dit : lisez, écoutez, alternez. Open source, gratuit.",
+        "heading": "Une liseuse d'ebooks avec synchro livre audio",
+        "lead": "Readahead est une liseuse d'ebooks open source qui réunit un ebook et son livre audio en un seul livre. Lisez sur le canapé, écoutez en allant au travail, et reprenez à la même phrase.",
+        "alt": "Alice au pays des merveilles ouvert dans Readahead, la phrase dite par le narrateur surlignée et le lecteur audio en bas",
+        "link": "Ebook et livre audio en un",
+        "about": "Lire et écouter dans un seul livre, synchronisé phrase par phrase."
+      },
       "koreader-sync": {
         "title": "Liseuse d'ebooks avec synchro KOReader, sur PC et téléphone · Readahead",
         "description": "Lisez sur Kobo, Kindle ou PocketBook avec KOReader, et reprenez à la même ligne sur ordinateur ou téléphone. EPUB, PDF et CBZ, open source, gratuit.",

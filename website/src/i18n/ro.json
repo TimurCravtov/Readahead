@@ -212,6 +212,15 @@
         "link": "Articole de pe web",
         "about": "Lipește un link și citește articolul fără internet, ca pe o carte."
       },
+      "audiobook-sync": {
+        "title": "Cititor de cărți sincronizat cu audiobook, PC și telefon · Readahead",
+        "description": "Unește un EPUB și cartea lui audio într-o singură carte. Fiecare propoziție e marcată când o spune naratorul: citești, asculți, alternezi. Open source, gratuit.",
+        "heading": "Un cititor de cărți sincronizat cu audiobook-ul",
+        "lead": "Readahead este un cititor de cărți electronice open source care unește cartea și varianta ei audio într-una singură. Citește pe canapea, ascultă în drum spre serviciu și continuă de la aceeași propoziție.",
+        "alt": "Alice în Țara Minunilor deschisă în Readahead, cu propoziția rostită de narator marcată și playerul dedesubt",
+        "link": "Cartea și audiobook-ul într-una",
+        "about": "Citești și asculți într-o singură carte, potrivită propoziție cu propoziție."
+      },
       "koreader-sync": {
         "title": "Cititor de cărți cu sincronizare KOReader, pe PC și telefon · Readahead",
         "description": "Citește pe Kobo, Kindle sau PocketBook cu KOReader și continuă de la același rând pe calculator sau telefon. EPUB, PDF și CBZ, open source, gratuit.",

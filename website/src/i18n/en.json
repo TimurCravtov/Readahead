@@ -210,6 +210,15 @@
         "link": "Articles from the web",
         "about": "Paste a link and read the article offline, like a book."
       },
+      "audiobook-sync": {
+        "title": "Ebook reader with audiobook sync, for computer and phone · Readahead",
+        "description": "Join an EPUB and its audiobook into one book. Each sentence is marked as the narrator says it, so you can read, listen and switch at any line. Open source, free.",
+        "heading": "An ebook reader with audiobook sync",
+        "lead": "Readahead is an open source ebook reader that joins an ebook and its audiobook into one book. Read on the sofa, listen on the way to work, and go on from the same sentence.",
+        "alt": "Alice's Adventures in Wonderland open in Readahead, with the sentence the narrator is saying marked and the player below",
+        "link": "Ebook and audiobook in one",
+        "about": "Read and listen in one book, matched sentence by sentence."
+      },
       "koreader-sync": {
         "title": "Ebook reader with KOReader sync, for computer and phone · Readahead",
         "description": "Read on your Kobo, Kindle or PocketBook with KOReader, and go on from the same line on your computer or phone. EPUB, PDF and CBZ, open source, free.",
