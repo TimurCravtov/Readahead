@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from '../i18n'
-  import { updater, installUpdate, dismissUpdate } from './updater.svelte'
+  import { updater, installLabel, installUpdate, dismissUpdate } from './updater.svelte'
   import { updateNotes } from './changelog'
   import WhatsNewDialog from './WhatsNewDialog.svelte'
 
@@ -9,15 +9,7 @@
   let showNotes = $state(false)
 
   const visible = $derived(Boolean(updater.available && !updater.dismissed))
-  const actionLabel = $derived(
-    updater.installing
-      ? updater.progress !== null
-        ? `${updater.progress}%`
-        : t('upd.updating')
-      : updater.available?.mode === 'in-app'
-        ? t('upd.update')
-        : t('upd.downloadShort'),
-  )
+  const actionLabel = $derived(installLabel())
 </script>
 
 {#if visible && updater.available}

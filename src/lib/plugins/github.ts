@@ -25,6 +25,8 @@ export interface Listed extends Place {
   version: string
   author: string
   authorUrl?: string
+  /** The oldest version of the app it works in. */
+  minAppVersion?: string
   readme: string
   banner: string | null
 }
@@ -89,10 +91,14 @@ export async function listStore(): Promise<Listed[]> {
     folders.map(async (folder): Promise<Listed | null> => {
       const [json, readme] = await Promise.all([read(`${folder}/manifest.json`), read(`${folder}/README.md`)])
       try {
-        const { id, name, version, author = '', authorUrl } = JSON.parse(json)
+        const { id, name, version, author = '', authorUrl, minAppVersion } = JSON.parse(json)
         if (![id, name, version, author].every((x) => typeof x === 'string')) return null
         const banner = paths.has(`${folder}/banner.png`) ? fileUrl(STORE, commit, `${folder}/banner.png`) : null
-        return { repo: STORE, ref: commit, folder, id, name, version, author, ...(/^https:\/\//.test(authorUrl) && { authorUrl }), readme, banner }
+        return {
+          repo: STORE, ref: commit, folder, id, name, version, author, readme, banner,
+          ...(/^https:\/\//.test(authorUrl) && { authorUrl }),
+          ...(/^\d+\.\d+\.\d+$/.test(minAppVersion) && { minAppVersion }),
+        }
       } catch {
         return null
       }

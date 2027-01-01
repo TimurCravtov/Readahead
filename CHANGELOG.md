@@ -9,6 +9,10 @@ each with a list.
 
 ## Unreleased
 
+### Improved
+
+- The plugin store shows which plugins need a newer Readahead, and lets you update it from there.
+
 ## 0.22.1 — 2027-01-01
 
 ### New

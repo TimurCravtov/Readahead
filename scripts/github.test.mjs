@@ -47,6 +47,12 @@ test('the store lists what is whole', async () => {
   assert.ok(asked.every((u) => /^https:\/\/(api\.github|raw\.githubusercontent)\.com\//.test(u)))
 })
 
+test('the store tells which version of the app a plugin needs', async () => {
+  const needs = (id, minAppVersion) => JSON.stringify({ id, name: id, version: '1.0.0', minAppVersion })
+  github({ 'plugins/A/manifest.json': needs('A', '0.22.1'), 'plugins/B/manifest.json': needs('B'), 'plugins/C/manifest.json': needs('C', 'soon') })
+  assert.deepEqual((await listStore()).map((p) => p.minAppVersion), ['0.22.1', undefined, undefined])
+})
+
 const unzipped = async (place) => {
   const out = unzipSync(Uint8Array.from(atob(await download(place)), (c) => c.charCodeAt(0)))
   return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, new TextDecoder().decode(v)]))

@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
+import { t } from '../i18n'
 import { fromStore, isWeb } from '../platform/platform'
 
 export interface UpdateInfo {
@@ -121,6 +122,12 @@ export async function installUpdate() {
     unlisten?.()
     updater.installing = false
   }
+}
+
+/** What a short button that installs the update says: how far it is, once pressed. */
+export function installLabel(): string {
+  if (updater.installing) return updater.progress !== null ? `${updater.progress}%` : t('upd.updating')
+  return t(updater.available?.mode === 'in-app' ? 'upd.update' : 'upd.downloadShort')
 }
 
 /** Hide the startup update banner for this version until the user checks manually. */
