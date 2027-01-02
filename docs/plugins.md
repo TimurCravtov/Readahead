@@ -99,7 +99,7 @@ the pages of a book and the frames of other plugins have them too. Whether it is
 anything. The reader's own CSS comes after it.
 
 A theme is kept on the device (`settings/pluginTheme.svelte.ts`), so it is there at the first paint and in every window. It goes
-when the plugin is turned off or removed.
+when the plugin is turned off or removed. Of several, only the one turned on last is used.
 
 While the app asks the reader something about a plugin (adding one, a link, a change to a book, a server), no theme is used
 (`plainly`): CSS could hide what a plugin may do.

@@ -36,11 +36,12 @@ export function keepTheme(plugin: string, theme: PluginTheme | null): boolean {
   return true
 }
 
-const inUse = () => (pluginThemes.asking ? [] : Object.values(pluginThemes.of))
+/** The plugin whose theme is used: the one turned on last, as two of them mixed would be neither. The others wait for it to go. */
+export const themeInUse = (): string | undefined => Object.keys(pluginThemes.of).at(-1)
+const inUse = () => (pluginThemes.asking ? undefined : pluginThemes.of[themeInUse() ?? ''])
 
-/** The colours plugins give a light or a dark theme; null where they leave the reader's. */
-export const colorsNow = (dark: boolean): ThemeColors | null =>
-  inUse().reduce<ThemeColors | null>((found, theme) => theme[dark ? 'dark' : 'light'] ?? found, null)
-export const cssNow = (): string => inUse().map((t) => t.css).join('\n')
-/** The plugins that change the app's look, by id. */
+/** The colours a plugin gives a light or a dark theme; null where it leaves the reader's. */
+export const colorsNow = (dark: boolean): ThemeColors | null => inUse()?.[dark ? 'dark' : 'light'] ?? null
+export const cssNow = (): string => inUse()?.css ?? ''
+/** The plugins with a theme, by id. */
 export const themedBy = (): string[] => Object.keys(pluginThemes.of)
