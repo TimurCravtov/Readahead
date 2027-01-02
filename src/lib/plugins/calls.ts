@@ -12,6 +12,7 @@ import { toBase64 } from './github'
 import { withChanges } from './details'
 import { leaveDiscord, showOnDiscord } from './discord'
 import { chooseFolder, listFolder, pathOf, readFile, writeFile } from './folder'
+import { cardsOf, type SharedCard } from './shareCards'
 import { fits, savePluginSettings, valuesOf, type Plugin } from './plugins'
 import { openBook, reading, removeBookPrompt, showBook, type Kind, type OnPages } from './reading'
 import { dropRecording, pauseRecording, recordingNow, startRecording, takeRecording } from './recorder.svelte'
@@ -61,6 +62,8 @@ export interface Host {
   refresh(id: string): void
   setCss(css: string): void
   notice(message: string): void
+  /** Show what it counts as a picture to share. */
+  shareCards(cards: SharedCard[], show: string): void
   openLink(url: string): void
   /** Ask the reader for the address of their own server. Gives the one there is afterwards. */
   chooseServer(): Promise<string | null>
@@ -332,6 +335,14 @@ const calls: Record<string, Call> = {
   ],
   'dialog.size': [null, (_, host, height) => host.sizeDialog(clamp(height, 'height', 0, 4000))],
   'dialog.close': [null, (_, host) => host.closeDialog()],
+  // The app draws it, and the reader saves or shares it, or does not.
+  'card.share': [
+    null,
+    (_, host, given) => {
+      const { cards, show } = cardsOf(given)
+      host.shareCards(cards, show)
+    },
+  ],
   // The reader picks the place, or does not: nothing is written without them.
   'file.save': [
     null,

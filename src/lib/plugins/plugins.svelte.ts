@@ -20,6 +20,7 @@ import { STORE } from './github'
 import { CHANGED } from '../stats/stats.svelte'
 import { onReading, reading, type Kind, type Rect } from './reading'
 import { followPages } from './pageLayer'
+import type { SharedCard } from './shareCards'
 import { openRealm, type Realm } from './realm'
 import { dropRecording, endRecording, recorder } from './recorder.svelte'
 import { keeper } from './kept'
@@ -95,6 +96,8 @@ export const plugins = $state({
   notice: null as { from: string; message: string } | null,
   /** A link a plugin wants opened, until the reader says yes or no. */
   link: null as { from: string; url: string } | null,
+  /** What a plugin counts, as pictures to share, while the dialog for that is open. */
+  cards: null as { plugin: string; cards: SharedCard[]; show: string } | null,
   /** A book a plugin wants to change, until the reader says yes or no. */
   change: null as { from: string; title: string; answer: (may: boolean) => void } | null,
   /** A plugin whose server the reader is asked for. */
@@ -321,6 +324,11 @@ function hostFor(p: Plugin, realm: () => Realm): Host {
     closeDialog() {
       if (plugins.dialog?.plugin === p.id) plugins.dialog = null
     },
+    shareCards(cards, show) {
+      if (plugins.cards) throw new Error('A picture is being shared already')
+      plugins.palette = false
+      plugins.cards = { plugin: p.id, cards, show }
+    },
     isShown: () => isShowing(p.id),
     stepAside() {
       if (plugins.dialog?.plugin === p.id) closeDialog()
@@ -407,6 +415,7 @@ function forget(id: string) {
   if (plugins.panel?.plugin === id) plugins.panel = null
   if (plugins.layer?.plugin === id) endLayer()
   if (plugins.dialog?.plugin === id) plugins.dialog = null
+  if (plugins.cards?.plugin === id) plugins.cards = null
   for (const list of Object.values(KINDS)) plugins[list] = plugins[list].filter((x) => x.plugin !== id)
   removeDecoration(id, true)
   delete plugins.css[id]

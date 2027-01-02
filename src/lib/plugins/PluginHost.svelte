@@ -12,6 +12,7 @@
   import { pageTabs } from '../tabs/pageTabs.svelte'
   import { tabs } from '../tabs/tabs.svelte'
   import CommandPalette from './CommandPalette.svelte'
+  import PluginCards from './PluginCards.svelte'
   import { closeDialog, closeLayer, closePage, closePanel, frameOf, libraryView, pluginKey, plugins, runPlugins } from './plugins.svelte'
   import { reading } from './reading'
   import { recorder } from './recorder.svelte'
@@ -81,11 +82,12 @@
     if (!top || plugins.status[top.plugin] !== 'on') return
     const frame = frameOf(top.plugin)
     if (document.activeElement === frame) frame?.blur()
-    frame?.focus()
+    // The app's own dialog is over it.
+    if (!plugins.cards) frame?.focus()
   })
 
   function keydown(e: KeyboardEvent) {
-    if (plugins.link || plugins.change) return
+    if (plugins.link || plugins.change || plugins.cards) return
     if (e.key !== 'Escape') {
       // Under a page there is still the library or a book: its keys are not for now.
       if (page && !dialog && !plugins.palette && !/^F\d/.test(e.key)) (pluginKey(e), e.stopImmediatePropagation())
@@ -154,6 +156,10 @@
     onConfirm={() => ((plugins.link = null), openLink(link.url))}
     onCancel={() => (plugins.link = null)}
   />
+{/if}
+
+{#if plugins.cards}
+  <PluginCards cards={plugins.cards.cards} show={plugins.cards.show} onClose={() => (plugins.cards = null)} />
 {/if}
 
 {#if plugins.change}

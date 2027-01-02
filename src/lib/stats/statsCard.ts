@@ -24,11 +24,14 @@ export interface StatsCard {
     | { kind: 'calendar'; weeks: { level: number | null; month: string }[][] }
     | { kind: 'clock'; levels: number[][]; days: string[]; hours: string[] }
     | { kind: 'books'; books: { title: string; sum: string; levels: number[] }[] }
+    /** A square for each thing to do, such as a book to read this year. */
+    | { kind: 'goal'; done: number; of: number }
 }
 
 /** The colours the charts have on the page (stats.css). A theme with a strong colour of its own keeps to that. */
-const HUES: Record<CardKind, string> = { calendar: '#0aac23', clock: '#9887ef', books: '#00a888' }
-const hueFor = (theme: QuoteTheme, kind: CardKind) => (['paper', 'midnight', 'slate'].includes(theme.id) ? HUES[kind] : theme.accent)
+type ChartKind = StatsCard['chart']['kind']
+const HUES: Record<ChartKind, string> = { calendar: '#0aac23', clock: '#9887ef', books: '#00a888', goal: '#f0883e' }
+const hueFor = (theme: QuoteTheme, kind: ChartKind) => (['paper', 'midnight', 'slate'].includes(theme.id) ? HUES[kind] : theme.accent)
 const SHADES = [0, 0.36, 0.56, 0.78, 1]
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n))
@@ -44,6 +47,18 @@ export function bands(weeks: number, w: number, h: number, label: number) {
     // A gap is a fifth of a square; between the rows there is a month's name and some air.
     const cell = Math.min(w / (per * 1.2 - 0.2), (h - rows * label - (rows - 1) * label * 0.6) / rows / (7 * 1.2 - 0.2))
     if (cell > best.cell) best = { rows, per, cell }
+  }
+  return best
+}
+
+/** The most squares a goal is shown with. A larger one has a hundred, each of them a hundredth. */
+const MOST_SQUARES = 400
+/** The rows and columns in which `n` squares are largest. */
+export function gridOf(n: number, w: number, h: number) {
+  let best = { cols: n, cell: 0 }
+  for (let cols = 1; cols <= n; cols++) {
+    const cell = Math.min(w / (cols * 1.2 - 0.2), h / (Math.ceil(n / cols) * 1.2 - 0.2))
+    if (cell > best.cell) best = { cols, cell }
   }
   return best
 }
@@ -198,6 +213,15 @@ export function renderStatsCard(canvas: HTMLCanvasElement, backdrop: HTMLCanvasE
         const [day, hour] = down ? [c, r] : [r, c]
         square(left + c * stepX, top + r * stepY, stepX - gap, stepY - gap, chart.levels[day]![hour]!, turn(at, r + c, rows + cols))
       }
+  } else if (chart.kind === 'goal') {
+    const n = chart.of > MOST_SQUARES ? 100 : chart.of
+    const filled = Math.min(n, Math.floor((chart.done / chart.of) * n))
+    const { cols, cell } = gridOf(n, inner, room)
+    // A few squares would be huge.
+    const size = Math.min(cell, inner / (isWide ? 9 : 5))
+    const step = size * 1.2
+    const top = y + (room - (Math.ceil(n / cols) * step - size * 0.2)) / 2
+    for (let i = 0; i < n; i++) square(padX + (i % cols) * step, top + Math.floor(i / cols) * step, size, size, i < filled ? 4 : 0, turn(at, i, n))
   } else {
     const titleSize = isWide ? 20 : 26
     const font = `600 ${titleSize}px ${SANS}`

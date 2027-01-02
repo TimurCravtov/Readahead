@@ -73,6 +73,12 @@ over the tab in use, or over one that is on screen; a second tab of the same plu
 A page meant for the library can also be opened while reading, if books open in tabs: the app puts it in a tab beside the
 book, with an empty key.
 
+## Pictures to share
+
+`api.shareCard` opens the dialog in which the app's own statistics are made into a picture or a video (`stats/CardDialog.svelte`).
+A plugin gives numbers, words and the days of a calendar (`shareCards.ts`), and the app draws them, so a plugin's card has the same
+themes, sizes and mark as the rest. It gets nothing back, and nothing leaves the device unless the reader shares it. So it takes no permission.
+
 ## Drawing over the pages
 
 `addPageLayer` lays a plugin's frame, see-through, over the pages of an open PDF or comic (`reader:draw`). Only one can be there,

@@ -15,6 +15,7 @@ each with a list.
 - Plugins can fill in the details of your books, such as the series or the description, if you let them.
 - Choose your own keyboard shortcuts for what plugins do, in Settings → Plugins.
 - Plugins can let you write and draw on the pages of a PDF.
+- Plugins can make pictures and videos to share, as your statistics do.
 - Set how loud the reading voice is, beside its speed and pitch in the read aloud player.
 
 ### Improved
