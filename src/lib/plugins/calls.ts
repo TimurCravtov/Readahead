@@ -370,8 +370,9 @@ const calls: Record<string, Call> = {
     (p, _, key: string, value) => {
       const s = p.manifest!.settings.find((x) => x.key === key)
       if (!s || !fits(s, value)) throw new Error(`${JSON.stringify(value)} cannot be the value of the setting ${key}`)
-      p.settings = { ...valuesOf(p), [key]: value } // here at once, so the next one adds to it
-      return savePluginSettings(p.id, p.settings)
+      const settings = { ...valuesOf(p), [key]: value }
+      p.settings = settings // here at once, so the next one adds to it
+      return savePluginSettings(p.id, settings) // not p's: the web version cannot send state to its worker
     },
   ],
   'data.load': [null, (p) => invoke('plugin_data', { id: p.id })],
