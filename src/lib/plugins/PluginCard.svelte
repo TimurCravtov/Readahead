@@ -14,7 +14,7 @@
   import ServerDialog from './ServerDialog.svelte'
 
   // One plugin in the settings: what it is, whether it is on, and, opened, its settings and what it may do.
-  let { plugin: p, onAgree, onRemove }: { plugin: Plugin; onAgree: () => void; onRemove: () => void } = $props()
+  let { plugin: p, tags, onTag, onAgree, onRemove }: { plugin: Plugin; tags: string[]; onTag: (tag: string) => void; onAgree: () => void; onRemove: () => void } = $props()
 
   let open = $state(false)
   const m = $derived(p.manifest)
@@ -28,7 +28,7 @@
 
 <div class="card">
   {#snippet sub()}{#if m}{m.version}{#if m.author}{' · '}<Developer author={m.author} url={m.authorUrl} store={fromStore(p)} />{/if}{#if status === 'starting'}{' · '}{t('plug.starting')}{/if}{/if}{/snippet}
-  <PluginHead banner={p.banner ? bannerOf(p) : null} name={m?.name ?? p.id} readme={p.readme} off={!p.enabled} {sub}>
+  <PluginHead banner={p.banner ? bannerOf(p) : null} name={m?.name ?? p.id} readme={p.readme} off={!p.enabled} {tags} {onTag} {sub}>
     <input type="checkbox" role="switch" aria-label={m?.name ?? p.id} checked={p.enabled} disabled={!m} onchange={(e) => void setPluginEnabled(p.id, e.currentTarget.checked)} />
   </PluginHead>
 

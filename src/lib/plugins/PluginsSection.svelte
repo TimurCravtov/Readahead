@@ -11,12 +11,14 @@
   import SearchBox from '../ui/SearchBox.svelte'
   import PluginCard from './PluginCard.svelte'
   import PluginDialog from './PluginDialog.svelte'
-  import PluginStore from './PluginStore.svelte'
-  import { findPlugins } from './find'
-  import { download, placeOf, STORE, type Place } from './github'
+  import PluginStore, { lastListed } from './PluginStore.svelte'
+  import TagRow from './TagRow.svelte'
+  import { findPlugins, tagsIn } from './find'
+  import { download, placeOf, STORE, type Listed, type Place } from './github'
   import { letGo } from './folder'
   import { agreeToPlugin, foldersHere, fromStore, inspectPlugin, installPlugin, removePlugin, type Offer, type Plugin, type Source } from './plugins'
   import { plugins } from './plugins.svelte'
+  import { tagName } from './tags'
 
   const GUIDE = 'https://github.com/TimurCravtov/ReadaheadPluginStore#readme'
 
@@ -30,7 +32,26 @@
   let link = $state('')
   /** What is searched for, in the plugins here and in the store. */
   let query = $state('')
-  const found = $derived(findPlugins(plugins.list, query, (p) => ({ name: p.manifest?.name ?? p.id, author: p.manifest?.author ?? '', readme: p.readme })))
+  /** What the store has; null until it is known. */
+  let listed = $state.raw<Listed[] | null>(lastListed())
+  /** The tag whose plugins are shown, here and in the store; '' for all. */
+  let tag = $state('')
+  /** A plugin's tags. One added before it had any has those the store gives it now. */
+  const tagsOf = (p: Plugin) => p.manifest?.tags ?? (fromStore(p) ? listed?.find((x) => x.id === p.id)?.tags : undefined) ?? []
+  const allTags = $derived(tagsIn([...plugins.list.map((p) => ({ id: p.id, tags: tagsOf(p) })), ...(listed ?? [])]))
+  const found = $derived(
+    findPlugins(
+      plugins.list.filter((p) => !tag || tagsOf(p).includes(tag)),
+      query,
+      (p) => ({ name: p.manifest?.name ?? p.id, author: p.manifest?.author ?? '', readme: p.readme, tags: tagsOf(p).map(tagName) }),
+    ),
+  )
+  let finder = $state<HTMLElement>()
+  /** A tag pressed on a plugin: only those with it, from the top. */
+  function pickTag(one: string) {
+    tag = one
+    finder?.scrollIntoView({ block: 'nearest' })
+  }
   let getting = $state(false)
 
   function setDeveloper(box: HTMLInputElement) {
@@ -103,17 +124,18 @@
   })
 </script>
 
-<div class="find"><SearchBox bind:query label={t('plug.search')} /></div>
+<div class="find" bind:this={finder}><SearchBox bind:query label={t('plug.search')} /></div>
+<TagRow tags={allTags} bind:picked={tag} />
 
 <!-- Without a match here only the store is left, but never without what went wrong. -->
-{#if found.length || !query.trim() || (error && !offer && !agreeing)}
+{#if found.length || !(query.trim() || tag) || (error && !offer && !agreeing)}
 <section>
   <h3>{t('plug.mine')}</h3>
   {#if plugins.list.length}
     {#if !settings.pluginDeveloper && plugins.list.some((p) => !fromStore(p))}<p class="note">{t('plug.paused')}</p>{/if}
     <ul>
       {#each found as p (p.id)}
-        <li><PluginCard plugin={p} onAgree={() => ((error = ''), (agreeing = p))} onRemove={() => (removing = p)} /></li>
+        <li><PluginCard plugin={p} tags={tagsOf(p)} onTag={pickTag} onAgree={() => ((error = ''), (agreeing = p))} onRemove={() => (removing = p)} /></li>
       {/each}
     </ul>
   {:else if plugins.loaded}
@@ -125,7 +147,7 @@
 </section>
 {/if}
 
-<PluginStore {query} onPick={fromGithub} />
+<PluginStore {query} {tag} bind:list={listed} onTag={pickTag} onPick={fromGithub} />
 
 <section>
   <label class="switch">

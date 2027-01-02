@@ -53,6 +53,12 @@ test('the store tells which version of the app a plugin needs', async () => {
   assert.deepEqual((await listStore()).map((p) => p.minAppVersion), ['0.22.1', undefined, undefined])
 })
 
+test('the store tells what a plugin is about', async () => {
+  const about = (id, tags) => JSON.stringify({ id, name: id, version: '1.0.0', tags })
+  github({ 'plugins/A/manifest.json': about('A', ['notes', 5, '']), 'plugins/B/manifest.json': about('B'), 'plugins/C/manifest.json': about('C', 'notes') })
+  assert.deepEqual((await listStore()).map((p) => p.tags), [['notes'], [], []])
+})
+
 const unzipped = async (place) => {
   const out = unzipSync(Uint8Array.from(atob(await download(place)), (c) => c.charCodeAt(0)))
   return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, new TextDecoder().decode(v)]))

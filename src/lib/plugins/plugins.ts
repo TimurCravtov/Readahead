@@ -37,6 +37,8 @@ export interface Manifest {
   minAppVersion?: string
   /** Started only when something it adds is first used. */
   onDemand?: boolean
+  /** What it is about, to find it by: `notes`, `pixel-art` (tags.ts has them in words). */
+  tags?: string[]
   permissions: string[]
   settings: Setting[]
 }

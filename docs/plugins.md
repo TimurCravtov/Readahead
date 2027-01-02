@@ -164,6 +164,10 @@ or a folder does.
 "Official" beside the author's name means that Readahead made the plugin. Anyone can write that name in a manifest, so it
 is shown only for a plugin from the store (`isOfficial` in `plugins.ts`).
 
+A manifest's `tags` say what a plugin is about. The row of them over the plugins has those of the installed ones and of
+the store, and the recommended ones (the store's README lists them) have words in every language, in `tags.ts`; any
+other is shown as it is written. An installed plugin from before it had tags is shown with those the store gives it now.
+
 ## Sync
 
 Plugins sync in a file of their own, `plugins.json`, beside `state.json` (`src-tauri/src/sync/plugins.rs`, and

@@ -17,6 +17,7 @@ each with a list.
 ### Improved
 
 - The plugin store shows which plugins need a newer Readahead, and lets you update it from there.
+- Plugins have tags, such as Notes or PDF: press one in Settings → Plugins to see only the plugins with it.
 - While a book is read aloud, the space bar pauses the voice and starts it again, where it used to turn the page.
 
 ## 0.22.1 — 2027-01-01

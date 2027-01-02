@@ -30,6 +30,11 @@ function isLink(url: string): boolean {
   return !username && !password && !/^[\d.]+$|^\[/.test(hostname)
 }
 
+const MAX_TAGS = 10
+const MAX_TAG = 30
+/** Small letters and digits, with `-` for a space. */
+const isTag = (tag: string) => tag.length <= MAX_TAG && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(tag)
+
 const numbers = (version: string) => (/^\d{1,9}\.\d{1,9}\.\d{1,9}$/.test(version) ? version.split('.').map(Number) : null)
 
 // ---- The shape
@@ -125,6 +130,10 @@ export function readManifest(json: Uint8Array, app: string): Manifest {
   const least = from.minAppVersion == null ? undefined : one<string>(from, 'minAppVersion', 'string')
   const authorUrl = from.authorUrl == null ? undefined : one<string>(from, 'authorUrl', 'string')
   const onDemand = one<boolean>(from, 'onDemand', 'boolean', false)
+  const tags = many(from, 'tags').map((tag) => {
+    if (typeof tag !== 'string') throw bad('a tag must be text')
+    return tag
+  })
   const m: Manifest = {
     id: one(from, 'id', 'string'),
     name: one(from, 'name', 'string'),
@@ -133,6 +142,7 @@ export function readManifest(json: Uint8Array, app: string): Manifest {
     ...(authorUrl !== undefined && { authorUrl }),
     ...(least !== undefined && { minAppVersion: least }),
     ...(onDemand && { onDemand }),
+    ...(tags.length > 0 && { tags }),
     permissions: many(from, 'permissions').map((p) => {
       if (typeof p !== 'string') throw bad('a permission must be text')
       return p
@@ -153,6 +163,9 @@ export function readManifest(json: Uint8Array, app: string): Manifest {
     const differs = need.findIndex((n, i) => n !== have?.[i])
     if (have && differs >= 0 && have[differs]! < need[differs]!) throw `This plugin needs Readahead ${least} or newer`
   }
+  if (tags.length > MAX_TAGS) throw `The plugin has more than ${MAX_TAGS} tags`
+  const odd = tags.find((tag) => !isTag(tag))
+  if (odd !== undefined) throw `The tag ${JSON.stringify(odd)} must be in small letters, with - for a space, and no longer than ${MAX_TAG}`
   if (m.permissions.length > 30 || settings.length > 40) throw 'The plugin asks for too many permissions or settings'
   const unknown = m.permissions.find((p) => !isPermission(p))
   if (unknown !== undefined) throw `This version of Readahead does not know the permission ${JSON.stringify(unknown)}`

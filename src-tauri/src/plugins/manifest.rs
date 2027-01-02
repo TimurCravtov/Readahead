@@ -7,6 +7,8 @@ const MAX_NAME: usize = 60;
 const MAX_TEXT: usize = 300;
 const MAX_PERMISSIONS: usize = 30;
 const MAX_SETTINGS: usize = 40;
+const MAX_TAGS: usize = 10;
+const MAX_TAG: usize = 30;
 
 /// What a plugin may ask for, besides `network:<domain>`. The app explains each in words before installing
 /// (src/lib/plugins/permissions.ts), and checks it on every call (src/lib/plugins/calls.ts).
@@ -50,6 +52,9 @@ pub struct Manifest {
     /// Start it only when something it adds is first used: it has nothing to do until then.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub on_demand: bool,
+    /// What it is about, to find it by: `notes`, `pixel-art`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
     #[serde(default)]
     pub permissions: Vec<String>,
     #[serde(default)]
@@ -183,6 +188,12 @@ fn short(what: &str, text: &str, most: usize) -> Result<(), String> {
     Ok(())
 }
 
+/// Small letters and digits, with `-` for a space.
+fn is_tag(tag: &str) -> bool {
+    tag.len() <= MAX_TAG
+        && tag.split('-').all(|w| !w.is_empty() && w.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()))
+}
+
 fn is_color(text: &str) -> bool {
     text.len() == 7 && text.starts_with('#') && text[1..].bytes().all(|b| b.is_ascii_hexdigit())
 }
@@ -246,6 +257,12 @@ impl Manifest {
             if numbers(env!("CARGO_PKG_VERSION")).is_some_and(|app| app < least_numbers) {
                 return Err(format!("This plugin needs Readahead {least} or newer"));
             }
+        }
+        if m.tags.len() > MAX_TAGS {
+            return Err(format!("The plugin has more than {MAX_TAGS} tags"));
+        }
+        if let Some(tag) = m.tags.iter().find(|t| !is_tag(t)) {
+            return Err(format!("The tag {tag:?} must be in small letters, with - for a space, and no longer than {MAX_TAG}"));
         }
         if m.permissions.len() > MAX_PERMISSIONS || m.settings.len() > MAX_SETTINGS {
             return Err("The plugin asks for too many permissions or settings".into());

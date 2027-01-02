@@ -4,6 +4,7 @@
   // What the store had, kept while the app runs: the settings are opened often, and GitHub counts the requests.
   const KEEP_MS = 10 * 60_000
   let kept: { list: Listed[]; at: number } | null = null
+  export const lastListed = () => kept?.list ?? null
 
   declare const __APP_VERSION__: string
 </script>
@@ -23,12 +24,28 @@
   import { STORE } from './github'
   import PluginHead from './PluginHead.svelte'
   import { plugins } from './plugins.svelte'
+  import { tagName } from './tags'
 
   // The plugins in the store's repository on GitHub, to install or update.
-  let { query, onPick }: { /** Only those with these words. */ query: string; onPick: (plugin: Listed) => Promise<void> } = $props()
+  let {
+    query,
+    tag,
+    list = $bindable(),
+    onTag,
+    onPick,
+  }: {
+    /** Only those with these words. */
+    query: string
+    /** Only those with this tag; '' for all. */
+    tag: string
+    /** What the store has; null until it is known. */
+    list: Listed[] | null
+    onTag: (tag: string) => void
+    onPick: (plugin: Listed) => Promise<void>
+  } = $props()
 
-  let list = $state.raw(kept?.list ?? null)
-  const found = $derived(findPlugins(list ?? [], query, (p) => p))
+  const tagged = $derived((list ?? []).filter((p) => !tag || p.tags.includes(tag)))
+  const found = $derived(findPlugins(tagged, query, (p) => ({ ...p, tags: p.tags.map(tagName) })))
   const elsewhere = $derived(found.filter((p) => plugins.elsewhere.includes(p.id)))
   const rest = $derived(found.filter((p) => !elsewhere.includes(p)))
   let error = $state('')
@@ -86,7 +103,7 @@
       {@const state = stateOf(p)}
       <li>
         {#snippet sub()}{p.version}{#if p.author}{' · '}<Developer author={p.author} url={p.authorUrl} store />{/if}{/snippet}
-        <PluginHead banner={p.banner} name={p.name} readme={p.readme} off={state === 'new' && needsNewer(p)} {sub}>
+        <PluginHead banner={p.banner} name={p.name} readme={p.readme} off={state === 'new' && needsNewer(p)} tags={p.tags} {onTag} {sub}>
           {#if state !== 'here' && needsNewer(p)}
             {#if !fromStore}<button class="get" disabled={updater.checking || updater.installing} aria-busy={updater.checking && updatingFor === p.id} onclick={() => updateApp(p)}><span>{t(isWeb ? 'plug.reload' : 'plug.updateApp')}</span>{#if updater.checking && updatingFor === p.id}<Dots small />{/if}</button>{/if}
           {:else if state === 'here'}<span class="here">{t('plug.installed')}</span>
@@ -122,7 +139,7 @@
     <button class="link" onclick={() => openLink(`https://github.com/${STORE}`)}>GitHub<Icon name="external" size={13} /></button>
   </p>
   {#if list}
-    {#if rest.length || !query.trim()}{@render rows(rest)}{:else}<p class="note" role="status">{t('search.nothing')}</p>{/if}
+    {#if rest.length || !(query.trim() || tag)}{@render rows(rest)}{:else}<p class="note" role="status">{t('search.nothing')}</p>{/if}
   {:else if !error}
     <Dots />
   {/if}
