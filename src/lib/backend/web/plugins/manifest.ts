@@ -4,8 +4,8 @@
 import type { Manifest, Setting } from '../../../plugins/plugins'
 
 const PERMISSIONS = [
-  'reader:content', 'reader:selection', 'library:read', 'library:files', 'library:add', 'highlights:read', 'highlights:write',
-  'bookmarks:read', 'bookmarks:write', 'characters:read', 'characters:write', 'stats:read', 'fs:folder', 'microphone',
+  'reader:content', 'reader:selection', 'library:read', 'library:files', 'library:add', 'library:edit', 'highlights:read',
+  'highlights:write', 'bookmarks:read', 'bookmarks:write', 'characters:read', 'characters:write', 'stats:read', 'fs:folder', 'microphone',
   'discord', 'server:own',
 ]
 const NETWORK = 'network:'

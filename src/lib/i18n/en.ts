@@ -1586,6 +1586,7 @@ const en = {
   "plug.libraryRead": "See your books: titles, authors and how far you have read",
   "plug.libraryFiles": "Read the files of your books, with everything in them",
   "plug.libraryAdd": "Add books to your library, and change one after asking you",
+  "plug.libraryEdit": "Change what your library says about your books: title, author, series, description and other details",
   "plug.highlightsRead": "Read your highlights and notes in every book",
   "plug.highlightsWrite": "Add, change and delete highlights and notes",
   "plug.bookmarksRead": "Read your bookmarks in every book",

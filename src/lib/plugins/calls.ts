@@ -3,16 +3,18 @@ import { emit } from '@tauri-apps/api/event'
 import { listCharacters, deleteCharacter, newCharacter, quotesOf, saveCharacter, type Character } from '../characters/characters'
 import { listFolders } from '../library/folders'
 import { reaching } from '../platform/homeNetwork'
-import { coverUrl, importBytes, listBooks, readBookBytes, readMetadata, SUPPORTED_EXTENSIONS, type Book } from '../library/library'
+import { coverUrl, importBytes, listBooks, readBookBytes, readMetadata, setBookDetails, SUPPORTED_EXTENSIONS, type Book } from '../library/library'
 import { changeBookFile, restoreBookFile } from '../library/changeFile'
 import { deleteBookmark, listBookmarks, saveBookmark } from '../reader/bookmarks'
 import { deleteHighlight, HIGHLIGHT_COLORS, listHighlights, saveHighlight, type HighlightColor } from '../reader/highlights'
 import { toBase64 } from './github'
+import { withChanges } from './details'
 import { leaveDiscord, showOnDiscord } from './discord'
 import { chooseFolder, listFolder, pathOf, readFile, writeFile } from './folder'
 import { fits, savePluginSettings, valuesOf, type Plugin } from './plugins'
 import { openBook, reading, removeBookPrompt, showBook, type Kind } from './reading'
 import { dropRecording, pauseRecording, recordingNow, startRecording, takeRecording } from './recorder.svelte'
+import { runAutoRules } from '../rules/rulesStore.svelte'
 import { daysOf } from '../stats/compute'
 import type { Session } from '../stats/session'
 import { listSessions, shownSessions } from '../stats/stats.svelte'
@@ -453,6 +455,18 @@ const calls: Record<string, Call> = {
       if (isNew) await readMetadata(book)
       await emit('library-changed')
       return { book: bookFor(await bookOf(book.id)), isNew }
+    },
+  ],
+  // In the library only, as an edit of the reader's: the book's file stays as it is. The reader's rules see it as one too.
+  'library.edit': [
+    'library:edit',
+    async (_p, _h, id, given) => {
+      const book = await bookOf(id)
+      const { title, author, details } = withChanges(book, given)
+      await setBookDetails(book.id, title, author, details)
+      await runAutoRules(book.id, 'auto-edited').catch(console.warn)
+      await emit('library-changed')
+      return bookFor(await bookOf(book.id))
     },
   ],
   // The reader is asked in the app's own dialog, so these need no permission of their own.

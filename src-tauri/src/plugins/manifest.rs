@@ -18,6 +18,7 @@ pub const PERMISSIONS: &[&str] = &[
     "library:read",
     "library:files",
     "library:add",
+    "library:edit",
     "highlights:read",
     "highlights:write",
     "bookmarks:read",

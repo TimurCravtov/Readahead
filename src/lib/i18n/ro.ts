@@ -1581,6 +1581,7 @@ const ro: Messages = {
   "plug.libraryRead": "Vedea cărțile tale: titluri, autori și cât ai citit",
   "plug.libraryFiles": "Citi fișierele cărților tale, cu tot ce e în ele",
   "plug.libraryAdd": "Adăuga cărți în biblioteca ta și să schimbe una după ce te întreabă",
+  "plug.libraryEdit": "Schimba ce spune biblioteca despre cărțile tale: titlu, autor, serie, descriere și alte detalii",
   "plug.highlightsRead": "Citi evidențierile și notițele din toate cărțile",
   "plug.highlightsWrite": "Adăuga, modifica și șterge evidențieri și notițe",
   "plug.bookmarksRead": "Citi semnele de carte din toate cărțile",

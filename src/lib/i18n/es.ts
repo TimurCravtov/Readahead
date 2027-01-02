@@ -1583,6 +1583,7 @@ const es: Messages = {
   "plug.libraryRead": "Ver tus libros: títulos, autores y cuánto has leído",
   "plug.libraryFiles": "Leer los archivos de tus libros y todo lo que contienen",
   "plug.libraryAdd": "Añadir libros a tu biblioteca y modificar uno después de preguntarte",
+  "plug.libraryEdit": "Cambiar lo que tu biblioteca dice de tus libros: título, autor, serie, descripción y otros detalles",
   "plug.highlightsRead": "Leer tus subrayados y notas en todos los libros",
   "plug.highlightsWrite": "Añadir, modificar y eliminar subrayados y notas",
   "plug.bookmarksRead": "Leer tus marcadores en todos los libros",

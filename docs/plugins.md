@@ -83,6 +83,10 @@ the book stay as they are.
 Where the book is open, `TabView.svelte` opens it again behind the reader on screen, at the same page, and puts it in front
 once that page is drawn, so nothing flashes. The cover is made anew, unless the reader picked one.
 
+What the library says about a book is another matter: `api.library.edit` changes its title, author and details, with a
+permission of its own (`library:edit`), and leaves the file alone. It counts as an edit of the reader's, so it syncs, and the
+reader's rules run on it. What can be changed, and how long each may be, is in `details.ts`.
+
 ## Widgets
 
 A plugin says what is on its widget at the top of the library, and the app draws it (`WidgetCard.svelte`). A frame there

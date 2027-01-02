@@ -9,6 +9,7 @@ const WORDS: Record<string, [IconName, Key]> = {
   'library:read': ['grid', 'plug.libraryRead'],
   'library:files': ['book', 'plug.libraryFiles'],
   'library:add': ['plus', 'plug.libraryAdd'],
+  'library:edit': ['pencil', 'plug.libraryEdit'],
   'highlights:read': ['notes', 'plug.highlightsRead'],
   'highlights:write': ['pencil', 'plug.highlightsWrite'],
   'bookmarks:read': ['bookmark', 'plug.bookmarksRead'],
