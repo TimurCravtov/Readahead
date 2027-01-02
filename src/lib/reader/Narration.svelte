@@ -2,6 +2,7 @@
   import { t } from '../i18n'
   import { onDestroy, onMount, untrack } from 'svelte'
   import Icon from '../ui/Icon.svelte'
+  import PlayPause from '../ui/PlayPause.svelte'
   import AloudPill, { formatRate } from './AloudPill.svelte'
   import SpeedPanel from './SpeedPanel.svelte'
   import { settings, updateSettings, SPEECH_RATE } from '../settings/settings.svelte'
@@ -261,7 +262,7 @@
   {/snippet}
   <button onclick={() => overlay.prev()} title={t('aloud.prev')} aria-label={t('aloud.prev')}><Icon name="back" size={18} /></button>
   <button class="main" onclick={() => (playing ? pause() : play())} title={playing ? t('aloud.pause') : t('aloud.play')} aria-label={playing ? t('aloud.pause') : t('aloud.play')}>
-    <Icon name={playing ? 'pause' : 'play'} size={18} />
+    <PlayPause {playing} size={18} />
   </button>
   <button onclick={() => overlay.next()} title={t('aloud.next')} aria-label={t('aloud.next')}><Icon name="chevron" size={18} /></button>
   <button class="rate" class:on={speeds} onclick={() => (speeds = !speeds)} title={t('aloud.speed')} aria-expanded={speeds}>{formatRate(settings.speechRate)}</button>

@@ -2,6 +2,7 @@
   import { t } from '../i18n'
   import { settings, updateSettings } from '../settings/settings.svelte'
   import Icon from '../ui/Icon.svelte'
+  import PlayPause from '../ui/PlayPause.svelte'
   import AloudPill from './AloudPill.svelte'
   import { AUTO_PACE, stepPace } from './autoPace'
 
@@ -28,7 +29,7 @@
   <span class="pace" aria-live="polite">{t('foot.wordsMinute', { n: settings.autoPace })}</span>
   <button onclick={() => step(1)} disabled={settings.autoPace >= AUTO_PACE.max} title={t('aloud.faster')} aria-label={t('aloud.faster')}><Icon name="plus" size={18} /></button>
   <button class="main" onclick={onToggle} title="{playing ? t('aloud.pause') : t('auto.goOn')} ({t('auto.space')})" aria-label={playing ? t('aloud.pause') : t('auto.goOn')}>
-    <Icon name={playing ? 'pause' : 'play'} size={20} />
+    <PlayPause {playing} size={20} />
   </button>
   {#if share !== null}<i class="time" aria-hidden="true"><i style:width="{share * 100}%"></i></i>{/if}
 </AloudPill>

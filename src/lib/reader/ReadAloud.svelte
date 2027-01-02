@@ -4,6 +4,7 @@
   import { TTS } from '../../../vendor/foliate-js/tts.js'
   import { textWalker } from '../../../vendor/foliate-js/text-walker.js'
   import Icon from '../ui/Icon.svelte'
+  import PlayPause from '../ui/PlayPause.svelte'
   import AloudPill, { formatRate } from './AloudPill.svelte'
   import SpeedPanel from './SpeedPanel.svelte'
   import { speaker, baseLang, speaks, type Voice } from './speech'
@@ -699,7 +700,7 @@
       <button onclick={() => sentence(-1)} title={t('aloud.prev')} aria-label={t('aloud.prev')}><Icon name="back" size={18} /></button>
     {/if}
     <button class="main" onclick={() => (playing ? pause() : play())} title={playing ? t('aloud.pause') : t('aloud.read')} aria-label={playing ? t('aloud.pause') : t('aloud.play')}>
-      <Icon name={playing ? 'pause' : 'play'} size={18} />
+      <PlayPause {playing} size={18} />
     </button>
     {#if away}
       <button class="return" onclick={back}>{t('narration.back')}</button>
