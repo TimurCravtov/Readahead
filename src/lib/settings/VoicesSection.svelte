@@ -107,7 +107,7 @@
     }
     const said = sampleLang(p, voice)
     const text = SAMPLES[baseLang(said)] ?? SAMPLES.en!
-    speaker.speak([{ id: 'sample', text }], { rate: 1, pitch: 1, voice: LOCAL + voice.id, lang: said })
+    speaker.speak([{ id: 'sample', text }], { rate: 1, pitch: 1, volume: settings.speechVolume, voice: LOCAL + voice.id, lang: said })
   }
 </script>
 

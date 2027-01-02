@@ -252,6 +252,7 @@ class Speech(private val activity: MainActivity) : TextToSpeech.OnInitListener {
   @Volatile private var tts: TextToSpeech = TextToSpeech(activity.applicationContext, this)
   @Volatile private var ready = false
   @Volatile private var selectedEngine = ""
+  @Volatile private var volume = 1f
   /** The engine, voice and language set last. Listing the voices takes a tenth of a second, and the page waits for it. */
   private var speaking: Triple<TextToSpeech, String, String>? = null
 
@@ -353,6 +354,12 @@ class Speech(private val activity: MainActivity) : TextToSpeech.OnInitListener {
     return if (code != null) "$language $code" else v.name
   }
 
+  /** How loud what is said from now on is: 1 is as loud as the phone is set. */
+  @JavascriptInterface
+  fun setVolume(level: Float) {
+    volume = level.coerceIn(0f, 1f)
+  }
+
   /** Say the sentences in `json` ([{id, text}]) in place of what is being said. */
   @JavascriptInterface
   fun speak(json: String, rate: Float, pitch: Float, voice: String, lang: String) =
@@ -376,10 +383,11 @@ class Speech(private val activity: MainActivity) : TextToSpeech.OnInitListener {
     }
     engine.setSpeechRate(rate)
     engine.setPitch(pitch)
+    val how = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume) }
     val lines = JSONArray(json)
     for (i in 0 until lines.length()) {
       val line = lines.getJSONObject(i)
-      engine.speak(line.getString("text"), if (i == 0) first else TextToSpeech.QUEUE_ADD, null, line.getString("id"))
+      engine.speak(line.getString("text"), if (i == 0) first else TextToSpeech.QUEUE_ADD, how, line.getString("id"))
     }
   }
 

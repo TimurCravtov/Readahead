@@ -11,7 +11,7 @@
   import { cleanSpeechText, detectLangFromText, LINE_END, normalizeLang, shouldMergeWithNext } from './speechText'
   import { voicesHere } from './voices.svelte'
   import PillSelect from '../ui/PillSelect.svelte'
-  import { settings, updateSettings, SPEECH_RATE, SPEECH_PITCH } from '../settings/settings.svelte'
+  import { settings, updateSettings, SPEECH_RATE, SPEECH_PITCH, SPEECH_VOLUME } from '../settings/settings.svelte'
   import { isMobile } from '../platform/platform'
   import { userActive } from '../platform/keepAwake'
   import { hasPhonePlayer, phonePlayer } from '../platform/phonePlayer'
@@ -453,7 +453,7 @@
   /** A shorter one says little about the pace. */
   const MIN_LETTERS = 12
 
-  const options = () => ({ rate: settings.speechRate, pitch: settings.speechPitch, voice: inUse ?? chosen, lang })
+  const options = () => ({ rate: settings.speechRate, pitch: settings.speechPitch, volume: settings.speechVolume, voice: inUse ?? chosen, lang })
 
   /** Settings changed while reading: the sentence starts again with them. */
   function again() {
@@ -526,8 +526,10 @@
   // While a slider is dragged it shows its value; the voice takes it when let go.
   let rateDraft = $state<number | null>(null)
   let pitchDraft = $state<number | null>(null)
+  let volumeDraft = $state<number | null>(null)
   const rateShown = $derived(rateDraft ?? settings.speechRate)
   const pitchShown = $derived(pitchDraft ?? settings.speechPitch)
+  const volumeShown = $derived(volumeDraft ?? settings.speechVolume)
   const fmtPitch = (p: number) => (Math.abs(p - 1) < 0.001 ? t('aloud.normal') : `${p > 1 ? '+' : '−'}${Math.round(Math.abs(p - 1) * 100)}%`)
   function setRate(r: number) {
     rateDraft = null
@@ -538,6 +540,17 @@
     pitchDraft = null
     updateSettings({ speechPitch: Math.min(SPEECH_PITCH.max, Math.max(SPEECH_PITCH.min, Math.round(p * 100) / 100)) })
     again()
+  }
+
+  /** While the slider is dragged, a voice that can gets louder or quieter at once; the others say the sentence again. */
+  function tryVolume(v: number) {
+    volumeDraft = v
+    voice?.setVolume?.(v)
+  }
+  function setVolume(v: number) {
+    volumeDraft = null
+    updateSettings({ speechVolume: Math.min(SPEECH_VOLUME.max, Math.max(SPEECH_VOLUME.min, Math.round(v * 100) / 100)) })
+    if (!voice?.setVolume?.(settings.speechVolume)) again()
   }
 
   const langName = (tag: string) => {
@@ -665,6 +678,15 @@
             onchange={(e) => setPitch(+(e.target as HTMLInputElement).value)}
             ondblclick={() => setPitch(1)} aria-label={t('aloud.pitch')} />
         </div>
+        <div class="slide volume">
+          <button class="name" title={t('set.resetLabel', { label: t('aloud.volume') })} onclick={() => setVolume(1)}>{t('aloud.volume')}</button>
+          <button class="value" title={t('set.resetLabel', { label: t('aloud.volume') })} onclick={() => setVolume(1)}>{Math.round(volumeShown * 100)}%</button>
+          <input type="range" min={SPEECH_VOLUME.min} max={SPEECH_VOLUME.max} step={SPEECH_VOLUME.step} value={settings.speechVolume}
+            style:--fill="{((volumeShown - SPEECH_VOLUME.min) / (SPEECH_VOLUME.max - SPEECH_VOLUME.min)) * 100}%"
+            oninput={(e) => tryVolume(+(e.target as HTMLInputElement).value)}
+            onchange={(e) => setVolume(+(e.target as HTMLInputElement).value)}
+            ondblclick={() => setVolume(1)} aria-label={t('aloud.volume')} />
+        </div>
         <div class="row sleeps">
           <span class="name">{t('aloud.sleepTimer')}</span>
           <PillSelect
@@ -760,6 +782,7 @@
     .panel { display: grid; grid-template-columns: 1fr 1fr; align-items: center; width: min(40rem, calc(100vw - 1.5rem)); }
     .sleeps { order: 1; }
     .slide { order: 2; }
+    .slide.volume { grid-column: 1 / -1; }
     .time, .hint { order: 3; grid-column: 1 / -1; }
     :global(html.mobile) .panel { width: min(38rem, calc(100vw - 1.5rem)); }
   }

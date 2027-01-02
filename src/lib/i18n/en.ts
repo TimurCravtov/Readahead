@@ -1208,6 +1208,7 @@ const en = {
   "aloud.addWindows": "Add one in Windows Settings → Time & language → Speech.",
   "aloud.speed": "Speed",
   "aloud.pitch": "Pitch",
+  "aloud.volume": "Volume",
   "aloud.sleepTimer": "Sleep timer",
   "aloud.time": "Time on the lock screen",
   "aloud.timeChapter": "Chapter",

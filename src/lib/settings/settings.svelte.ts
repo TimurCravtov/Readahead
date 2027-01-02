@@ -148,6 +148,8 @@ export interface ReaderSettings {
   speechRate: number
   /** Reading aloud: how high, 1 being the voice's own pitch. See SPEECH_PITCH. */
   speechPitch: number
+  /** Reading aloud: how loud, 1 being as loud as the device is set. See SPEECH_VOLUME. */
+  speechVolume: number
   /** Reading aloud: the voice picked for each language ("ru", "en"), by its id. */
   speechVoices: Record<string, string>
   /** Android: whether the time on the lock screen, while a book is read aloud, is that of the chapter or of the book. */
@@ -190,6 +192,7 @@ export const DETAILS_TO_FILE: DetailsToFile[] = ['ask', 'always', 'never']
 export const SPEECH_RATE = { min: 0.5, max: 4, step: 0.05 }
 export const SPEECH_RATE_PRESETS = [0.8, 1, 1.25, 1.5, 2, 2.5, 3, 4]
 export const SPEECH_PITCH = { min: 0.5, max: 1.5, step: 0.05 }
+export const SPEECH_VOLUME = { min: 0, max: 1, step: 0.05 }
 export const BRIGHTNESS = { min: 0.05, max: 1, step: 0.01 }
 
 export const FONT_SIZE_MIN = 12
@@ -446,6 +449,7 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   keepAwake: 'system',
   speechRate: 1,
   speechPitch: 1,
+  speechVolume: 1,
   speechVoices: {},
   aloudTime: 'chapter',
   aloudColor: ALOUD_COLOR,
@@ -541,6 +545,7 @@ function load(): ReaderSettings {
     if (TURN_STYLES.includes(saved.turnStyle!)) s.turnStyle = saved.turnStyle!
     s.speechRate = clampOrNull(saved.speechRate, SPEECH_RATE) ?? 1
     s.speechPitch = clampOrNull(saved.speechPitch, SPEECH_PITCH) ?? 1
+    s.speechVolume = clampOrNull(saved.speechVolume, SPEECH_VOLUME) ?? 1
     if (saved.aloudTime === 'book') s.aloudTime = 'book'
     s.brightness = clampOrNull(saved.brightness, BRIGHTNESS)
     const picked = saved.speechVoices

@@ -1203,6 +1203,7 @@ const ru: Messages = {
   "aloud.addWindows": "Добавьте его в Параметры Windows → Время и язык → Речь.",
   "aloud.speed": "Скорость",
   "aloud.pitch": "Тон",
+  "aloud.volume": "Громкость",
   "aloud.sleepTimer": "Таймер сна",
   "aloud.time": "Время на экране блокировки",
   "aloud.timeChapter": "Глава",

@@ -38,6 +38,8 @@ export interface SpeakOptions {
   rate: number
   /** 1 is the voice's own pitch; 0.5 to 1.5. */
   pitch: number
+  /** 1 is as loud as the device is set; 0 to 1. */
+  volume: number
   /** A `Voice.id`; null for the system's choice for `lang`. */
   voice: string | null
   lang: string | null
@@ -51,6 +53,8 @@ export interface Speaker {
   prefetch?(lines: Line[], options: SpeakOptions): void
   /** Prefetching only adds to the engine's queue, so it may be done as soon as a paragraph starts. */
   queues?: boolean
+  /** Make what is being said louder or quieter. False (or no such method): only what is said from now on can be. */
+  setVolume?(volume: number): boolean
   stop(): void
   onStart: (id: string) => void
   onDone: (id: string) => void
@@ -71,6 +75,7 @@ interface AndroidSpeech {
   engines?(): string
   engine?(): string
   setEngine?(pkg: string): void
+  setVolume?(volume: number): void
   openSettings?(): void
   speak(lines: string, rate: number, pitch: number, voice: string, lang: string): void
   enqueue?(lines: string, rate: number, pitch: number, voice: string, lang: string): void
@@ -116,7 +121,7 @@ function android(bridge: AndroidSpeech): Speaker {
   /** The last line speak() was given, and whether it has been said: only then is the queued paragraph the one playing. */
   let last = ''
   let finished = false
-  const keyOf = (lines: Line[], o: SpeakOptions) => JSON.stringify([lines.map((l) => l.text), o.rate, o.pitch, o.voice, o.lang])
+  const keyOf = (lines: Line[], o: SpeakOptions) => JSON.stringify([lines.map((l) => l.text), o.rate, o.pitch, o.volume, o.voice, o.lang])
 
   const speaker: Speaker = {
     queues: !!bridge.enqueue,
@@ -135,6 +140,7 @@ function android(bridge: AndroidSpeech): Speaker {
       const ids = lines.map((_, i) => `queued-${batch}:${i}`)
       batch++
       queued = { key: keyOf(lines, options), ids }
+      bridge.setVolume?.(options.volume)
       bridge.enqueue(JSON.stringify(lines.map((l, i) => ({ id: ids[i], text: l.text }))), rate, pitch, voice ?? '', lang ?? '')
     },
     speak(lines, options) {
@@ -145,7 +151,10 @@ function android(bridge: AndroidSpeech): Speaker {
       last = lines.at(-1)?.id ?? ''
       asked.clear()
       if (waiting) waiting.ids.forEach((id, i) => asked.set(id, lines[i]!.id))
-      else bridge.speak(JSON.stringify(lines), rate, pitch, voice ?? '', lang ?? '')
+      else {
+        bridge.setVolume?.(options.volume)
+        bridge.speak(JSON.stringify(lines), rate, pitch, voice ?? '', lang ?? '')
+      }
     },
     stop() {
       queued = null
@@ -190,7 +199,7 @@ function web(): Speaker {
     async voices() {
       return (await all()).map((v) => ({ id: v.voiceURI, name: v.name, lang: v.lang, isDefault: v.default }))
     },
-    speak(lines, { rate, pitch, voice, lang }) {
+    speak(lines, { rate, pitch, volume, voice, lang }) {
       const mine = ++round
       synth.cancel()
       void all().then((voices) => {
@@ -204,6 +213,7 @@ function web(): Speaker {
           const u = new SpeechSynthesisUtterance(line.text)
           u.rate = rate
           u.pitch = pitch
+          u.volume = volume
           if (chosen) u.voice = chosen
           if (lang) u.lang = chosen?.lang ?? lang
           u.onstart = () => mine === round && speaker.onStart(line.id)
@@ -234,6 +244,7 @@ function web(): Speaker {
 
 /** The system's voices and the downloaded ones as one: each line goes to the one whose voice was chosen. */
 function both(system: Speaker | null, local: Speaker): Speaker {
+  let last: Speaker | null = null
   const speaker: Speaker = {
     async voices() {
       const [mine, its] = await Promise.all([local.voices().catch(() => []), system?.voices() ?? []])
@@ -242,15 +253,18 @@ function both(system: Speaker | null, local: Speaker): Speaker {
     speak(lines, options) {
       if (options.voice?.startsWith(LOCAL)) {
         system?.stop()
+        last = local
         local.speak(lines, options)
       } else {
         local.stop()
+        last = system
         system?.speak(lines, options)
       }
     },
     prefetch(lines, options) {
       if (options.voice?.startsWith(LOCAL)) local.prefetch?.(lines, options)
     },
+    setVolume: (volume) => last?.setVolume?.(volume) ?? false,
     stop() {
       local.stop()
       system?.stop()

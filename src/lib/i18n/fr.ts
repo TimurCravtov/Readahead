@@ -1203,6 +1203,7 @@ const fr: Messages = {
   "aloud.addWindows": "Ajoutez-en une dans Paramètres Windows → Heure et langue → Voix.",
   "aloud.speed": "Vitesse",
   "aloud.pitch": "Hauteur",
+  "aloud.volume": "Volume",
   "aloud.sleepTimer": "Minuterie de sommeil",
   "aloud.time": "Temps sur l’écran verrouillé",
   "aloud.timeChapter": "Chapitre",

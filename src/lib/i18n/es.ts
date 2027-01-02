@@ -1204,6 +1204,7 @@ const es: Messages = {
   "aloud.addWindows": "Añade una en Configuración de Windows → Hora e idioma → Voz.",
   "aloud.speed": "Velocidad",
   "aloud.pitch": "Tono",
+  "aloud.volume": "Volumen",
   "aloud.sleepTimer": "Temporizador",
   "aloud.time": "Tiempo en la pantalla de bloqueo",
   "aloud.timeChapter": "Capítulo",

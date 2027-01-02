@@ -12,6 +12,7 @@ each with a list.
 ### New
 
 - On Android, plugins can write to a folder you pick, such as your notes.
+- Set how loud the reading voice is, beside its speed and pitch in the read aloud player.
 
 ### Improved
 

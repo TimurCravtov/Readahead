@@ -103,6 +103,7 @@ export async function localVoices(): Promise<Voice[]> {
 export function localSpeaker(): Speaker {
   let round = 0
   let context: AudioContext | null = null
+  let loudness: GainNode | null = null
   let playing: AudioBufferSourceNode | null = null
   let prefetched: { key: string; promise: Promise<ArrayBuffer> } | null = null
   const keyOf = (voice: string, text: string, speed: number, lang: string | null) =>
@@ -131,13 +132,26 @@ export function localSpeaker(): Speaker {
       })
       prefetched = { key: k, promise }
     },
-    speak(lines, { rate, pitch, voice, lang }) {
+    setVolume(volume) {
+      if (!context || !loudness) return false
+      // Over a few hundredths of a second: a jump is heard as a click.
+      loudness.gain.setTargetAtTime(volume, context.currentTime, 0.02)
+      return true
+    },
+    speak(lines, { rate, pitch, volume, voice, lang }) {
       const mine = ++round
       playing?.stop()
       playing = null
       if (!voice?.startsWith(LOCAL)) return
       const id = voice.slice(LOCAL.length)
       const ctx = (context ??= new AudioContext())
+      if (!loudness) {
+        loudness = ctx.createGain()
+        loudness.connect(ctx.destination)
+      }
+      const out = loudness
+      out.gain.cancelScheduledValues(ctx.currentTime)
+      out.gain.value = volume
       void ctx.resume()
       const sound = (i: number) => (lines[i] ? make(id, lines[i]!.text, rate / pitch, lang) : null)
       let next = sound(0)
@@ -165,7 +179,7 @@ export function localSpeaker(): Speaker {
         const source = ctx.createBufferSource()
         source.buffer = buffer
         source.playbackRate.value = pitch
-        source.connect(ctx.destination)
+        source.connect(out)
         source.onended = () => {
           if (mine !== round) return
           playing = null

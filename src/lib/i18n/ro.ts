@@ -1203,6 +1203,7 @@ const ro: Messages = {
   "aloud.addWindows": "Adaugă una în Setări Windows → Oră și limbă → Vorbire.",
   "aloud.speed": "Viteză",
   "aloud.pitch": "Ton",
+  "aloud.volume": "Volum",
   "aloud.sleepTimer": "Temporizator de somn",
   "aloud.time": "Timpul de pe ecranul blocat",
   "aloud.timeChapter": "Capitol",
