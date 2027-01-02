@@ -4,7 +4,7 @@
   import Icon from '../ui/Icon.svelte'
   import Menu from '../ui/Menu.svelte'
   import { bookMenu, menuAction, toggleMenuAtButton } from '../ui/menuState.svelte'
-  import { iconOf, keysOf, kindOf, notHere, pagesHere, runCommand, usable, type Added } from './plugins.svelte'
+  import { hotkeyOf, iconOf, keysOf, kindOf, notHere, pagesHere, runCommand, usable, type Added } from './plugins.svelte'
 
   // Everything the plugins offer behind one button with an arrow: their pages, then their panels and commands. The ones
   // for a book are there in the library too, saying so: left out, a plugin seems to have none.
@@ -19,7 +19,7 @@
   <button role="menuitem" disabled={off} onclick={menuAction(() => runCommand(x))}>
     <Icon name={iconOf(x)} />
     <span class="name">{x.name}{#if off}<small>{t('plug.inBook')}</small>{:else if x.from !== x.name}<small>{x.from}</small>{/if}</span>
-    {#if x.hotkey && !isMobile}<kbd>{keysOf(x.hotkey)}</kbd>{/if}
+    {#if hotkeyOf(x) && !isMobile}<kbd>{keysOf(hotkeyOf(x))}</kbd>{/if}
   </button>
 {/snippet}
 

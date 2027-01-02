@@ -24,6 +24,7 @@ import { dropRecording, endRecording, recorder } from './recorder.svelte'
 import { keeper } from './kept'
 import { keepSigns, keepSignsOf, keptSigns, type Sign } from './signs'
 import { keepWidgets, keepWidgetsOf, keptWidgets, widgetKey, type WidgetView } from './widgets'
+import { isChanged, keysFor, onlyKeysOf } from './keys.svelte'
 
 /** Something a plugin added (calls.ts, AddedKind). */
 export interface Added {
@@ -172,6 +173,15 @@ const bookOpen = $state({ now: false })
 interface Run {
   /** What it was started with: anything else means starting again. */
   key: string
+/** What it is called for its keys (keys.svelte.ts). */
+export const nameOf = (x: Added) => `${x.plugin}/${kindOf(x)}/${x.id}`
+/** The keys it has now: the reader's own, or those it came with. */
+export const hotkeyOf = (x: Added) => keysFor(nameOf(x), x)
+/** All that can have keys: what is in the lists of commands. */
+export const withKeys = () => [...plugins.pages, ...plugins.panels, ...plugins.commands]
+/** What has these keys already, where `x` can be used too. */
+export const sameKeys = (keys: string, x: Added) =>
+  withKeys().find((o) => nameOf(o) !== nameOf(x) && hotkeyOf(o) === keys && (!o.where || !x.where || o.where === x.where))
   plugin: Plugin
   realm: Realm
   /** What it is asked for while it is still starting. */
@@ -217,7 +227,8 @@ function hostFor(p: Plugin, realm: () => Realm): Host {
       const there = find(kind, about.id)
       if (there?.old) return void Object.assign(there, about, { from, old: false })
       if (there) throw new Error(`There is already a ${kind} called ${about.id}`)
-      const other = about.hotkey && plugins.commands.find((c) => c.hotkey === about.hotkey)
+      const isOwn = isChanged(`${p.id}/${kind}/${about.id}`)
+      const other = about.hotkey && !isOwn && withKeys().find((c) => hotkeyOf(c) === about.hotkey)
       if (other) {
         failed(p.id, `The hotkey ${about.hotkey} is already used by ${other.from}`)
         about = { ...about, hotkey: '' }
@@ -570,7 +581,7 @@ async function load() {
   plugins.elsewhere = elsewhere.filter((p) => p.origin === STORE).map((p) => p.id)
   plugins.loaded = true
   const here = new Set(list.map((p) => p.id))
-  for (const only of [keepWidgetsOf, keepSignsOf, lastThings.onlyOf, metViews.onlyOf]) only(here)
+  for (const only of [keepWidgetsOf, keepSignsOf, lastThings.onlyOf, metViews.onlyOf, onlyKeysOf]) only(here)
   reconcile()
   wakeForSigns().catch(console.error)
 }
@@ -731,9 +742,12 @@ export function pluginKey(e: KeyboardEvent): boolean {
   // With books picked in the library, Ctrl+P pins them (SelectionBar).
   if (keys === 'ctrl+p' && usable().length && !selection.ids.length) plugins.palette = !plugins.palette
   else {
-    const c = plugins.commands.find((x) => x.hotkey === keys && isHere(x))
+    const c = usable().find((x) => hotkeyOf(x) === keys)
     if (!c) return false
-    runCommand(c)
+    // The keys that opened a panel or a page close it.
+    if (plugins.panel && plugins.panel === c) closePanel()
+    else if (plugins.page && plugins.page === c) closePage()
+    else runCommand(c)
   }
   e.preventDefault()
   return true

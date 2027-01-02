@@ -1,3 +1,4 @@
+import { hotkey, pressed } from './hotkeys'
 import { invoke } from '@tauri-apps/api/core'
 import { emit } from '@tauri-apps/api/event'
 import { listCharacters, deleteCharacter, newCharacter, quotesOf, saveCharacter, type Character } from '../characters/characters'
@@ -138,30 +139,7 @@ async function bookOf(id: unknown): Promise<Book> {
   return book
 }
 
-/** Keys the app has for itself, and those the system or a text field needs. */
-const TAKEN = new Set(['ctrl+a', 'ctrl+c', 'ctrl+d', 'ctrl+f', 'ctrl+p', 'ctrl+s', 'ctrl+v', 'ctrl+x', 'ctrl+y', 'ctrl+z', 'ctrl+0', 'ctrl+-', 'ctrl+=', 'alt+arrowleft', 'alt+arrowright', 'alt+f4'])
-
-/** 'Ctrl+Shift+B' in one form, to compare a key press with. */
-export function hotkey(v: string): string {
-  const parts = v.toLowerCase().split('+').map((s) => s.trim())
-  const key = parts.pop() ?? ''
-  const mods = ['ctrl', 'alt', 'shift'].filter((m) => parts.includes(m))
-  if (!/^([a-z0-9]|f\d{1,2}|arrow(up|down|left|right)|enter|space)$/.test(key) || mods.length !== parts.length || !mods.some((m) => m !== 'shift'))
-    throw new Error(`${JSON.stringify(v)} is not a hotkey: use Ctrl or Alt and a letter, digit or arrow, like Ctrl+Shift+B`)
-  const whole = [...mods, key].join('+')
-  if (TAKEN.has(whole)) throw new Error(`${v} is a key of the app's own`)
-  return whole
-}
-
-/** The same for a key press; '' if it has no Ctrl or Alt. A letter goes by its place on a non-Latin keyboard. */
-export function pressed(e: KeyboardEventInit): string {
-  const ctrl = e.ctrlKey || e.metaKey
-  if (!ctrl && !e.altKey) return ''
-  const place = /^(?:Key|Digit)(.)$/.exec(e.code ?? '')?.[1]
-  const typed = (e.key ?? '').toLowerCase()
-  const key = /^[a-z0-9]$/.test(typed) ? typed : (place?.toLowerCase() ?? (typed === ' ' ? 'space' : typed))
-  return [ctrl && 'ctrl', e.altKey && 'alt', e.shiftKey && 'shift', key].filter(Boolean).join('+')
-}
+export { hotkey, pressed }
 
 const where = (v: unknown): Where => {
   if (v == null) return ''

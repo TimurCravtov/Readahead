@@ -73,6 +73,12 @@ over the tab in use, or over one that is on screen; a second tab of the same plu
 A page meant for the library can also be opened while reading, if books open in tabs: the app puts it in a tab beside the
 book, with an empty key.
 
+## Shortcuts
+
+A plugin gives a command its usual keys, and the reader can set others for any command, panel or page of a plugin in
+Settings → Plugins (`ShortcutKeys.svelte`). They are kept on the device (`keys.svelte.ts`), as keyboards differ. Keys of the
+app's own are refused (`hotkeys.ts`), and so are keys another plugin has.
+
 ## Changing a book
 
 `api.library.replace` puts another file in a book's place (`library/changeFile.ts`). It needs `library:add`, and the app asks

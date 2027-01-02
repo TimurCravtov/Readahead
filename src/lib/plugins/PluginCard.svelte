@@ -1,6 +1,7 @@
 <script lang="ts">
   import { slide } from 'svelte/transition'
   import { t } from '../i18n'
+  import { isMobile } from '../platform/platform'
   import Icon from '../ui/Icon.svelte'
   import { animDuration } from '../ui/motion'
   import { settings } from '../settings/settings.svelte'
@@ -10,8 +11,9 @@
   import PluginHead from './PluginHead.svelte'
   import PluginSettings from './PluginSettings.svelte'
   import { bannerOf, fromStore, missing, serversHere, setPluginEnabled, valuesOf, type Plugin } from './plugins'
-  import { plugins, restartPlugin, setSetting } from './plugins.svelte'
+  import { plugins, restartPlugin, setSetting, withKeys } from './plugins.svelte'
   import ServerDialog from './ServerDialog.svelte'
+  import ShortcutKeys from './ShortcutKeys.svelte'
 
   // One plugin in the settings: what it is, whether it is on, and, opened, its settings and what it may do.
   let { plugin: p, tags, onTag, onAgree, onRemove }: { plugin: Plugin; tags: string[]; onTag: (tag: string) => void; onAgree: () => void; onRemove: () => void } = $props()
@@ -24,6 +26,8 @@
   const usesFolder = $derived(p.granted.includes('fs:folder'))
   const usesServer = $derived(serversHere && p.granted.includes('server:own'))
   let asksServer = $state(false)
+  /** A phone has no keyboard to speak of. */
+  const hasKeys = $derived(!isMobile && withKeys().some((x) => x.plugin === p.id))
 </script>
 
 <div class="card">
@@ -48,7 +52,7 @@
 
   <div class="foot">
     <button class="small open" class:turned={open} aria-expanded={open} onclick={() => (open = !open)}>
-      {t(m?.settings.length || usesFolder || usesServer ? 'plug.settings' : 'plug.permissions')}<Icon name="chevron" size={14} />
+      {t(m?.settings.length || usesFolder || usesServer || hasKeys ? 'plug.settings' : 'plug.permissions')}<Icon name="chevron" size={14} />
     </button>
     <button class="small danger" onclick={onRemove}><Icon name="trash" size={15} />{t('plug.remove')}</button>
   </div>
@@ -70,6 +74,7 @@
           <button class="small" disabled={!p.enabled} onclick={() => (asksServer = true)}>{t('plug.pickServer')}</button>
         </div>
       {/if}
+      {#if hasKeys}<ShortcutKeys plugin={p.id} />{/if}
       <div class="may">
         {#if p.granted.length}
           <span class="sub">{t('plug.can')}</span>
