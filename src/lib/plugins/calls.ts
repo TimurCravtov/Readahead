@@ -13,6 +13,8 @@ import { withChanges } from './details'
 import { leaveDiscord, showOnDiscord } from './discord'
 import { chooseFolder, listFolder, pathOf, readFile, writeFile } from './folder'
 import { cardsOf, type SharedCard } from './shareCards'
+import { themeOf } from './themes'
+import type { PluginTheme } from '../settings/pluginTheme.svelte'
 import { fits, savePluginSettings, valuesOf, type Plugin } from './plugins'
 import { openBook, reading, removeBookPrompt, showBook, type Kind, type OnPages } from './reading'
 import { dropRecording, pauseRecording, recordingNow, startRecording, takeRecording } from './recorder.svelte'
@@ -61,6 +63,7 @@ export interface Host {
   undecorate(id: string): void
   refresh(id: string): void
   setCss(css: string): void
+  setTheme(theme: PluginTheme | null): void
   notice(message: string): void
   /** Show what it counts as a picture to share. */
   shareCards(cards: SharedCard[], show: string): void
@@ -264,16 +267,16 @@ const open = () => {
 }
 
 /**
- * CSS a plugin adds to the book's pages, as rules the browser has understood. A picture or a font in it would be fetched
+ * CSS a plugin gives the book's pages or the app, as rules the browser has understood. A picture or a font in it would be fetched
  * from anywhere, telling that place what is read, so nothing with an address in it is taken.
  */
-export function pageCss(css: string): string {
+export function cleanCss(css: unknown, most = 50_000): string {
   const sheet = new CSSStyleSheet()
-  sheet.replaceSync(text(css, 'The CSS', 50_000))
+  sheet.replaceSync(text(css, 'The CSS', most))
   const rules = [...sheet.cssRules].map((r) => r.cssText).join('\n')
   // What is written with escapes is spelled out by now, except where the browser keeps it as it was: there it is refused.
   if (/\\|url\s*\(|src\s*\(|image\s*\(|image-set|@import|@font-face|@namespace/i.test(rules))
-    throw new Error('A plugin cannot use url(), @import, @font-face or backslashes in the CSS of a book')
+    throw new Error('A plugin cannot use url(), @import, @font-face or backslashes in its CSS')
   return rules
 }
 
@@ -290,6 +293,7 @@ const calls: Record<string, Call> = {
   // ---- The plugin's own things
   'command.add': [null, (_, host, about) => host.add('command', thing(about))],
   'command.remove': [null, (_, host, id: string) => host.remove('command', id)],
+  'theme.set': ['app:theme', (_, host, theme) => host.setTheme(themeOf(theme, (css) => cleanCss(css, 100_000)))],
   'panel.add': [null, (_, host, about) => host.add('panel', thing(about))],
   'panel.remove': [null, (_, host, id: string) => host.remove('panel', id)],
   'panel.show': [null, (_, host, id: string) => host.showPanel(id, true)],
@@ -609,7 +613,7 @@ const calls: Record<string, Call> = {
   'reader.next': [null, () => open().next()],
   'reader.previous': [null, () => open().previous()],
   'reader.text': ['reader:content', () => open().pageText().slice(0, 200_000)],
-  'reader.style': ['reader:content', (_, host, css: string) => host.setCss(pageCss(css))],
+  'reader.style': ['reader:content', (_, host, css: string) => host.setCss(cleanCss(css))],
   'decoration.add': [
     'reader:content',
     (_, host, about) => {

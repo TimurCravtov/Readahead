@@ -71,6 +71,7 @@
   import PluginsSection from '../plugins/PluginsSection.svelte'
   import PluginsInBook from '../plugins/PluginsInBook.svelte'
   import { inBook, plugins } from '../plugins/plugins.svelte'
+  import { pluginThemes } from './pluginTheme.svelte'
   import { settingsAt } from './settingsAt.svelte'
   import LayoutPicker from '../tabs/LayoutPicker.svelte'
   import { canOpenWindows } from '../platform/bookWindows'
@@ -578,6 +579,7 @@
         </button>
       {/each}
     </div>
+    {#each plugins.list.filter((p) => p.id in pluginThemes.of) as p (p.id)}<p class="note">{t('set.themePlugin', { name: p.manifest?.name ?? p.id })}</p>{/each}
     <p class="note">
       {t('set.themeCorner', { light: themeName(settings.lightTheme), dark: themeName(settings.darkTheme) })}
     </p>

@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
   import { t } from '../i18n'
   import Dialog from '../ui/Dialog.svelte'
   import Icon from '../ui/Icon.svelte'
   import About from './About.svelte'
   import Developer from './Developer.svelte'
   import { inWords } from './permissions'
+  import { plainly } from '../settings/settings.svelte'
   import { shortDescription, type Manifest } from './plugins'
 
   // Before a plugin is added (or gets to do more): who made it, and everything it will be able to do.
@@ -34,6 +36,8 @@
     onAccept: () => Promise<void>
     onClose: () => void
   } = $props()
+
+  onMount(plainly)
 
   let busy = $state(false)
   const title = $derived(t(kind === 'agree' ? 'plug.agreeTitle' : installed ? 'plug.updateTitle' : 'plug.installTitle', { name: manifest.name }))

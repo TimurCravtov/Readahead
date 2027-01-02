@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import { fade } from 'svelte/transition'
   import { t } from '../i18n'
   import { openLink } from '../platform/links'
@@ -8,7 +8,7 @@
   import Icon from '../ui/Icon.svelte'
   import { animDuration } from '../ui/motion'
   import TitleBar from '../ui/TitleBar.svelte'
-  import { settings } from '../settings/settings.svelte'
+  import { plainly, settings } from '../settings/settings.svelte'
   import { pageTabs } from '../tabs/pageTabs.svelte'
   import { tabs } from '../tabs/tabs.svelte'
   import CommandPalette from './CommandPalette.svelte'
@@ -31,6 +31,12 @@
   let last = $state({ name: '', from: '' })
   $effect(() => {
     if (panel) last = { name: panel.name, from: panel.from }
+  })
+
+  // What a plugin asks for is asked in the app's own look.
+  const asking = $derived(!!(plugins.link || plugins.change || plugins.server))
+  $effect(() => {
+    if (asking) return untrack(plainly)
   })
 
   let win = $state({ width: innerWidth, height: innerHeight })

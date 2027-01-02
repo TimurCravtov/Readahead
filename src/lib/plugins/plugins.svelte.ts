@@ -5,7 +5,8 @@ import type { Book } from '../library/library'
 import { selection } from '../library/selection.svelte'
 import { lang, t } from '../i18n'
 import { isIos, isMobile, isWeb } from '../platform/platform'
-import { isDark, settings } from '../settings/settings.svelte'
+import { applyTheme, currentPalette, settings } from '../settings/settings.svelte'
+import { keepTheme, pluginThemes, themedBy } from '../settings/pluginTheme.svelte'
 import { opensInWindows, ownBook } from '../platform/bookWindows'
 import { keepPage, pageOf, pageTabId, pageTabs } from '../tabs/pageTabs.svelte'
 import { openIn } from '../tabs/tabList'
@@ -220,7 +221,7 @@ function notify(from: string, message: string) {
 function look() {
   const css = getComputedStyle(document.documentElement)
   const vars = Object.fromEntries(['--bg', '--fg', '--muted', '--accent', '--danger'].map((v) => [v, css.getPropertyValue(v).trim()]))
-  return { vars, dark: isDark(vars['--bg']!), theme: settings.theme, motion: settings.animations, mobile: isMobile, language: lang }
+  return { vars, dark: currentPalette().dark, theme: document.documentElement.dataset.theme!, motion: settings.animations, mobile: isMobile, language: lang }
 }
 
 // ---- Starting and stopping
@@ -347,6 +348,7 @@ function hostFor(p: Plugin, realm: () => Realm): Host {
       if (css) plugins.css[p.id] = css
       else delete plugins.css[p.id]
     },
+    setTheme: (theme) => void (keepTheme(p.id, theme) && applyTheme()),
     notice: (message) => notify(from, message),
     openLink: (url) => (plugins.link = { from, url }),
     chooseServer() {
@@ -578,6 +580,8 @@ function reconcile() {
   if (pluginsHere && place)
     for (const p of plugins.list) if ((fromStore(p) || settings.pluginDeveloper) && p.enabled && p.manifest && !missing(p).length) wanted.set(p.id, p)
   const keyOf = (p: Plugin) => JSON.stringify([p.manifest!.version, p.granted, p.devPath, files.get(p.id) ?? 0])
+  // A theme outlives the app, and a plugin that starts again, but not one that is turned off or may not change the look.
+  if (plugins.loaded && place && themedBy().filter((id) => !wanted.get(id)?.granted.includes('app:theme') && keepTheme(id, null)).length) applyTheme()
   for (const [id, run] of runs) {
     const p = wanted.get(id)
     if (!p || keyOf(p) !== run.key) stop(id)
@@ -904,7 +908,7 @@ export function runPlugins(into: HTMLElement): () => void {
         if (recorder.plugin && !isShowing(recorder.plugin)) untrack(endRecording)
       })
       $effect(() => {
-        void [settings.theme, settings.animations, settings.customTheme?.bg, settings.customTheme?.fg, settings.customTheme?.accent]
+        void [settings.theme, settings.animations, settings.customTheme?.bg, settings.customTheme?.fg, settings.customTheme?.accent, pluginThemes.of, pluginThemes.asking]
         // The theme's colours are on the page by the next frame.
         requestAnimationFrame(() => runs.forEach((r) => r.realm.tell('look', look())))
       })

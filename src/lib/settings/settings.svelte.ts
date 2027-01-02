@@ -7,6 +7,7 @@ import { ALOUD_COLOR } from '../reader/aloudMark'
 import { FOOTER_ITEMS, FOOTER_LINES, type FooterItem, type FooterLine } from '../reader/footerItems'
 import { AUTO_PACE } from '../reader/autoPace'
 import { USUAL_ZONES, cleanZones, type TapZones } from '../reader/tapZones'
+import { colorsNow, cssNow, isThemes, pluginThemes, readThemes, themedBy } from './pluginTheme.svelte'
 
 export type ThemeName =
   | 'system' | 'light' | 'dark' | 'sepia' | 'book' | 'paper' | 'mint' | 'solarized-light'
@@ -596,18 +597,39 @@ const clampMargin = (n: number) => Math.min(MARGIN_MAX, Math.max(MARGIN_MIN, Mat
 export const settings = $state<ReaderSettings>(load())
 
 const VARS = ['bg', 'fg', 'muted', 'accent'] as const
+const pluginStyle = document.head.appendChild(document.createElement('style'))
+pluginStyle.id = 'readahead-plugin-css'
+// After the plugins', so it wins.
 const userStyle = document.head.appendChild(document.createElement('style'))
 userStyle.id = 'readahead-app-css'
 
-/** Put the theme's colors and the reader's own app CSS on the page. */
+/** Put the theme's colors, what plugins make of them, and the reader's own app CSS on the page. */
 export function applyTheme() {
   const root = document.documentElement
-  root.dataset.theme = settings.theme
+  const { dark } = currentPalette()
+  const given = colorsNow(dark)
+  root.dataset.theme = given ? 'plugin' : settings.theme
+  root.dataset.mode = dark ? 'dark' : 'light'
   root.classList.toggle('no-motion', !settings.animations)
-  const p = paletteOf(settings)
+  const p = given ? { ...given, dark } : paletteOf(settings)
   for (const v of VARS) p ? root.style.setProperty(`--${v}`, p[v]) : root.style.removeProperty(`--${v}`)
   p ? root.style.setProperty('color-scheme', p.dark ? 'dark' : 'light') : root.style.removeProperty('color-scheme')
+  pluginStyle.textContent = cssNow()
   userStyle.textContent = settings.appCss
+}
+
+/**
+ * Show the app without what plugins make of it, until what this gives back is called. For an effect of a dialog in which
+ * the reader decides what a plugin may do: a plugin that could change its look could hide what it says.
+ */
+export function plainly(): (() => void) | undefined {
+  if (!themedBy().length) return
+  pluginThemes.asking++
+  applyTheme()
+  return () => {
+    pluginThemes.asking--
+    applyTheme()
+  }
 }
 
 export function updateSettings(patch: Partial<ReaderSettings>) {
@@ -627,10 +649,12 @@ export function updateSettings(patch: Partial<ReaderSettings>) {
 
 // Apply the saved theme as soon as the app loads, before the first paint.
 applyTheme()
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme)
 
 // The library's window and books' own windows share these settings: a change in one shows in the others.
 addEventListener('storage', (e) => {
-  if (e.key !== KEY) return
-  Object.assign(settings, load())
+  if (isThemes(e.key)) readThemes()
+  else if (e.key === KEY) Object.assign(settings, load())
+  else return
   applyTheme()
 })

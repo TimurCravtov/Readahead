@@ -73,6 +73,7 @@
   import { zoneAt, type TapAction } from './tapZones'
   import { createAutoScroll } from './autoScroll.svelte'
   import AutoScrollPill from './AutoScrollPill.svelte'
+  import { colorsNow, pluginThemes } from '../settings/pluginTheme.svelte'
   import { settings, toggleTheme, marginValues, PAGE_TURNS, KEEP_AWAKE, pdfAcrossOf, type ReaderSettings } from '../settings/settings.svelte'
   import { coverAlone, cropMode, lookForCover, lookForTrim, pageCrop, pdfFor } from '../settings/pdfSettings.svelte'
   import type { PdfFile } from '../formats/pdfCover'
@@ -128,7 +129,7 @@
   /** Fixed-layout books (PDFs, comics) can't change font/layout and don't use the Book theme's sheet. */
   let fixedLayout = $state(false)
   /** The Book theme sets reflowable pages like a printed book: a sheet of paper on a gray desk (see .host.sheet). */
-  const onSheet = $derived(settings.theme === 'book' && settings.layout !== 'scroll' && !fixedLayout)
+  const onSheet = $derived(settings.theme === 'book' && !colorsNow(false) && settings.layout !== 'scroll' && !fixedLayout)
   const margins = $derived(marginValues(settings.margins))
   let screens: ScreenPages | null = null
   let chapter = $state('')
@@ -1127,10 +1128,10 @@
     })
   })
 
-  // The custom theme's colors change the look of the pages, not their layout: restyle without re-paginating.
+  // The custom theme's colors, and a plugin's, change the look of the pages, not their layout: restyle without re-paginating.
   $effect(() => {
     const colors = settings.customTheme && `${settings.customTheme.bg}${settings.customTheme.fg}${settings.customTheme.accent}`
-    void colors
+    void [colors, pluginThemes.of, pluginThemes.asking]
     void fixedLayout
     untrack(() => view?.renderer.setStyles?.(pageStyles()))
   })

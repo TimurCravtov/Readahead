@@ -15,7 +15,7 @@ type TextSettings = Partial<Pick<ReaderSettings, 'fontWeight' | 'lineHeight' | '
  */
 export function bookCSS(
   s: Pick<ReaderSettings, 'font' | 'fontSize'> & TextSettings,
-  /** `note`: styling for the footnote panel's own view. `sheet`: the Book theme draws the paper itself (Reader.svelte, .host.sheet), so the page is see-through. `plugins`: CSS that plugins add (plugins/calls.ts, pageCss). */
+  /** `note`: styling for the footnote panel's own view. `sheet`: the Book theme draws the paper itself (Reader.svelte, .host.sheet), so the page is see-through. `plugins`: CSS that plugins add (plugins/calls.ts, cleanCss). */
   opts: { note?: boolean; sheet?: boolean; plugins?: string } = {},
 ): string {
   const root = getComputedStyle(document.documentElement)

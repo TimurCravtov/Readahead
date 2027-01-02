@@ -16,6 +16,7 @@ each with a list.
 - Choose your own keyboard shortcuts for what plugins do, in Settings → Plugins.
 - Plugins can let you write and draw on the pages of a PDF.
 - Plugins can make pictures and videos to share, as your statistics do.
+- Plugins can be themes: they can change how the whole app looks, in light and in dark.
 - Set how loud the reading voice is, beside its speed and pitch in the read aloud player.
 
 ### Improved

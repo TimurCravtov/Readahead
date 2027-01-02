@@ -16,6 +16,7 @@ pub const PERMISSIONS: &[&str] = &[
     "reader:content",
     "reader:selection",
     "reader:draw",
+    "app:theme",
     "library:read",
     "library:files",
     "library:add",

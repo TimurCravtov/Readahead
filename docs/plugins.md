@@ -90,6 +90,20 @@ What a PDF has saved in it is drawn into the picture of the page. For a plugin t
 that mark out of the picture (`hideMarks`, in foliate's `pdf.js`) until the layer closes. The permission does not let a plugin read
 the page: that takes `library:files`. Books whose text flows have no fixed pages, so there is no layer over them.
 
+## Themes
+
+`api.setTheme` gives the app another look (`app:theme`): four colours for a light theme, four for a dark one, and CSS for the
+rest (`themes.ts`). The colours take the place of those of the reader's theme (`settings/settings.svelte.ts`, `applyTheme`), so
+the pages of a book and the frames of other plugins have them too. Whether it is light or dark stays up to the reader, and is on
+`<html>` as `data-mode`. The CSS is cleaned as the CSS for book pages is: nothing in it can load, so it cannot tell anyone
+anything. The reader's own CSS comes after it.
+
+A theme is kept on the device (`settings/pluginTheme.svelte.ts`), so it is there at the first paint and in every window. It goes
+when the plugin is turned off or removed.
+
+While the app asks the reader something about a plugin (adding one, a link, a change to a book, a server), no theme is used
+(`plainly`): CSS could hide what a plugin may do.
+
 ## Shortcuts
 
 A plugin gives a command its usual keys, and the reader can set others for any command, panel or page of a plugin in

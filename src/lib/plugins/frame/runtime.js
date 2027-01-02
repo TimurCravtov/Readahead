@@ -588,6 +588,7 @@ function run({ manifest, granted, app, settings, look, code }, port) {
     }),
     openDialog,
     notice: (message) => call('notice', String(message)),
+    setTheme: (theme) => call('theme.set', theme ?? null),
     shareCard: (card) => call('card.share', card),
     saveFile: (name, content) => call('file.save', name, content instanceof Uint8Array ? content : String(content)),
 
