@@ -268,9 +268,9 @@
   let synthetic = $state(false)
   /** Where the player starts when it opens from selected text; else at the page. */
   let aloudFrom = $state.raw<Range | null>(null)
-  let player = $state<{ readFrom(range: Range): void; closePanel(): boolean } | null>(null)
+  let player = $state<{ readFrom(range: Range): void; closePanel(): boolean; toggle(): void } | null>(null)
   /** The same, for the recorded narration of a narrated book (Narration.svelte). */
-  let narrator = $state<{ readFrom(range: Range): void; closePanel(): boolean } | null>(null)
+  let narrator = $state<{ readFrom(range: Range): void; closePanel(): boolean; toggle(): void } | null>(null)
   /** Close the settings over the player, if they are to be seen (the bars hide the player); says whether they were. */
   const closeAloudPanel = () => !controlsVisible && !!(player?.closePanel() || narrator?.closePanel())
 
@@ -1403,7 +1403,11 @@
     else view?.history.forward()
   }
 
+  /** The button last clicked, until Tab moves the focus. (:focus-visible does not tell: any key turns it on.) */
+  let clicked: Element | null = null
+
   function onKey(e: KeyboardEvent) {
+    if (e.key === 'Tab') clicked = null
     // A key is for one book, and not for the page under a question about the tabs.
     if (!active || cropping || tabs.asking || tabKey?.(e)) return
     // Alt+Left / Alt+Right: back and forward through where you have jumped from.
@@ -1440,7 +1444,9 @@
     // Let the settings panel's own controls (text size slider, buttons) keep their keys.
     const target = e.target as Element | null
     if (target?.closest?.('input, select, textarea, [contenteditable="true"]')) return
-    if (e.key === ' ' && target?.closest?.('button')) return
+    // Space presses the button that has the focus. While the book is read aloud it pauses the voice instead, unless the
+    // button was reached with the keyboard: one that was clicked (the player's own, say) keeps the focus.
+    if (e.key === ' ' && target?.closest?.('button') && !(aloud && target === clicked)) return
     if (e.key === 'Escape') {
       if (bookMenu.id) closeBookMenu()
       else if (viewing) closePicture()
@@ -1466,7 +1472,10 @@
       return
     }
     if (!view) return
-    if (e.key === ' ' && auto.on) {
+    if (e.key === ' ' && aloud && !e.shiftKey) {
+      e.preventDefault()
+      if (!e.repeat) (player ?? narrator)?.toggle()
+    } else if (e.key === ' ' && auto.on) {
       e.preventDefault()
       auto.toggle()
     } else if (e.key === 'ArrowRight' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey)) {
@@ -1482,6 +1491,7 @@
 <svelte:document onvisibilitychange={() => (left.interrupt(), (hidden = document.hidden))} />
 <svelte:window
   onkeydown={onKey}
+  onpointerdowncapture={(e) => (clicked = (e.target as Element | null)?.closest?.('button') ?? null)}
   onfocusin={holdPage}
   onfocusout={() => setTimeout(releasePage, 300)}
   onresize={onResize}

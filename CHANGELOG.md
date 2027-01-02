@@ -16,6 +16,7 @@ each with a list.
 ### Improved
 
 - The plugin store shows which plugins need a newer Readahead, and lets you update it from there.
+- While a book is read aloud, the space bar pauses the voice and starts it again, where it used to turn the page.
 
 ## 0.22.1 — 2027-01-01
 

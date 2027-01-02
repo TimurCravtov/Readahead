@@ -411,6 +411,12 @@
     voice?.stop()
   }
 
+  /** Pause, or go on (the space bar). */
+  export function toggle() {
+    if (playing) pause()
+    else play()
+  }
+
   function stop() {
     pause()
     unmark()

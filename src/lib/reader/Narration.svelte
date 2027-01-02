@@ -142,6 +142,12 @@
     overlay.pause()
   }
 
+  /** Pause, or go on (the space bar). */
+  export function toggle() {
+    if (playing) pause()
+    else play()
+  }
+
   function fail(e: unknown) {
     note = t('narration.stopped', { reason: e instanceof Error ? e.message : String(e) })
     playing = false
