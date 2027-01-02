@@ -85,6 +85,9 @@ function run({ manifest, granted, app, settings, look, code }, port) {
   const panels = new Map()
   const pages = new Map()
   const libraryViews = new Map()
+  const layers = new Map()
+  /** What the app said last of the pages under the layer. */
+  let onPages = null
   const widgets = new Map()
   const signs = new Map()
   const decorations = new Map()
@@ -188,6 +191,32 @@ function run({ manifest, granted, app, settings, look, code }, port) {
     openPanel: (id) => show(panels.get(id), 'ra-panel'),
     /** `tab`: it is in a tab, with this key. */
     openPage: (id, given, tab) => show(pages.get(id), 'ra-page', given, tab == null ? {} : { tab }),
+    async openLayer(id) {
+      const layer = layers.get(id)
+      if (!layer) return
+      const moved = new Set()
+      const now = (onPages = { pages: [], inverted: false, scrolls: false, opened: 0, moved })
+      const at = {
+        get pages() { return now.pages },
+        get inverted() { return now.inverted },
+        get scrolls() { return now.scrolls },
+        get opened() { return now.opened },
+        onMove(handler) {
+          moved.add(fn(handler, 'The handler'))
+          return () => void moved.delete(handler)
+        },
+        scrollBy: (dx, dy) => call('layer.scroll', dx, dy),
+        zoomBy: (ratio, { x, y }) => call('layer.zoom', ratio, x, y),
+        hideMarks: (ids) => call('layer.hideMarks', ids),
+      }
+      await show(layer, 'ra-layer', at)
+    },
+    /** Where the pages under the layer are now. */
+    pages(next) {
+      if (!onPages) return
+      Object.assign(onPages, next)
+      for (const f of onPages.moved) guarded(() => f())
+    },
     async openLibraryView(id) {
       await asked.closeLibraryView()
       const view = libraryViews.get(id)
@@ -257,7 +286,10 @@ function run({ manifest, granted, app, settings, look, code }, port) {
   }
 
   /** The library is under the plugin's own panel, page and dialog, in the same frame: it waits out of sight. */
-  const makeWay = () => library?.el.toggleAttribute('hidden', !!(shown || dialog))
+  const makeWay = () => {
+    library?.el.toggleAttribute('hidden', !!(shown || dialog))
+    document.documentElement.classList.toggle('layer', shown?.el.className === 'ra-layer' && !dialog)
+  }
 
   /** Fill the frame with a panel or a page: one at a time. */
   async function show(view, look, given, where) {
@@ -346,6 +378,19 @@ function run({ manifest, granted, app, settings, look, code }, port) {
     port.postMessage({ key: { key, code, ctrlKey, metaKey, altKey, shiftKey } })
     if (e.key.toLowerCase() === 'p' && e.ctrlKey) e.preventDefault() // not the system's print dialog
   })
+
+  // Over the pages of a book the wheel is theirs, unless the plugin took it.
+  addEventListener(
+    'wheel',
+    (e) => {
+      if (e.defaultPrevented || !document.documentElement.classList.contains('layer')) return
+      e.preventDefault()
+      const px = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1
+      const [dx, dy] = e.shiftKey && !e.deltaX ? [e.deltaY, 0] : [e.deltaX, e.deltaY]
+      call('layer.wheel', dx * px, dy * px, e.ctrlKey, e.clientX, e.clientY).catch(() => {})
+    },
+    { passive: false },
+  )
 
   addEventListener('pointerdown', () => port.postMessage({ press: true }), true)
 
@@ -526,6 +571,11 @@ function run({ manifest, granted, app, settings, look, code }, port) {
       openTab: (tab) => call('page.openTab', id, tab),
       renameTab: (key, title) => call('page.renameTab', id, key, title),
       closeTab: (key) => call('page.closeTab', id, key),
+    }),
+    addPageLayer: ({ id, name, icon, open, close }) => ({
+      ...add('layer', layers, id, { open: fn(open, 'open'), close }, { name, icon }),
+      show: () => call('layer.show', id),
+      hide: () => call('layer.hide', id),
     }),
     addLibraryView: ({ id, name, icon, open, close }) => add('libraryView', libraryViews, id, { open: fn(open, 'open'), close }, { name, icon }),
     addWidget: ({ id, name, icon, render }) => ({

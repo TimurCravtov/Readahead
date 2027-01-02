@@ -80,8 +80,9 @@
   import CropDialog from './CropDialog.svelte'
   import PluginButton from '../plugins/PluginButton.svelte'
   import { decoratePage } from '../plugins/decorations'
+  import { pagesOf, placeOfPages } from './pagesAt'
   import { closePanel, openSign, pluginKey, plugins, runAction, signsIn, tellPlugins, type Added } from '../plugins/plugins.svelte'
-  import { reading, setReading, type Position, type Reading } from '../plugins/reading'
+  import { reading, setReading, type OnPages, type Position, type Reading } from '../plugins/reading'
 
   const COVER_WAIT_MS = 1500
 
@@ -407,11 +408,27 @@
     untrack(() => setReading(mine))
     return () => untrack(() => reading() === mine && setReading(null))
   })
+  const onPages = (v: FoliateView): OnPages => ({
+    place: () => placeOfPages(v),
+    pages: (from) => pagesOf(v, from, isPaged(book.format) && pdfNow.pdfInvert),
+    scrollBy: (dx, dy) => v.renderer.scrollBy?.(dx, dy),
+    zoomBy: (ratio, at) => zoomCtrl.zoomSteps(0, at, ratio),
+    wheel({ dx, dy, ctrl, x, y }) {
+      if (ctrl) bookArea?.dispatchEvent(new WheelEvent('wheel', { deltaY: dy, ctrlKey: true, clientX: x, clientY: y, cancelable: true, bubbles: true }))
+      else v.renderer.scrollBy?.(dx, dy)
+    },
+    hideMarks: (ids) => (v.book as { hideMarks?(ids: string[], docs: Document[]): void }).hideMarks?.(ids, (v.renderer.getContents?.() ?? []).map((c) => c.doc).filter(Boolean)),
+  })
+  // The bars would be over a plugin's layer: they go, and come back at the edges as always.
+  $effect(() => {
+    if (active && plugins.layer) untrack(hideControls)
+  })
   function letPluginsIn(v: FoliateView) {
     forPlugins = {
       book,
       fixedLayout: v.isFixedLayout,
       position: whereNow,
+      onPages: v.isFixedLayout ? onPages(v) : null,
       goTo: jumpTo,
       next: () => v.next(),
       previous: () => v.prev(),

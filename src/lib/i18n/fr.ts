@@ -1586,6 +1586,7 @@ const fr: Messages = {
   "plug.panel": "Panneau",
   "plug.readerContent": "Lire le texte du livre ouvert et changer son apparence",
   "plug.readerSelection": "Voir les mots sélectionnés, quand vous appuyez sur son bouton",
+  "plug.readerDraw": "Dessiner sur les pages du PDF ou de la BD ouverts, tant que vous l’avez activé",
   "plug.libraryRead": "Voir vos livres : titres, auteurs et votre progression",
   "plug.libraryFiles": "Lire les fichiers de vos livres, avec tout leur contenu",
   "plug.libraryAdd": "Ajouter des livres à votre bibliothèque, et en modifier un après vous l’avoir demandé",

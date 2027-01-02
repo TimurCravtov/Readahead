@@ -12,7 +12,7 @@
   import { pageTabs } from '../tabs/pageTabs.svelte'
   import { tabs } from '../tabs/tabs.svelte'
   import CommandPalette from './CommandPalette.svelte'
-  import { closeDialog, closePage, closePanel, frameOf, libraryView, pluginKey, plugins, runPlugins } from './plugins.svelte'
+  import { closeDialog, closeLayer, closePage, closePanel, frameOf, libraryView, pluginKey, plugins, runPlugins } from './plugins.svelte'
   import { reading } from './reading'
   import { recorder } from './recorder.svelte'
   import ServerDialog from './ServerDialog.svelte'
@@ -46,6 +46,8 @@
     const inPanel = panel && frameOf(panel.plugin)
     const inPage = page && frameOf(page.plugin)
     const inDialog = dialog && frameOf(dialog.plugin)
+    const inLayer = plugins.layer && frameOf(plugins.layer.plugin)
+    const over = plugins.layerAt
     const inLibrary = libraryView.shown && frameOf(libraryView.shown.plugin)
     const at = libraryView.place
     const inTabs = new Map(Object.entries(pageTabs.held).map(([plugin, id]) => [frameOf(plugin), pageTabs.places[id]]))
@@ -53,13 +55,17 @@
       frame.classList.toggle('dialog', frame === inDialog)
       frame.classList.toggle('page', frame === inPage && frame !== inDialog)
       frame.classList.toggle('panel', frame === inPanel && frame !== inDialog)
-      const library = frame === inLibrary && ![inDialog, inPage, inPanel].includes(frame)
+      const layer = frame === inLayer && frame !== inDialog
+      frame.classList.toggle('layer', layer)
+      const library = frame === inLibrary && ![inDialog, inPage, inPanel, inLayer].includes(frame)
       frame.classList.toggle('library', library)
-      const tab = [inDialog, inPage, inPanel].includes(frame) ? undefined : inTabs.get(frame)
+      const tab = [inDialog, inPage, inPanel, inLayer].includes(frame) ? undefined : inTabs.get(frame)
       frame.classList.toggle('tab', !!tab)
       frame.style.cssText =
         frame === inDialog && card
           ? `left: ${card.left}px; top: ${card.top + HEAD}px; width: ${card.width}px; height: ${card.height}px`
+          : layer && over
+            ? `left: ${over.x}px; top: ${over.y}px; width: ${over.width}px; height: ${over.height}px`
           : tab
             ? `left: ${tab.left}px; top: ${tab.top}px; width: ${tab.width}px; height: ${tab.height}px`
             : library && at
@@ -71,7 +77,7 @@
   // while it loads loses it.
   $effect(() => {
     const inUse = Object.entries(pageTabs.held).find(([, id]) => id === tabs.now.active)?.[0]
-    const top = dialog ?? page ?? panel ?? (inUse ? { plugin: inUse } : libraryView.shown)
+    const top = dialog ?? page ?? panel ?? plugins.layer ?? (inUse ? { plugin: inUse } : libraryView.shown)
     if (!top || plugins.status[top.plugin] !== 'on') return
     const frame = frameOf(top.plugin)
     if (document.activeElement === frame) frame?.blur()
@@ -89,6 +95,7 @@
     if (dialog) closeDialog()
     else if (page && !plugins.palette) closePage()
     else if (panel && !reading() && !plugins.palette && !document.querySelector('[aria-modal="true"]')) closePanel()
+    else if (plugins.layer && !plugins.palette && !document.querySelector('[aria-modal="true"], [role="menu"]')) closeLayer()
     else return
     e.stopImmediatePropagation()
   }
@@ -167,7 +174,7 @@
 {/if}
 
 {#if plugins.notice}
-  <div class="notice" role="status"><strong>{plugins.notice.from}</strong> {plugins.notice.message}</div>
+  <div class="notice" class:higher={!!plugins.layer} role="status"><strong>{plugins.notice.from}</strong> {plugins.notice.message}</div>
 {/if}
 
 <style>
@@ -213,6 +220,9 @@
   }
   /* In a tab: over its place, under what the app puts over the books. */
   .frames > :global(iframe.tab) { right: auto; z-index: 2; transform: none; visibility: visible; transition: none; animation: library 160ms ease-out; }
+  /* Over the pages of a book, under the reader's bars. Nothing is behind what is drawn there but the page: for that a frame
+     and what is in it have to be of the same colour scheme (look.css has the other half). */
+  .frames > :global(iframe.layer) { right: auto; z-index: 3; transform: none; visibility: visible; transition: none; background: none; color-scheme: light; }
   @keyframes library { from { opacity: 0; } }
   @keyframes page { from { opacity: 0; transform: translateX(48px); } }
   .frames.still > :global(iframe) { transition: none; animation: none; }
@@ -229,6 +239,8 @@
     box-shadow: 0 6px 18px rgb(0 0 0 / 0.2), 0 0 0 1px color-mix(in srgb, var(--fg) 8%, transparent);
     animation: up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
+  /* A plugin has its tools at the foot of the page. */
+  .notice.higher { bottom: 7rem; }
   .notice strong { margin-right: 0.3rem; color: var(--muted); font-weight: 600; }
   @keyframes up { from { opacity: 0; translate: 0 12px; } }
 </style>

@@ -1591,6 +1591,7 @@ const en = {
   "plug.panel": "Panel",
   "plug.readerContent": "Read the text of the book you have open, and change how it looks",
   "plug.readerSelection": "See the words you select, when you press its button",
+  "plug.readerDraw": "Draw over the pages of the PDF or comic you have open, while you have it turned on",
   "plug.libraryRead": "See your books: titles, authors and how far you have read",
   "plug.libraryFiles": "Read the files of your books, with everything in them",
   "plug.libraryAdd": "Add books to your library, and change one after asking you",

@@ -13,7 +13,7 @@ import { withChanges } from './details'
 import { leaveDiscord, showOnDiscord } from './discord'
 import { chooseFolder, listFolder, pathOf, readFile, writeFile } from './folder'
 import { fits, savePluginSettings, valuesOf, type Plugin } from './plugins'
-import { openBook, reading, removeBookPrompt, showBook, type Kind } from './reading'
+import { openBook, reading, removeBookPrompt, showBook, type Kind, type OnPages } from './reading'
 import { dropRecording, pauseRecording, recordingNow, startRecording, takeRecording } from './recorder.svelte'
 import { runAutoRules } from '../rules/rulesStore.svelte'
 import { daysOf } from '../stats/compute'
@@ -27,8 +27,8 @@ import type { WidgetView } from './widgets'
  * what comes through it was written by someone else, so every call checks what it is given.
  */
 
-/** What a plugin can add: a command, a button over selected words, a line in a book's menu, a panel, a page, a way to show the library, a widget, signs at words. */
-export type AddedKind = 'command' | 'action' | 'bookAction' | 'source' | 'panel' | 'page' | 'libraryView' | 'widget' | 'sign'
+/** What a plugin can add: a command, a button over selected words, a line in a book's menu, a panel, a page, a way to show the library, a widget, signs at words, a layer over the pages. */
+export type AddedKind = 'command' | 'action' | 'bookAction' | 'source' | 'panel' | 'page' | 'libraryView' | 'widget' | 'sign' | 'layer'
 
 /** Where something can be used: anywhere, only while a book is open, or only in the library. */
 export type Where = '' | 'book' | 'library'
@@ -39,6 +39,10 @@ export interface Host {
   remove(kind: AddedKind, id: string): void
   showPanel(id: string, on: boolean): void
   showPage(id: string, on: boolean, given?: unknown): void
+  /** The layer over the pages of the open book. */
+  showLayer(id: string, on: boolean): void
+  /** What its layer does with the pages, while it is on show. */
+  onPages(): OnPages
   /** A tab with one of its pages. False if there are no tabs here. */
   openTab(id: string, tab: { key: string; title: string; given: unknown; beside: boolean }): boolean
   renameTab(id: string, key: string, title: string): void
@@ -244,6 +248,12 @@ export const here = crypto.randomUUID()
 /** A list of a book changed: every window that shows it reads it again, and every plugin that listens hears of it. */
 const wrote = (kind: Kind, bookId: string) => emit('plugin-wrote', { kind, bookId })
 
+/** A place on a plugin's layer, in the window. */
+const inWindow = (host: Host, x: unknown, y: unknown) => {
+  const at = host.onPages().place() ?? { x: 0, y: 0 }
+  return { x: at.x + clamp(x, 'x', -1e5, 1e5), y: at.y + clamp(y, 'y', -1e5, 1e5) }
+}
+
 const open = () => {
   const book = reading()
   if (!book) throw new Error('No book is open')
@@ -288,6 +298,17 @@ const calls: Record<string, Call> = {
   'page.openTab': [null, (_, host, id: string, given) => host.openTab(id, tab(given))],
   'page.renameTab': [null, (_, host, id: string, key, title) => host.renameTab(id, tabKey(key), filled(title, 'title', 200))],
   'page.closeTab': [null, (_, host, id: string, key) => host.closeTab(id, tabKey(key))],
+  'layer.add': ['reader:draw', (_, host, about) => host.add('layer', thing(about))],
+  'layer.remove': ['reader:draw', (_, host, id: string) => host.remove('layer', id)],
+  'layer.show': ['reader:draw', (_, host, id: string) => host.showLayer(id, true)],
+  'layer.hide': ['reader:draw', (_, host, id: string) => host.showLayer(id, false)],
+  'layer.scroll': ['reader:draw', (_, host, dx, dy) => host.onPages().scrollBy(clamp(dx, 'dx', -1e5, 1e5), clamp(dy, 'dy', -1e5, 1e5))],
+  'layer.zoom': ['reader:draw', (_, host, ratio, x, y) => host.onPages().zoomBy(clamp(ratio, 'ratio', 0.1, 10), inWindow(host, x, y))],
+  'layer.wheel': [
+    'reader:draw',
+    (_, host, dx, dy, ctrl, x, y) => host.onPages().wheel({ dx: clamp(dx, 'dx', -1e5, 1e5), dy: clamp(dy, 'dy', -1e5, 1e5), ctrl: ctrl === true, ...inWindow(host, x, y) }),
+  ],
+  'layer.hideMarks': ['reader:draw', (_, host, ids) => host.onPages().hideMarks(list(ids, 'The marks', 20_000).map((id) => filled(id, 'A mark', 40)))],
   'libraryView.add': [null, (_, host, about) => host.add('libraryView', thing(about))],
   'libraryView.remove': [null, (_, host, id: string) => host.remove('libraryView', id)],
   'widget.add': [null, (_, host, about) => host.add('widget', thing(about))],

@@ -121,7 +121,7 @@
       browser ? browser.open(e.payload) : window.open(e.payload)
     })
     const listener = onBackButtonPress(() => {
-      if (isReading() || bookMenu.id || search.open || plugins.panel || document.querySelector('[aria-modal="true"], [role="listbox"]')) {
+      if (isReading() || bookMenu.id || search.open || plugins.panel || plugins.layer || document.querySelector('[aria-modal="true"], [role="listbox"]')) {
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
       } else if (libraryPage !== 'library') {
         // Up the way Esc goes (Home): a catalog's page at a time, a book's page back to where it was opened from.

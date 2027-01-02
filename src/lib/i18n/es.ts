@@ -1588,6 +1588,7 @@ const es: Messages = {
   "plug.panel": "Panel",
   "plug.readerContent": "Leer el texto del libro abierto y cambiar cómo se ve",
   "plug.readerSelection": "Ver las palabras que seleccionas cuando pulsas su botón",
+  "plug.readerDraw": "Dibujar sobre las páginas del PDF o cómic abierto, mientras lo tengas activado",
   "plug.libraryRead": "Ver tus libros: títulos, autores y cuánto has leído",
   "plug.libraryFiles": "Leer los archivos de tus libros y todo lo que contienen",
   "plug.libraryAdd": "Añadir libros a tu biblioteca y modificar uno después de preguntarte",

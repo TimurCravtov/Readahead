@@ -15,6 +15,7 @@ const MAX_TAG: usize = 30;
 pub const PERMISSIONS: &[&str] = &[
     "reader:content",
     "reader:selection",
+    "reader:draw",
     "library:read",
     "library:files",
     "library:add",

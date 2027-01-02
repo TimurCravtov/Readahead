@@ -7,21 +7,22 @@
   import { t } from '../i18n'
   import { isMobile } from '../platform/platform'
   import Icon from '../ui/Icon.svelte'
-  import { closePanel, iconOf, openPage, pagesHere, plugins, usable } from './plugins.svelte'
+  import { closeLayer, closePanel, iconOf, openPage, pagesHere, plugins, usable } from './plugins.svelte'
 
   // The plugins in a title bar. In the library's (`pages`), a button for each page, up to IN_BAR: PluginMenu beside them has
   // everything. In a book's, one button, there only when there is something: it opens the list of it (CommandPalette), or
   // closes the panel on show.
   let { pages = false }: { pages?: boolean } = $props()
   const own = $derived(pages && !isMobile ? pagesHere().slice(0, IN_BAR) : [])
-  const click = () => (plugins.panel ? closePanel() : (plugins.palette = true))
+  const click = () => (plugins.panel ? closePanel() : plugins.layer ? closeLayer() : (plugins.palette = true))
+  const isOn = $derived(!!plugins.panel || !!plugins.layer)
 </script>
 
 {#each own as p (`${p.plugin}/${p.id}`)}
   <button class="ghost nav" onclick={() => openPage(p)} title={p.name} aria-label={p.name}><Icon name={iconOf(p)} /></button>
 {/each}
 {#if !pages && usable().length}
-  <button class="ghost nav" class:open={!!plugins.panel} aria-pressed={!!plugins.panel} onclick={click} title={isMobile ? t('plug.tab') : `${t('plug.tab')} (Ctrl+P)`} aria-label={t('plug.tab')}>
+  <button class="ghost nav" class:open={isOn} aria-pressed={isOn} onclick={click} title={isMobile ? t('plug.tab') : `${t('plug.tab')} (Ctrl+P)`} aria-label={t('plug.tab')}>
     <Icon name="puzzle" />
   </button>
 {/if}

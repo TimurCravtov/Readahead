@@ -18,13 +18,14 @@ import { canUseFolder } from './folder'
 import { listElsewhere, listPlugins, framePages, codeOf, fromStore, itemsStamp, missing, pluginsHere, pluginStamp, savePluginSettings, serversHere, setBusy, setPluginEnabled, valuesOf, type Plugin, type SettingValue } from './plugins'
 import { STORE } from './github'
 import { CHANGED } from '../stats/stats.svelte'
-import { onReading, reading, type Kind } from './reading'
+import { onReading, reading, type Kind, type Rect } from './reading'
+import { followPages } from './pageLayer'
 import { openRealm, type Realm } from './realm'
 import { dropRecording, endRecording, recorder } from './recorder.svelte'
 import { keeper } from './kept'
 import { keepSigns, keepSignsOf, keptSigns, type Sign } from './signs'
-import { keepWidgets, keepWidgetsOf, keptWidgets, widgetKey, type WidgetView } from './widgets'
 import { isChanged, keysFor, onlyKeysOf } from './keys.svelte'
+import { keepWidgets, keepWidgetsOf, keptWidgets, widgetKey, type WidgetView } from './widgets'
 
 /** Something a plugin added (calls.ts, AddedKind). */
 export interface Added {
@@ -74,12 +75,17 @@ export const plugins = $state({
   /** Other ways to show the library than the app's own shelf (libraryView). */
   libraryViews: [] as Added[],
   widgets: [] as Added[],
+  /** What goes over the pages of a book, to draw there. */
+  layers: [] as Added[],
   /** What is said about words in books (signs.ts): where it is, is in `places`. */
   signs: [] as Added[],
   /** What is on each widget (widgets.ts, widgetKey). */
   views: {} as Record<string, WidgetView | undefined>,
   /** The panel on show. */
   panel: null as Added | null,
+  /** The layer over the open book's pages, and where those are. */
+  layer: null as Added | null,
+  layerAt: null as Rect | null,
   /** The page on show, over the whole window. */
   page: null as Added | null,
   /** The dialog on show, and how tall what is in it is. */
@@ -97,7 +103,7 @@ export const plugins = $state({
   css: {} as Record<string, string>,
 })
 
-const KINDS = { command: 'commands', action: 'actions', bookAction: 'bookActions', source: 'sources', panel: 'panels', page: 'pages', libraryView: 'libraryViews', widget: 'widgets', sign: 'signs' } as const satisfies Record<AddedKind, string>
+const KINDS = { command: 'commands', action: 'actions', bookAction: 'bookActions', source: 'sources', panel: 'panels', page: 'pages', libraryView: 'libraryViews', widget: 'widgets', sign: 'signs', layer: 'layers' } as const satisfies Record<AddedKind, string>
 
 // ---- The library, shown a plugin's way
 
@@ -167,12 +173,6 @@ export const pagesHere = () => plugins.pages.filter(isHere)
 export const notHere = () => [...plugins.panels, ...plugins.commands].filter((x) => !isHere(x))
 /** What kind of thing it is, for a key: two kinds may use the same id. */
 export const kindOf = (x: Added) => (plugins.pages.includes(x) ? 'page' : plugins.panels.includes(x) ? 'panel' : 'command')
-/** Whether a book is open, for the screen (reading.ts is for the code). */
-const bookOpen = $state({ now: false })
-
-interface Run {
-  /** What it was started with: anything else means starting again. */
-  key: string
 /** What it is called for its keys (keys.svelte.ts). */
 export const nameOf = (x: Added) => `${x.plugin}/${kindOf(x)}/${x.id}`
 /** The keys it has now: the reader's own, or those it came with. */
@@ -182,6 +182,12 @@ export const withKeys = () => [...plugins.pages, ...plugins.panels, ...plugins.c
 /** What has these keys already, where `x` can be used too. */
 export const sameKeys = (keys: string, x: Added) =>
   withKeys().find((o) => nameOf(o) !== nameOf(x) && hotkeyOf(o) === keys && (!o.where || !x.where || o.where === x.where))
+/** Whether a book is open, for the screen (reading.ts is for the code). */
+const bookOpen = $state({ now: false })
+
+interface Run {
+  /** What it was started with: anything else means starting again. */
+  key: string
   plugin: Plugin
   realm: Realm
   /** What it is asked for while it is still starting. */
@@ -243,6 +249,7 @@ function hostFor(p: Plugin, realm: () => Realm): Host {
     remove(kind, id) {
       if (kind === 'panel' && plugins.panel?.plugin === p.id && plugins.panel.id === id) closePanel()
       if (kind === 'page' && plugins.page?.plugin === p.id && plugins.page.id === id) closePage()
+      if (kind === 'layer' && plugins.layer?.plugin === p.id && plugins.layer.id === id) closeLayer()
       if (kind === 'libraryView' && libraryView.shown?.plugin === p.id && libraryView.shown.id === id) libraryView.shown = null
       if (kind === 'widget') dropView(key(id))
       if (kind === 'sign') dropSigns(key(id))
@@ -259,6 +266,17 @@ function hostFor(p: Plugin, realm: () => Realm): Host {
       if (!page) throw new Error(`There is no page called ${id}`)
       if (on) openPage(page, given)
       else if (plugins.page?.plugin === p.id && plugins.page.id === id) closePage()
+    },
+    showLayer(id, on) {
+      const layer = find('layer', id)
+      if (!layer) throw new Error(`There is no layer called ${id}`)
+      if (on) openLayer(layer)
+      else if (plugins.layer?.plugin === p.id && plugins.layer.id === id) closeLayer()
+    },
+    onPages() {
+      const on = plugins.layer?.plugin === p.id && reading()?.onPages
+      if (!on) throw new Error('The layer is not on show')
+      return on
     },
     openTab(id, { key: name, title, given, beside }) {
       const page = find('page', id)
@@ -364,10 +382,10 @@ function hostFor(p: Plugin, realm: () => Realm): Host {
 const changes = new Set<string>()
 
 /** Whether something of a plugin's is on screen: its dialog, panel or page, or a tab. */
-const isShowing = (id: string) => !!pageTabs.held[id] || [plugins.dialog, plugins.panel, plugins.page].some((x) => x?.plugin === id)
+const isShowing = (id: string) => !!pageTabs.held[id] || [plugins.dialog, plugins.panel, plugins.page, plugins.layer].some((x) => x?.plugin === id)
 
 /** Whether its frame is over the app now, and not in a tab. */
-const isOver = (id: string) => [plugins.dialog, plugins.panel, plugins.page].some((x) => x?.plugin === id)
+const isOver = (id: string) => [plugins.dialog, plugins.panel, plugins.page, plugins.layer].some((x) => x?.plugin === id)
 
 function dropView(key: string) {
   delete plugins.views[key]
@@ -387,6 +405,7 @@ function forget(id: string) {
   for (const w of plugins.widgets) if (w.plugin === id) delete plugins.views[widgetKey(w)]
   places = Object.fromEntries(Object.entries(places).filter(([key]) => !key.startsWith(`${id}/`)))
   if (plugins.panel?.plugin === id) plugins.panel = null
+  if (plugins.layer?.plugin === id) endLayer()
   if (plugins.dialog?.plugin === id) plugins.dialog = null
   for (const list of Object.values(KINDS)) plugins[list] = plugins[list].filter((x) => x.plugin !== id)
   removeDecoration(id, true)
@@ -678,6 +697,7 @@ export function openPanel(p: Added) {
   if (plugins.panel === p) return
   closePanel()
   closePage()
+  closeLayer()
   plugins.panel = p
   tell(p.plugin, 'openPanel', p.id)
 }
@@ -688,10 +708,48 @@ export function closePanel() {
   if (was) tell(was.plugin, 'closeView')
 }
 
+let unfollow = () => {}
+/** Lay a plugin's frame over the pages of the open book, for as long as they are on screen. */
+function openLayer(layer: Added) {
+  if (plugins.layer === layer) return
+  if (!reading()?.onPages) throw new Error('This needs an open book whose pages are pictures: a PDF or a comic')
+  closeDialog()
+  closePanel()
+  closePage()
+  closeLayer()
+  plugins.palette = false
+  plugins.layer = layer
+  tell(layer.plugin, 'openLayer', layer.id)
+  unfollow = followPages({
+    place(at) {
+      plugins.layerAt = at
+    },
+    pages: (now) => runs.get(layer.plugin)?.realm.send('pages', now),
+    gone: closeLayer,
+  })
+}
+
+function endLayer() {
+  unfollow()
+  unfollow = () => {}
+  plugins.layer = null
+  plugins.layerAt = null
+}
+
+export function closeLayer() {
+  const was = plugins.layer
+  if (!was) return
+  // What was left out of the pages for it is there again.
+  reading()?.onPages?.hideMarks([])
+  endLayer()
+  tell(was.plugin, 'closeView')
+}
+
 /** Show a page of a plugin's over the window. `given`: what the plugin wants it to open with. */
 export function openPage(p: Added, given?: unknown) {
   closeDialog()
   closePanel()
+  closeLayer()
   if (plugins.page && plugins.page.plugin !== p.plugin) closePage()
   plugins.palette = false
   plugins.page = p
@@ -707,7 +765,7 @@ export function closePage() {
 /** Lay each plugin's frame over one of its tabs on screen: the one in use, or the one it was over, or the first. While the
  *  plugin has a panel or a page of its own open, that is what the frame is for. */
 function holdTabs() {
-  const busy = (id: string) => plugins.page?.plugin === id || plugins.panel?.plugin === id
+  const busy = (id: string) => plugins.page?.plugin === id || plugins.panel?.plugin === id || plugins.layer?.plugin === id
   const wanted: Record<string, string> = {}
   const { held } = pageTabs
   for (const id of Object.keys(pageTabs.places)) {

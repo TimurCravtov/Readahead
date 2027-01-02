@@ -5,6 +5,8 @@ export interface Realm {
   ask(what: string, ...args: unknown[]): Promise<unknown>
   /** The same, without an answer. */
   tell(what: string, ...args: unknown[]): void
+  /** The same, for what comes many times a second: whether it was heard is not looked at. */
+  send(what: string, ...args: unknown[]): void
   frame: HTMLIFrameElement
   /** Let it put its things away, and take it down. */
   stop(): Promise<void>
@@ -143,6 +145,7 @@ export function openRealm(opts: {
   return {
     frame,
     ask,
+    send: (what, ...args) => over || port.postMessage({ ask: what, args }),
     tell(what, ...args) {
       if (over) return
       busy()

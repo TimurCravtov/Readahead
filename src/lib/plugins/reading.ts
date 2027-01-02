@@ -10,6 +10,41 @@ export interface Position {
   pages: number | null
 }
 
+export interface Rect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+/** The pages on screen of a book whose pages are pictures, measured from the corner of the room they are in. */
+export interface PagesNow {
+  pages: (Rect & {
+    /** Which page it is, from 0. */
+    index: number
+    /** How many pixels a point of the page is. */
+    scale: number
+    /** The part that is shown: less than the page if its edges are cut off. */
+    shown: Rect
+  })[]
+  /** Dark pages are on: what is light is shown dark. */
+  inverted: boolean
+  /** The pages are under each other, and not turned. */
+  scrolls: boolean
+}
+/** What a plugin's layer over the pages needs of them (pageLayer.ts). */
+export interface OnPages {
+  /** Where they are in the window. */
+  place(): Rect | null
+  pages(from: Rect): PagesNow
+  scrollBy(dx: number, dy: number): void
+  /** `at`: what stays where it is, in the window. */
+  zoomBy(ratio: number, at: { x: number; y: number }): void
+  /** As the mouse wheel does over the pages. */
+  wheel(e: { dx: number; dy: number; ctrl: boolean; x: number; y: number }): void
+  /** Leave these marks of the file (annotations, by pdf.js's names for them) out of the picture of the pages; [] for none. */
+  hideMarks(ids: string[]): void
+}
+
 export type Kind = 'highlights' | 'bookmarks' | 'characters'
 
 /** The open book, for plugins: what the reader (Reader.svelte) lets them do with it. */
@@ -18,6 +53,8 @@ export interface Reading {
   /** Comics and PDFs: their pages are pictures, with no text to restyle. */
   fixedLayout: boolean
   position(): Position | null
+  /** null where the pages are text. */
+  onPages: OnPages | null
   goTo(cfi: string): Promise<void>
   next(): Promise<void>
   previous(): Promise<void>

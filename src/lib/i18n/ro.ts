@@ -1586,6 +1586,7 @@ const ro: Messages = {
   "plug.panel": "Panou",
   "plug.readerContent": "Citi textul cărții deschise și schimba cum arată",
   "plug.readerSelection": "Vedea cuvintele selectate, când apeși butonul lui",
+  "plug.readerDraw": "Desena peste paginile PDF-ului sau ale benzii desenate deschise, cât timp îl ții pornit",
   "plug.libraryRead": "Vedea cărțile tale: titluri, autori și cât ai citit",
   "plug.libraryFiles": "Citi fișierele cărților tale, cu tot ce e în ele",
   "plug.libraryAdd": "Adăuga cărți în biblioteca ta și să schimbe una după ce te întreabă",

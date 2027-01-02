@@ -110,9 +110,11 @@ const makePictures = pdf => {
             if (busy) return void queue.unshift(number)
             if (kept.has(key) || part.width * part.height > MAX_KEPT_PIXELS) return
             const canvas = document.createElement('canvas')
-            running.task = page.render(drawing(canvas, part))
+            const { how } = pictures
+            running.task = page.render({ ...drawing(canvas, part), ...how })
             await running.task.promise
-            keep(key, await createImageBitmap(canvas))
+            const bitmap = await createImageBitmap(canvas)
+            how === pictures.how ? keep(key, bitmap) : bitmap.close()
         } catch {
             // cancelled for a page on screen: draw it later
             if (busy) queue.unshift(number)
@@ -121,7 +123,15 @@ const makePictures = pdf => {
             setTimeout(next, 0)
         }
     }
-    return {
+    const pictures = {
+        /** How pages are drawn besides: with some of the file's marks left out (see hideMarks). */
+        how: {},
+        /** The pictures are of pages that look different now. */
+        forget() {
+            running?.task?.cancel()
+            for (const bitmap of kept.values()) bitmap.close()
+            kept.clear()
+        },
         /** A picture of this part of the page, if one is kept. */
         get(page, part) {
             const key = keyOf(page, part)
@@ -134,7 +144,8 @@ const makePictures = pdf => {
         },
         keep(page, part, canvas) {
             if (part.width * part.height > MAX_KEPT_PIXELS) return
-            createImageBitmap(canvas).then(bitmap => keep(keyOf(page, part), bitmap), () => {})
+            const { how } = pictures
+            createImageBitmap(canvas).then(bitmap => how === pictures.how ? keep(keyOf(page, part), bitmap) : bitmap.close(), () => {})
         },
         /** A page on screen is being drawn: the background waits. */
         pause() {
@@ -160,6 +171,7 @@ const makePictures = pdf => {
             kept.clear()
         },
     }
+    return pictures
 }
 
 // Readahead patch: with many pages on screen, their words are put in place one page after another, and not at all on those
@@ -179,6 +191,14 @@ const render = (page, doc, zoom, pictures, area, areas, ahead) => {
         detail: null, detailTask: null, scroller: null, scrollTimer: 0,
     })
     state.ahead = ahead
+    // Readahead patch: the same page again, as what is drawn of it is different (see hideMarks).
+    state.redraw = () => {
+        clearTimeout(state.timer)
+        state.task?.cancel()
+        state.detailTask?.cancel()
+        state.detail = null
+        draw(page, doc, state.zoom, state, ++state.token, pictures)
+    }
     if (!state.scroller) watchScrolling(page, doc, state, pictures)
     const first = !doc.querySelector('#canvas canvas')
     // Laid out again (a turn to the other page of a spread, a window that did not change size): nothing to redraw.
@@ -266,7 +286,7 @@ const drawWhole = async (page, doc, zoom, state, token, pictures) => {
     const picture = pictures?.get(page, part)
     if (picture) canvas.getContext('2d').drawImage(picture, 0, 0)
     else {
-        const task = page.render(what)
+        const task = page.render({ ...what, ...pictures?.how })
         state.task = task
         pictures?.pause()
         try {
@@ -335,6 +355,7 @@ const drawDetail = async (page, doc, zoom, state, token, pictures) => {
         canvasContext: canvas.getContext('2d'),
         viewport: page.getViewport({ scale: k }),
         transform: [1, 0, 0, 1, -x, -y],
+        ...pictures?.how,
     })
     state.detailTask = task
     pictures?.pause()
@@ -578,6 +599,19 @@ export const makeBookOf = async pdf => {
 
     const cache = new Map()
     const pictures = makePictures(pdf)
+    // Readahead patch: leave some of the file's marks (annotations, by their ids) out of the pages, for a plugin that draws
+    // them itself while they are being changed. `docs`: the pages on screen, which are drawn again. [] for none left out.
+    let left = []
+    book.hideMarks = (ids, docs) => {
+        const storage = pdf.annotationStorage
+        if (!storage || !ids.length && !left.length) return
+        for (const id of left) storage.remove(id)
+        for (const id of ids) storage.setValue(id, { noView: true })
+        left = ids
+        pictures.how = ids.length ? { annotationMode: pdfjsLib.AnnotationMode.ENABLE_STORAGE } : {}
+        pictures.forget()
+        for (const doc of docs) pageState.get(doc)?.redraw?.()
+    }
     book.sections = Array.from({ length: pdf.numPages }).map((_, i) => ({
         id: i,
         load: async () => {

@@ -73,6 +73,17 @@ over the tab in use, or over one that is on screen; a second tab of the same plu
 A page meant for the library can also be opened while reading, if books open in tabs: the app puts it in a tab beside the
 book, with an empty key.
 
+## Drawing over the pages
+
+`addPageLayer` lays a plugin's frame, see-through, over the pages of an open PDF or comic (`reader:draw`). Only one can be there,
+and only while the reader has it turned on. The plugin still never touches the pages. It is told where each one is
+(`pageLayer.ts`, `reader/pagesAt.ts`), sixty times a second while they move, and draws there itself. All presses go to it, so it
+asks the app to scroll, zoom and turn the page. The wheel is passed on by `runtime.js`.
+
+What a PDF has saved in it is drawn into the picture of the page. For a plugin to change a mark it saved earlier, the app leaves
+that mark out of the picture (`hideMarks`, in foliate's `pdf.js`) until the layer closes. The permission does not let a plugin read
+the page: that takes `library:files`. Books whose text flows have no fixed pages, so there is no layer over them.
+
 ## Shortcuts
 
 A plugin gives a command its usual keys, and the reader can set others for any command, panel or page of a plugin in

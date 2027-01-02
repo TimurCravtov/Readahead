@@ -6,6 +6,7 @@ import type { IconName } from '../ui/Icon.svelte'
 const WORDS: Record<string, [IconName, Key]> = {
   'reader:content': ['book', 'plug.readerContent'],
   'reader:selection': ['marker', 'plug.readerSelection'],
+  'reader:draw': ['pencil', 'plug.readerDraw'],
   'library:read': ['grid', 'plug.libraryRead'],
   'library:files': ['book', 'plug.libraryFiles'],
   'library:add': ['plus', 'plug.libraryAdd'],
